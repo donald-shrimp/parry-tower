@@ -2,7 +2,7 @@
 (function(root){const config={
   "schema": "parry-menu-layout",
   "version": 1,
-  "updatedAt": 1794041567925,
+  "updatedAt": 1796559312215,
   "screens": {
     "title": {
       "main": "auto",
@@ -51,9 +51,9 @@
       "buttons": [
         "retryBtn",
         "deathPracticeBtn",
-        "deathUpgradeBtn",
+        "homeBtn",
         "deathCodexBtn",
-        "homeBtn"
+        "deathUpgradeBtn"
       ],
       "blocks": [
         "symbol",
@@ -63,26 +63,28 @@
         "records",
         "actions"
       ],
-      "hidden": [],
+      "hidden": [
+        "symbol"
+      ],
       "mobile": {
-        "columns": 2,
+        "columns": 0,
         "mainWidth": 100,
-        "mainSize": 17,
+        "mainSize": 19,
         "secondarySize": 13,
-        "height": 40,
-        "gap": 6,
-        "rowGap": 11,
+        "height": 44,
+        "gap": 8,
+        "rowGap": 12,
         "blockGap": 8,
         "padding": 16
       },
       "desktop": {
-        "columns": 2,
+        "columns": 0,
         "mainWidth": 100,
-        "mainSize": 25,
-        "secondarySize": 16,
-        "height": 52,
-        "gap": 10,
-        "rowGap": 20,
+        "mainSize": 19,
+        "secondarySize": 13,
+        "height": 44,
+        "gap": 8,
+        "rowGap": 12,
         "blockGap": 12,
         "padding": 24
       }

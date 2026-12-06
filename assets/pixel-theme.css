@@ -108,6 +108,27 @@ body {background:var(--bg)}
 .app #titleCover .menu-secondary>button {padding-inline:8px}
 .app .records span {border:1px solid #6e5c47;background:#191a23d9;color:var(--dim);border-radius:0}
 .app .records b {color:var(--brass)}
+.app #deathCover .death-modal {position:relative;width:min(100%,476px);text-align:left}
+.death-modal::before,.death-modal::after {content:"";position:absolute;width:10px;height:10px;pointer-events:none}
+.death-modal::before {left:0;top:0;border-left:2px solid var(--brass);border-top:2px solid var(--brass)}
+.death-modal::after {right:0;bottom:0;border-right:2px solid var(--brass);border-bottom:2px solid var(--brass)}
+.app #deathCover .modal-kicker {font:700 11px/1.4 monospace;letter-spacing:.08em}
+.app #deathCover h2 {font:400 clamp(27px,4vw,40px)/1.2 var(--pixel-font);letter-spacing:0}
+.app #deathSummary {align-self:stretch;width:auto;max-width:none;font-size:13px;line-height:1.55}
+.app #deathCover .result-records {
+ display:flex;justify-content:flex-start;align-items:stretch;gap:0;background:#191a23;border-block:1px solid #766247;
+}
+.result-records > div {min-width:78px;padding:8px 11px 9px}
+.result-records > div + div {border-left:1px solid #5b4a3c}
+.result-records dt {color:var(--dim);font-size:11px}
+.result-records dd {margin:0;color:#f7dfad;font:400 21px/1.25 var(--pixel-font);overflow-wrap:anywhere}
+.app #deathCover .menu-main-row {width:max-content;max-width:var(--menu-main-width,100%);align-self:flex-start}
+.app #deathCover .menu-main-row > button {padding:8px 15px}
+.app #deathCover .menu-secondary {justify-content:flex-start}
+.app #deathCover .menu-secondary > button {padding:7px 9px}
+.result-details {font-size:12px;color:var(--dim)}
+.result-details summary {cursor:pointer;width:fit-content}
+.app .result-details p {margin:6px 0 0;line-height:1.55}
 .app #pauseCover .pause-modal {width:min(100%,660px)}
 .app #pauseCover .modal-symbol {text-align:left}
 .app #pauseCover h2 {text-align:left}

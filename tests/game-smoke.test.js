@@ -798,8 +798,10 @@ test('result badges show skin and run count while title retains saved personal b
  const checkResult=()=>{
   assert.match(g.el.get('deathRecords').innerHTML,/いつもの主人公/);
   assert.doesNotMatch(g.el.get('deathRecords').innerHTML,/最高到達|最高コンボ/);
-  assert.match(g.el.get('deathRecords').innerHTML,/挑戦 <b>150回<\/b>/);
-  assert.match(g.el.get('deathSummary').innerHTML,/1F[\s\S]*ジャストパリィ[\s\S]*最大コンボ[\s\S]*魂の欠片/);
+  assert.match(g.el.get('deathRecords').innerHTML,/<dt>挑戦回数<\/dt><dd>150回<\/dd>/);
+  assert.match(g.el.get('deathSummary').textContent,/^1F.+で力尽きた。$/);
+  assert.equal(g.el.get('deathDetails').open,false);
+  assert.match(g.el.get('deathStats').innerHTML,/ジャストパリィ[\s\S]*最大コンボ[\s\S]*魂の欠片/);
  };
  checkResult();g.frame(g.now+700);g.press('deathUpgradeBtn');g.press('upgradeCloseBtn');checkResult();
  g.press('homeBtn');assert.equal(g.state().mode,'title');
@@ -2521,9 +2523,9 @@ test('rescue payments at 3, 8, and 15 defeated attempts are one-time and use sav
   assert.equal(result.rescueClaimMask,item.nextMask);
   assert.equal(result.coins,103+item.bonus,'floor one death grants 3 basic plus fixed rescue reward');
   if(item.bonus){
-   assert.match(g.el.get('deathSummary').innerHTML,new RegExp('累計挑戦ボーナス \\+'+item.bonus));
+   assert.match(g.el.get('deathStats').innerHTML,new RegExp('累計挑戦ボーナス \\+'+item.bonus));
   }else{
-   assert.doesNotMatch(g.el.get('deathSummary').innerHTML,/累計挑戦ボーナス/);
+   assert.doesNotMatch(g.el.get('deathStats').innerHTML,/累計挑戦ボーナス/);
   }
   g.frame(g.now+500);g.press('retryBtn');
   loseRun(g);
@@ -2712,7 +2714,7 @@ test('skin purchases charge approved prices once, preserve currency on failure, 
  mutual.upgradeBuy('skin-equip','normal');assert.equal(mutual.artMode(),'illustrated');assert.deepEqual(Array.from(mutual.state().permanent.enabledExtras),[]);
  assert.match(mutual.el.get('upgradeList').innerHTML,/skin-card selected[\s\S]*?data-key="normal" disabled/);
  const fromGameover=makeHarness({parryTowerPermanent_v1:JSON.stringify({unlockedSkins:['fundoshi'],equippedSkin:'fundoshi',unlockedExtras:['legacyVisual'],enabledExtras:[]})});
- fromGameover.press('startBtn');settleCurrentAttack(fromGameover);assert.equal(fromGameover.state().mode,'gameover');assert.match(fromGameover.el.get('deathSummary').innerHTML,/で力尽きた。[\s\S]*ジャストパリィ[\s\S]*魂の欠片/);
+ fromGameover.press('startBtn');settleCurrentAttack(fromGameover);assert.equal(fromGameover.state().mode,'gameover');assert.match(fromGameover.el.get('deathSummary').textContent,/で力尽きた。$/);assert.match(fromGameover.el.get('deathStats').innerHTML,/ジャストパリィ[\s\S]*魂の欠片/);
  fromGameover.clock(fromGameover.now+700);fromGameover.frame(fromGameover.now);
  fromGameover.press('deathUpgradeBtn');fromGameover.upgradeTab('bonus');fromGameover.upgradeBuy('bonus-toggle','legacyVisual');
  assert.equal(fromGameover.artMode(),'legacy','switching to legacyVisual from gameover shop updates artMode immediately');

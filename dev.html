@@ -8,8 +8,8 @@
 <title>パリィの塔 | 開発者テスト v1.0.6</title>
 <!-- BEGIN GENERATED GAME STYLES -->
 <link rel="stylesheet" href="./assets/style.css?v=v1.0.6&r=851ea50361b1">
-<link rel="stylesheet" href="./assets/menu-layout.css?v=v1.0.6&r=264038a21efa">
-<link rel="stylesheet" href="./assets/pixel-theme.css?v=v1.0.6&r=61ca9ab89675">
+<link rel="stylesheet" href="./assets/menu-layout.css?v=v1.0.6&r=eb16e47c4be5">
+<link rel="stylesheet" href="./assets/pixel-theme.css?v=v1.0.6&r=54710d25e2b1">
 <link rel="stylesheet" href="./assets/dev-tools.css?v=v1.0.6&r=aedb6fa8dc31">
 <!-- END GENERATED GAME STYLES -->
 </head>
@@ -153,7 +153,19 @@
        <div id="routeSkillCards" class="reward-cards"></div><div class="reward-actions"><button type="button" class="primary choice-confirm" id="routeSkillConfirmBtn" disabled>選択を確定</button></div>
        
       </div></div>
-     <div class="cover" id="deathCover" hidden><div class="modal"><div class="modal-symbol"><img class="pixel-icon" src="./assets/pixel-ui/icons/ui/candle.png?v=v1.0.6" width="20" height="20" alt=""></div><div class="modal-kicker">THE TOWER REMAINS</div><h2>挑戦終了</h2><p id="deathSummary"></p><div class="records" id="deathRecords"></div><div class="actionrow"><button class="primary" id="retryBtn">もう一度、塔へ →</button><button class="secondary" id="deathPracticeBtn"><span class="menu-button-icon"><img class="pixel-icon" src="./assets/pixel-ui/icons/ui/sword.png?v=v1.0.6" width="20" height="20" alt=""></span> この敵で稽古</button><button class="secondary" id="homeBtn">タイトルへ</button><button class="secondary" id="deathCodexBtn"><span class="menu-button-icon"><img class="pixel-icon" src="./assets/pixel-ui/icons/ui/book.png?v=v1.0.6" width="20" height="20" alt=""></span> 図鑑を開く</button><button class="secondary" id="deathUpgradeBtn"><span class="menu-button-icon"><img class="pixel-icon" src="./assets/pixel-ui/icons/ui/bag.png?v=v1.0.6" width="20" height="20" alt=""></span> ショップ</button></div></div></div>
+     <div class="cover" id="deathCover" hidden><div class="modal death-modal" role="dialog" aria-modal="true" aria-labelledby="deathHeading">
+      <div class="modal-symbol"><img class="pixel-icon" src="./assets/pixel-ui/icons/ui/candle.png?v=v1.0.6" width="20" height="20" alt=""></div>
+      <div class="modal-kicker">THE TOWER REMAINS</div><h2 id="deathHeading">挑戦終了</h2>
+      <p id="deathSummary"></p><dl class="records result-records" id="deathRecords"></dl>
+      <div class="actionrow">
+       <div class="menu-main-row"><button class="primary" id="retryBtn">もう一度、塔へ →</button></div>
+       <div class="menu-secondary">
+        <button class="secondary" id="deathPracticeBtn"><span class="menu-button-icon"><img class="pixel-icon" src="./assets/pixel-ui/icons/ui/sword.png?v=v1.0.6" width="20" height="20" alt=""></span> この敵で稽古</button>
+        <button class="secondary" id="homeBtn">タイトルへ</button><button class="secondary" id="deathCodexBtn">図鑑を開く</button><button class="secondary" id="deathUpgradeBtn">ショップ</button>
+       </div>
+       <details class="result-details" id="deathDetails"><summary>今回の記録</summary><p id="deathStats"></p></details>
+      </div>
+     </div></div>
      <div class="cover" id="codexCover" hidden><div class="modal upgrade-modal codex-modal" role="dialog" aria-modal="true" aria-labelledby="codexTitle">
        <div class="upgrade-top"><h2 id="codexTitle">図鑑・稽古場</h2><button class="secondary" type="button" id="codexCloseBtn">戻る</button></div>
        <div class="upgrade-wallet codex-status">
@@ -264,9 +276,9 @@
 <script src="./assets/run-checkpoint.js?v=v1.0.6&r=9b895e69a1a7" defer></script>
 <script src="./assets/save-store.js?v=v1.0.6&r=996d6313adf5" defer></script>
 <script src="./assets/character-renderer.js?v=v1.0.6&r=9f1022ee834c" defer></script>
-<script src="./assets/menu-layout.js?v=v1.0.6&r=646dc7d7a2b2" defer></script>
-<script src="./assets/menu-layout-config.js?v=v1.0.6&r=086cf2efdcf5" defer></script>
-<script src="./assets/game.js?v=v1.0.6&r=a26b3fc4a66b" defer></script>
+<script src="./assets/menu-layout.js?v=v1.0.6&r=b064e9b90511" defer></script>
+<script src="./assets/menu-layout-config.js?v=v1.0.6&r=df151c8bca27" defer></script>
+<script src="./assets/game.js?v=v1.0.6&r=14cc79a95793" defer></script>
 <script src="./assets/dev-tools.js?v=v1.0.6&r=3c7a275379d4" defer></script>
 <!-- END GENERATED GAME SCRIPTS -->
 </body>
