@@ -130,7 +130,7 @@ test('ward vessel increases the replenishment ceiling, preserves existing shield
  f.setSkill('aegis',1);f.setSkill('wardcraft',3);f.setShield(265);
  resolveBloodParry(fresh,0);
  assert.equal(fresh.state().shield,270,'(100 + 60 + 20) × 1.5 caps replenishment at 270');
- assert.match(fresh.el.get('combatBuffs').textContent,/障壁の補充上限 270/);
+ assert.match(fresh.el.get('combatBuffs').innerHTML,/障壁の補充上限 270/);
  f.checkpoint();const resumed=reloadHarness(fresh);resumed.press('continueBtn');
  assert.equal(resumed.bloodTest().bonus('wardCapacity'),60);
  assert.equal(resumed.state().shield,270);
@@ -566,9 +566,10 @@ test('v0.5.5 retains essential HUD and settings but does not narrate the control
     'rewardCards','rewardNote','latencySlider','latencyValue','trackLabel','pauseBtn','audioBtn']){
    assert.match(html,new RegExp('id="'+id+'"'),page+' keeps '+id);
   }
-  assert.match(html,/HOW TO PLAY/);
-  assert.match(html,/リズムに合わせて敵を斬れ！/);
-  assert.match(html,/短押しでパリィ、長押しで盾を構えてガード/);
+  assert.doesNotMatch(html,/HOW TO PLAY/);
+  assert.match(html,/id="tutorialGuide"/);
+  assert.doesNotMatch(html,/リズムに合わせて敵を斬れ！/);
+  assert.match(html,/短押しでパリィ、長押しでガード/);
   assert.doesNotMatch(html,/id="codexCount"|体遭遇済み/);
   assert.doesNotMatch(html,/id="timingInfo"|id="musicStatus"/);
  }
@@ -1170,7 +1171,7 @@ test('Pulse procs at six combos and King Strike at eight, or both at six via syn
  resolveBloodParry(basic,20);
  assert.equal(basic.state().combo,7);assert.equal(b.hits().find(hit=>hit.label==='奥義').dealt,49);
  assert.equal(b.hits().some(hit=>hit.label==='王の一撃'),false);
- assert.match(basic.el.get('combatBuffs').textContent,/王の一撃 あと1/);
+ assert.match(basic.el.get('combatBuffs').innerHTML,/王の一撃 あと1/);
  b.resetHits();resolveBloodParry(basic,20);
  assert.equal(basic.state().combo,8);assert.equal(b.hits().find(hit=>hit.label==='王の一撃').dealt,82);
  const both=makeHarness();both.press('startBtn');const x=both.bloodTest();
@@ -1559,6 +1560,21 @@ test('real 3F relic + regular reward leads into 4F crossroads, without a normal 
  assert.equal(g.state().enemy,undefined);
  assert.equal(g.el.get('routeCover').hidden,false);
 });
+test('highlighting a route changes only the selection until the player confirms',()=>{
+ const {g}=makeCrossroads(4);
+ assert.equal(g.el.get('routeConfirmBtn').disabled,true);
+ g.press('routeConfirmBtn');
+ assert.equal(g.state().mode,'route');
+ g.clickChoice('routeCards','rest');
+ g.clickChoice('routeCards','merchant');
+ assert.equal(g.state().mode,'route');
+ assert.equal(g.state().currentRoom,null);
+ assert.equal(g.el.get('routeConfirmBtn').disabled,false);
+ g.press('routeConfirmBtn');
+ assert.equal(g.state().mode,'room');
+ assert.equal(g.state().currentRoom,'merchant');
+});
+
 test('rest recovers 35 percent, consumes room and resets combo, without ordinary skill rewards',()=>{
  const {g,d}=makeCrossroads();
  d.setCombo(18);d.setJustStreak(2);d.setHp(10);
@@ -1896,6 +1912,7 @@ test('80F summit boss enters second musical phrase only after completed strike',
  g.bloodTest().clearPhaseDrawLabels();
  g.frame(countStart+2*beat+10);
  const labels=g.bloodTest().phaseDrawLabels();
+ assert.equal(g.el.get('comboHud').hidden,true);
  assert.ok(labels.some(x=>x.mode==='phase'&&x.label==='第二楽章'));
  assert.ok(!labels.some(x=>/ゴゴ|リズムを取れ|READY|COMBO|^[1-4]$/.test(x.label)),
   'the transition is a quiet title with musical beats, not a numbered cover or combo overlay');
@@ -1906,8 +1923,8 @@ test('80F summit boss enters second musical phrase only after completed strike',
  g.frame(countStart+4*beat+1);
  assert.equal(g.state().mode,'combat','the bar finished before combat restarts');
  const resumeLabels=g.bloodTest().phaseDrawLabels();
- assert.ok(resumeLabels.some(x=>x.mode==='combat'&&x.label==='×18 COMBO'),
-  'combo HUD is visible again after the transition');
+ assert.equal(g.el.get('comboHud').hidden,false,'combo HUD is visible again after the transition');
+ assert.equal(g.el.get('comboLabel').textContent,18);
  assert.ok(!resumeLabels.some(x=>x.label.includes('第二楽章')),
   'the movement title disappears on return and cannot overlap the combo HUD');
  assert.equal(g.state().phaseStage,null);
@@ -2316,7 +2333,7 @@ test('press at existing just/parry timing beats hold-guard fallback',()=>{
  g.release();
 });
 
-test('combo HUD and floor entry title have non-overlapping, stable lanes on desktop and mobile',()=>{
+test('combo stays in the HUD while the floor-entry title expires on desktop and mobile',()=>{
  for(const [width,height] of [[800,500],[320,355],[260,345]]){
   const g=makeHarness({},true),d=g.bloodTest();
   g.resize(width,height);
@@ -2325,17 +2342,13 @@ test('combo HUD and floor entry title have non-overlapping, stable lanes on desk
   d.clearHudDrawLabels();
   g.frame(g.now+20);
   const labels=d.hudDrawLabels();
-  const floor=labels.find(x=>x.label==='FLOOR 11');
-  const combo=labels.find(x=>x.label==='×42 COMBO');
-  assert.ok(floor&&combo,'both titles render on floor entry at '+width+'×'+height);
-  assert.ok(combo.y+combo.size/2+5<floor.y-floor.size/2,
-   'at least 5px visible clearance between combo and floor title at '+width+'×'+height);
+  assert.ok(labels.some(x=>x.label==='FLOOR 11'),'floor title is visible');
+  assert.ok(!labels.some(x=>x.label==='×42 COMBO'),'combo stays out of the arena');
+  assert.equal(g.el.get('comboLabel').textContent,42);
   d.clearHudDrawLabels();
   g.frame(g.now+1400);
-  const after=d.hudDrawLabels();
-  assert.equal(after.some(x=>x.label.startsWith('FLOOR ')),false,'floor hint expires');
-  assert.equal(after.find(x=>x.label==='×42 COMBO')?.y,combo.y,
-   'combo remains at a fixed y when the floor title disappears');
+  assert.equal(d.hudDrawLabels().some(x=>x.label.startsWith('FLOOR ')),false,'floor hint expires');
+  assert.equal(g.el.get('comboLabel').textContent,42,'combo stays in the HUD');
  }
 });
 
@@ -2909,7 +2922,7 @@ test('production practice applies elite BPM once across the whole codex and keep
   assert.ok(Math.abs(t.windupLead-1.5*60000/expected)<1e-6);
   g.clock(s.attackAt);g.parry();g.frame(s.attackAt+.001);assert.equal(g.state().lastStrikeKind,'just');
   g.press('pauseBtn');g.frame(g.now+1000);g.press('resumeBtn');assert.equal(g.state().bpm,expected,'resume '+e.bookKey);
-  g.press('exitPracticeBtn');g.press('practiceBtn');
+  g.press('pauseBtn');g.press('exitPracticeBtn');g.press('practiceBtn');
  }
  assert.deepEqual([...g.storage],saved);
 });
@@ -3592,7 +3605,7 @@ test('production adopts the approved 1.5 beat notation for every enemy without a
    g.clock(beat);g.parry();g.frame(beat+.001);assert.equal(g.state().lastStrikeKind,'just');
   }
   g.press('pauseBtn');g.frame(g.now+100);g.press('resumeBtn');assert.equal(g.bloodTest().timingInfo().windup,true);
-  g.press('exitPracticeBtn');g.press('practiceBtn');
+  g.press('pauseBtn');g.press('exitPracticeBtn');g.press('practiceBtn');
  }
 });
 

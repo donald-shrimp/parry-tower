@@ -87,10 +87,12 @@
   doc.querySelectorAll('script').forEach(el=>el.remove());
   const base=doc.createElement('base');base.href=new URL('./',location.href).href;doc.head.prepend(base);
   // The preview is static and sandboxed. It never boots the game or reads saves.
-  doc.getElementById('titleRecords').innerHTML='<span>最高到達 55F</span><span>最高コンボ 68</span><span>挑戦 150回</span>';
+  doc.getElementById('titleRecords').innerHTML='<span>最高到達 <b>55F</b></span><span>最高コンボ <b>68</b></span><span>挑戦 <b>150回</b></span>';
   doc.getElementById('deathSummary').innerHTML='<b>55F</b>で力尽きた。<br>ジャストパリィ <b>120回</b> / 被弾 <b>12回</b><br>最大コンボ <b>68</b><br>魂の欠片 <b>+84 ✧</b>';
   doc.getElementById('deathRecords').innerHTML='<span>⚔ いつもの主人公</span><span>挑戦 150回</span>';
-  doc.getElementById('runStateLabel').textContent='PREVIEW';
+  doc.getElementById('pauseLocation').textContent='55F・白霜の回廊';
+  doc.getElementById('buildList').innerHTML='<div class="empty">スキルなし</div>';
+  doc.getElementById('relicList').innerHTML='<div class="empty">遺物なし</div>';
   return '<!doctype html>\n'+doc.documentElement.outerHTML;
  }
  function loadFrame(frame,source){return new Promise((resolve,reject)=>{

@@ -8,7 +8,7 @@
  const screens={
   title:{name:'タイトル',cover:'titleCover',main:'startBtn',buttons:['startBtn','continueBtn','practiceBtn','upgradeOpenBtn','tutorialBtn'],blocks:{heading:'h2',records:'.records',actions:'.actionrow'}},
   death:{name:'挑戦終了',cover:'deathCover',main:'retryBtn',buttons:['retryBtn','deathPracticeBtn','deathUpgradeBtn','deathCodexBtn','homeBtn'],blocks:{symbol:'.modal-symbol',kicker:'.modal-kicker',heading:'h2',summary:'#deathSummary',records:'.records',actions:'.actionrow'}},
-  pause:{name:'一時停止',cover:'pauseCover',main:'resumeBtn',buttons:['resumeBtn','suspendBtn'],blocks:{symbol:'.modal-symbol',heading:'h2',summary:'#pauseStatus',actions:'.actionrow'}}
+  pause:{name:'一時停止',cover:'pauseCover',main:'resumeBtn',buttons:['resumeBtn','suspendBtn'],blocks:{symbol:'.modal-symbol',heading:'h2',summary:'.pause-content, #pauseStatus',actions:'.actionrow'}}
  };
  const ranges={columns:[1,3],mainWidth:[50,100],mainSize:[16,28],secondarySize:[10,24],height:[40,68],gap:[4,24],rowGap:[8,40],blockGap:[4,32],padding:[4,24]};
  const cssNames={columns:'columns',mainWidth:'main-width',mainSize:'main-size',secondarySize:'secondary-size',height:'height',gap:'gap',rowGap:'row-gap',blockGap:'block-gap',padding:'padding'};
@@ -76,6 +76,10 @@
    button.classList.toggle('primary',isMain);button.classList.toggle('secondary',!isMain);
    button.classList.toggle('menu-main-button',isMain);button.classList.toggle('menu-pixel-button',isMain?layout.pixelMain:layout.pixelSecondary);
    (isMain?main:secondary).append(button);
+  }
+  if(id==='pause'){
+   const exit=doc.getElementById('exitPracticeBtn');
+   if(exit){exit.classList.toggle('menu-pixel-button',layout.pixelSecondary);secondary.append(exit);}
   }
   for(const key of layout.blocks)if(nodes[key])modal.append(nodes[key]);
   for(const profile of ['mobile','desktop'])for(const [key,value]of Object.entries(layout[profile])){

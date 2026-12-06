@@ -63,6 +63,8 @@ function outputs(root=ROOT){
  assert.ok(contents.get('game.js').includes("window.ParryDiagnostics?.registerGame('"+manifest.build+"',window.__parryV05)"),'game build marker must match manifest');
  for(const page of manifest.pages){
   let text=read(page);
+  // Artwork is referenced by the page, separately from the ordered script/style graph.
+  text=text.replace(/(src="\.\/assets\/pixel-ui\/[^"?]+\.png)(?:\?v=[^"]+)?"/g,'$1?v='+manifest.build+'"');
   assert.ok(text.includes('<meta name="parry-build" content="'+manifest.build+'">'),'HTML build marker must match manifest');
   if(page==='index.html')assert.ok(!text.includes('dev.html')&&!text.includes('dev-tools'),'Dev navigation/script in production');
   else assert.ok(text.includes('data-parry-dev="true"'),'missing Dev isolation marker');
