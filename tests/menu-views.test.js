@@ -84,7 +84,8 @@ test('room presentation consumes frozen eligibility and preserves target data ac
  const before=rooms.render(input);
  assert.match(before.actionsHtml,/対象なし/);
  assert.match(before.actionsHtml,/disabled/);
- assert.equal(before.note,'🪙 塔貨 80　♡ 51 / 65　🛡 3');
+ assert.equal(before.noteHtml.replace(/<[^>]+>/g,''),' 塔貨 80　 51 / 65　 3');
+ assert.match(before.noteHtml,/icons\/ui\/coin\.png/);
  before.actionsHtml='changed';
  assert.doesNotMatch(rooms.render(input).actionsHtml,/changed/);
  assert.equal(input.items[0].already,false);

@@ -1,5 +1,5 @@
 {
-  "build": "v1.0.6",
+  "build": "v1.1.0",
   "pages": [
     "index.html",
     "dev.html"
@@ -11,6 +11,10 @@
     },
     {
       "file": "menu-layout.css",
+      "diagnose": true
+    },
+    {
+      "file": "pixel-theme.css",
       "diagnose": true
     },
     {
@@ -83,11 +87,20 @@
       }
     },
     {
+      "file": "pixel-ui.js",
+      "diagnose": true,
+      "module": {
+        "name": "pixelUI",
+        "global": "ParryPixelUI"
+      }
+    },
+    {
       "file": "shop-view.js",
       "diagnose": true,
       "after": [
         "skills.js",
-        "progression.js"
+        "progression.js",
+        "pixel-ui.js"
       ],
       "module": {
         "name": "shopView",
@@ -99,7 +112,8 @@
       "diagnose": true,
       "after": [
         "skills.js",
-        "encounters.js"
+        "encounters.js",
+        "pixel-ui.js"
       ],
       "module": {
         "name": "codexView",
@@ -130,7 +144,8 @@
       "diagnose": true,
       "after": [
         "skills.js",
-        "relics.js"
+        "relics.js",
+        "pixel-ui.js"
       ],
       "module": {
         "name": "rewardsView",
@@ -143,7 +158,10 @@
       "module": {
         "name": "roomView",
         "global": "ParryRoomView"
-      }
+      },
+      "after": [
+        "pixel-ui.js"
+      ]
     },
     {
       "file": "routes.js",
@@ -348,7 +366,10 @@
     },
     {
       "file": "game.js",
-      "diagnose": true
+      "diagnose": true,
+      "after": [
+        "pixel-ui.js"
+      ]
     },
     {
       "file": "dev-tools.js",

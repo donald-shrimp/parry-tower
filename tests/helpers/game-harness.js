@@ -92,6 +92,7 @@ function makeHarness(seed={},devMode=false,artMode='',devSearch='?floor=21&enemy
  vm.runInNewContext(readProjectFile('assets/combat-math.js'),context,{filename:'combat-math.js'});
  vm.runInNewContext(readProjectFile('assets/combat-health.js'),context,{filename:'combat-health.js'});
  vm.runInNewContext(readProjectFile('assets/skills.js'),context,{filename:'skills.js'});
+ vm.runInNewContext(readProjectFile('assets/pixel-ui.js'),context,{filename:'pixel-ui.js'});
  vm.runInNewContext(readProjectFile('assets/shop-view.js'),context,{filename:'shop-view.js'});
  vm.runInNewContext(readProjectFile('assets/codex-view.js'),context,{filename:'codex-view.js'});
  vm.runInNewContext(readProjectFile('assets/rewards-view.js'),context,{filename:'rewards-view.js'});
@@ -263,15 +264,16 @@ function makeHarness(seed={},devMode=false,artMode='',devSearch='?floor=21&enemy
   audioEvents:()=>audioEvents.map(x=>({...x})),clearAudioEvents:()=>{audioEvents.length=0},
   blackouts:()=>blackouts.map(x=>({...x})),clearBlackouts:()=>{blackouts.length=0},
   press(id){const e=el.get(id);assert.ok(e?.listeners.click,id+' click handler missing');e.listeners.click()},
+  clickChoice(list,id){el.get(list).listeners.click({target:{closest:()=>({getAttribute:()=>id})}})},
    upgradeTab(id){el.get('upgradeTabs').listeners.click({target:{closest:()=>({dataset:{tab:id}})}})},
    upgradeBuy(action,key){el.get('upgradeList').listeners.click({target:{closest:()=>({dataset:{action,key:String(key)}})}})},
    upgradeEquip(slot,id){el.get('upgradeList').listeners.change({target:{closest:selector=>selector==='[data-equip]'?{dataset:{equip:String(slot)},value:id||''}:null}})},
    upgradeOption(id,value){el.get('upgradeList').listeners.change({target:{closest:selector=>selector==='[data-extra-option]'?{dataset:{extraOption:id},value}:null}})},
-   relicSelect(id){el.get('relicOfferCards').listeners.click({target:{closest:()=>({dataset:{relic:id}})}})},
+   relicSelect(id){this.clickChoice('relicOfferCards',id);this.press('relicConfirmBtn')},
    relicReplace(id){el.get('relicReplaceList').listeners.click({target:{closest:()=>({dataset:{replace:id}})}})},
-   routeSelect(id){el.get('routeCards').listeners.click({target:{closest:()=>({dataset:{route:id}})}})},
+   routeSelect(id){this.clickChoice('routeCards',id);this.press('routeConfirmBtn')},
    roomChoose(id){el.get('roomActions').listeners.click({target:{closest:()=>({dataset:{roomAction:id}})}})},
-   routeSkillSelect(id){el.get('routeSkillCards').listeners.click({target:{closest:()=>({dataset:{routeSkill:id}})}})},
+   routeSkillSelect(id){this.clickChoice('routeSkillCards',id);this.press('routeSkillConfirmBtn')},
 
 
   resize(width,height){

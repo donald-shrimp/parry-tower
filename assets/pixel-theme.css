@@ -1,0 +1,257 @@
+/* Stone and brass surfaces for the game player and the Dev play area. */
+:root {
+ --bg:#14151b;--ink:#f2e7d3;--muted:#b6b1ad;--gold:#e5ba73;--mint:#a8e0c1;--cyan:#8edbd7;
+ --stone:#30323e;--stone-edge:#666574;--stone-light:#858190;--surface:#22232c;--recess:#191a23;
+ --brass:#e5ba73;--dim:#c4b9ad;--lilac:#c1aee8;--ember:#ee9b84;
+ --pixel-font:"Checkpoint Period Display",system-ui,sans-serif;
+}
+body {background:var(--bg)}
+.app {width:min(100%,1192px);margin-inline:auto}
+.app .layout {display:block}
+.sr-only {position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.pixel-icon {width:20px;height:20px;vertical-align:middle;image-rendering:pixelated;flex:none;object-fit:contain}
+.brand-icon {display:grid;place-items:center;width:32px;height:32px;border:1px solid #765a3c;background:#352b24}
+.brand-icon .pixel-icon {width:24px;height:24px}
+.app .topbar {min-height:42px;margin-bottom:12px}
+.app .brand h1 {color:var(--ink);margin:0}
+.app #pauseBtn {min-inline-size:calc(4em + 46px);white-space:nowrap}
+.app .toolbtn,.app .primary,.app .secondary,.app .upgrade-tab,.app .upgrade-buy,
+.app .codex-practice,.app .quick-equip-btn,.app .buy {
+ border:2px solid #555563;border-top-color:#777787;border-bottom-color:#1a1a23;border-radius:0;
+ background:#292a35;color:var(--ink);box-shadow:0 2px #101016;text-shadow:none;letter-spacing:.015em;
+}
+.app .toolbtn,.app .secondary,.app .upgrade-tab,.app .upgrade-buy,.app .codex-practice {min-height:42px}
+.app .toolbtn .pixel-icon,.app button .menu-button-icon .pixel-icon {width:16px;height:16px}
+.app .primary {
+ border-color:#a97849;border-top-color:#ffdf9d;border-bottom-color:#805336;background:#d7a969;color:#211b1a;
+ box-shadow:0 3px #100d12,inset 0 0 0 1px #e6bc7b;min-height:44px;font-family:var(--pixel-font);
+}
+.app .toolbtn:hover:not(:disabled),.app .secondary:hover:not(:disabled),.app .upgrade-buy:hover:not(:disabled),
+.app .codex-practice:hover:not(:disabled),.app .quick-equip-btn:hover:not(:disabled) {background:#383945;border-color:#888595;border-bottom-color:#272731}
+.app .primary:hover:not(:disabled) {background:#edc781;transform:none;filter:none}
+.app button:active:not(:disabled) {box-shadow:none;transform:translateY(1px)}
+.app button:focus-visible,.app select:focus-visible,.app summary:focus-visible {outline:2px solid var(--mint);outline-offset:2px}
+
+.app .arena-card {background:var(--surface);border:5px solid var(--stone);border-top-color:var(--stone-edge);border-radius:0;box-shadow:0 4px #0b0c11}
+.app .arena {background:#1c1e2b}
+.app canvas#gameCanvas {height:clamp(390px,49vw,575px)}
+.battle-hud {background:#191a24;border-bottom:2px solid #66616b}
+.app .battlehead {padding:8px 14px 4px;border:0;justify-content:space-between;min-height:36px}
+.app .floorlabel {display:flex;align-items:baseline;gap:3px 9px;min-width:0;white-space:nowrap;letter-spacing:.035em}
+.app .floorlabel strong {color:var(--brass);margin:0;line-height:1;flex:none}
+.app .zone-label {margin:0;color:var(--ink);min-width:0;overflow:hidden;text-overflow:ellipsis;font:600 12px/1.45 system-ui,sans-serif}
+#floorBadge {flex:none;font:700 10px/1.2 system-ui,sans-serif;letter-spacing:.04em;color:#f2c5a3}
+.app .bars {gap:clamp(16px,9vw,130px);padding:4px 14px 11px}
+.app .bars>div {min-width:0}
+.app .barhead {gap:6px;color:var(--ink);font-size:12px;line-height:16px}
+.app .barhead>span {min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.app #shieldText {display:inline-flex;align-items:center;gap:2px;height:16px;vertical-align:top}
+.app #shieldText .pixel-icon {width:14px;height:14px}
+.app .barhead strong {white-space:nowrap}
+.app .progress {height:12px;border:1px solid #696674;border-radius:0;background:#11121a}
+.app .progress>i {height:100%;border-radius:0;box-shadow:none}
+.app .hpfill {background:repeating-linear-gradient(90deg,#98d8b4 0 10px,#578773 10px 12px)}
+.app .hpfill.shielded {background:repeating-linear-gradient(90deg,#98d8b4 0 10px,#578773 10px 12px)}
+.app .enemyfill {background:repeating-linear-gradient(90deg,#e58a74 0 10px,#a75a54 10px 12px)}
+.app .shieldfill {height:3px;background:repeating-linear-gradient(90deg,#bdd9f0 0 10px,#6f94b2 10px 12px)}
+.app .battlefoot {display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:9px;
+ min-height:47px;padding:7px 14px;background:#191a24;border-top:2px solid #66616b}
+.battle-track {color:var(--dim);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.battle-track .pixel-icon {width:15px;height:15px;margin-right:4px}
+.app #trackLabel,.app #tempoLabel {font-weight:400}
+.app #tempoLabel {display:none}
+.app .combo-heading {justify-self:end;white-space:nowrap;color:var(--dim);font:700 11px/1 var(--pixel-font)}
+.app .combo-heading strong {color:var(--brass);font-size:24px;margin-left:3px;vertical-align:middle}
+.beat-meter {display:flex;align-items:center;gap:5px;height:19px}
+.beat-meter i {display:block;width:20px;height:9px;border:1px solid #606270;background:#30323e}
+.beat-meter[data-strike="1"] i:nth-child(1),.beat-meter[data-strike="2"] i:nth-child(2),
+.beat-meter[data-strike="3"] i:nth-child(3),.beat-meter[data-strike="4"] i:nth-child(4) {border-color:var(--ember);background:#75443f}
+.beat-meter[data-beat="1"] i:nth-child(1),.beat-meter[data-beat="2"] i:nth-child(2),
+.beat-meter[data-beat="3"] i:nth-child(3),.beat-meter[data-beat="4"] i:nth-child(4) {height:12px;box-shadow:inset 0 0 0 2px #342820;border-color:var(--brass);background:#a16e45}
+.beat-meter[data-feedback="success"] i {border-color:#96d6b5;background:#598a76}
+.beat-meter[data-feedback="guard"] i {border-color:#f4cd91;background:#92704f}
+.app .practice-tools {border-radius:0;background:#252630;border:0;border-bottom:1px solid #5e5d68}
+.app select,.app .practice-tools select {background:#272934;border:1px solid #74727e;border-radius:0;color:var(--ink)}
+.app .tutorial-guide {border-radius:0;background:#272630f5;border-color:#958065}
+.app .tutorial-guide button {border-radius:0;background:#38333a;border-color:#8d7d6b}
+
+.app .cover {background:#11121bb0;backdrop-filter:none;padding:14px}
+.app .modal {
+ background:#23242ef9;border:2px solid #686775;border-top-color:#87818a;border-bottom-color:#373740;
+ box-shadow:inset 0 0 0 2px #171820,0 4px #0d0e14;border-radius:0;padding:20px;text-shadow:none;
+}
+.app .menu-modal {padding:var(--menu-padding)}
+.app .menu-modal .primary:not(.menu-pixel-button) {font-family:inherit}
+.app .menu-main-row>.menu-main-button,.app .menu-secondary>button {min-height:var(--menu-height)}
+.app .modal h2 {color:var(--ink);letter-spacing:.025em}
+.app .modal-kicker {color:var(--brass);font-size:12px;letter-spacing:.12em}
+.app .modal p {color:var(--dim)}
+.app .modal .modal-symbol {filter:none}
+.app .modal-symbol .pixel-icon {width:36px;height:36px}
+#titleCover {
+ background:linear-gradient(90deg,#11131be8 0%,#11131bbd 34%,#11131b22 68%),url("./pixel-ui/backgrounds/title.png") center/cover;
+ image-rendering:pixelated;justify-content:flex-start;align-items:center;padding-inline:clamp(18px,6.5vw,90px);
+}
+.app #titleCover .modal {
+ width:min(100%,483px);border:0;box-shadow:none;background:transparent;padding:var(--menu-padding,0);
+ text-align:left;align-items:flex-start;gap:var(--menu-block-gap,14px);
+}
+.app #titleCover .title-kicker {align-self:auto;width:auto;margin:0;color:var(--brass);font:700 12px/1.1 monospace;letter-spacing:.24em}
+.app #titleCover h2.title-logo {color:#f8e9c7;text-shadow:0 4px #624a38,0 8px #100e17;
+ font-size:clamp(46px,7.5vw,89px);letter-spacing:0;white-space:nowrap;line-height:1.18;margin:0 0 5px}
+.app #titleCover .records {justify-content:flex-start;margin:0 0 5px;gap:0}
+.app #titleCover .records span {display:grid;gap:3px;min-width:80px;padding:5px 8px}
+.app #titleCover .records span+span {border-left:0}
+.app #titleCover .records b {font:400 22px/1.2 var(--pixel-font)}
+.app #titleCover .menu-main-row {align-self:flex-start}
+.app #titleCover .menu-secondary {justify-content:flex-start}
+.app #titleCover .menu-secondary>button {padding-inline:8px}
+.app .records span {border:1px solid #6e5c47;background:#191a23d9;color:var(--dim);border-radius:0}
+.app .records b {color:var(--brass)}
+.app #deathCover .death-modal {position:relative;width:min(100%,476px);text-align:left}
+.death-modal::before,.death-modal::after {content:"";position:absolute;width:10px;height:10px;pointer-events:none}
+.death-modal::before {left:0;top:0;border-left:2px solid var(--brass);border-top:2px solid var(--brass)}
+.death-modal::after {right:0;bottom:0;border-right:2px solid var(--brass);border-bottom:2px solid var(--brass)}
+.app #deathCover .modal-kicker {font:700 11px/1.4 monospace;letter-spacing:.08em}
+.app #deathCover h2 {font:400 clamp(27px,4vw,40px)/1.2 var(--pixel-font);letter-spacing:0}
+.app #deathSummary {align-self:stretch;width:auto;max-width:none;font-size:13px;line-height:1.55}
+.app #deathCover .result-records {
+ display:flex;justify-content:flex-start;align-items:stretch;gap:0;background:#191a23;border-block:1px solid #766247;
+}
+.result-records > div {min-width:78px;padding:8px 11px 9px}
+.result-records > div + div {border-left:1px solid #5b4a3c}
+.result-records dt {color:var(--dim);font-size:11px}
+.result-records dd {margin:0;color:#f7dfad;font:400 21px/1.25 var(--pixel-font);overflow-wrap:anywhere}
+.app #deathCover .menu-main-row {width:max-content;max-width:var(--menu-main-width,100%);align-self:flex-start}
+.app #deathCover .menu-main-row > button {padding:8px 15px}
+.app #deathCover .menu-secondary {justify-content:flex-start}
+.app #deathCover .menu-secondary > button {padding:7px 9px}
+.result-details {font-size:12px;color:var(--dim)}
+.result-details summary {cursor:pointer;width:fit-content}
+.app .result-details p {margin:6px 0 0;line-height:1.55}
+.app #pauseCover .pause-modal {width:min(100%,660px)}
+.app #pauseCover .modal-symbol {text-align:left}
+.app #pauseCover h2 {text-align:left}
+.pause-content {text-align:left}
+.app #pauseLocation,.app #pauseStatus {max-width:none;margin:0 0 8px}
+.pause-inventory {display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);align-items:start;gap:9px}
+.pause-inventory section {min-width:0;padding:8px;background:#292b36;border:1px solid #585965;border-top-color:#757481}
+.pause-inventory h3 {display:flex;align-items:baseline;justify-content:space-between;gap:5px;color:var(--brass);font-size:14px;margin:0 0 6px}
+.app .pause-inventory .empty {padding:8px 4px}
+.pause-inventory h3 span {font-size:10px;color:var(--dim);white-space:nowrap}
+.app .pause-inventory .build-list {max-height:none;overflow:visible}
+.app .pause-inventory .build-item,.app .relic-owned {align-items:center;padding:5px;gap:5px}
+.app .pause-inventory .build-desc,.app .pause-inventory .relic-owned-desc {color:var(--dim)}
+.app .pause-inventory .build-symbol,.app .pause-inventory .relic-owned-icon {width:25px;height:25px}
+.app .pause-content .battle-wallet {margin-top:7px;color:var(--brass)}
+.app .pause-content .battle-wallet .pixel-icon {width:15px;height:15px}
+.app .pause-content .battle-wallet .soul-money {color:var(--lilac)}
+.pause-stats {margin-top:5px;font-size:12px;color:var(--dim)}
+.pause-stats summary {cursor:pointer;width:fit-content;padding:3px 0}
+.pause-stats dl {display:flex;flex-wrap:wrap;gap:6px 15px;margin:5px 0}
+.pause-stats dl>div {display:flex;gap:5px}
+.pause-stats dd {margin:0;color:var(--ink)}
+
+.app .upgrade-row,.app .upgrade-slot,.app .codex-monster,.app .skin-card,.app .relic-replace-card,
+.app .build-item,.app .relic-owned,.app .level,.app .codex-toolbar select,.app .bonus-choice select,
+.app .quick-equip-bar,.app .combat-buffs,.app .codex-synergy-hint,.app .synergy,.app .tutorial-guide,
+.app .calibration-pulse,.app .synergy-ready-badge,.app .room-choice,.app .save-warning {
+ border-radius:0;background:#292b36;border-color:#535464;color:var(--ink);
+}
+.app .upgrade-row.sealed,.app .codex-monster.locked,.app .upgrade-slot {background:#1e1f29}
+.app .upgrade-row.epic,.app .codex-monster.rare {border-color:#927baa}
+.app .upgrade-name,.app .relic-owned-title,.app .codex-monster strong {color:var(--ink)}
+.app .upgrade-effect,.app .relic-owned-desc,.app .codex-monster p,.app .codex-monster small {color:var(--dim)}
+.app .upgrade-symbol,.app .build-symbol,.app .relic-owned-icon,.app .route-symbol,.app .codex-symbol {
+ background:#1b1c25;border:1px solid #5f5e6b;border-radius:0
+}
+.app .upgrade-symbol .pixel-icon,.app .route-symbol .pixel-icon {width:28px;height:28px}
+.app .upgrade-tab.active,.app .quick-equip-btn.equipped {background:#403328;border-color:#a58153;color:#f6d5a0}
+.app .upgrade-progress span {border-radius:0}.app .upgrade-progress span.filled {background:var(--brass)}
+.app .codex-monster .codex-symbol {width:58px;height:46px}
+.codex-portrait {display:block;object-fit:contain;image-rendering:pixelated}
+.app .codex-practice.elite-btn {border-top-color:#b17478;color:#f2b8a8}
+.app .skin-card.selected,.app .room-choice:hover:not(:disabled) {border-color:var(--brass)}
+.app .crossroads-modal,.app .reward-modal,.app .relic-modal {width:min(100%,760px)}
+.app .reward-modal,.app .crossroads-modal,.app .relic-modal {text-align:left}
+.app .reward-modal h2,.app .crossroads-modal h2,.app .relic-modal h2 {margin-top:6px}
+.app .route-cards {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch}
+.app .reward-card,.app .relic-reward-card,.app .route-card {
+ border:2px solid #4d4f5d;border-top-color:#787988;border-bottom-color:#171821;border-radius:0;
+ background:#2b2d38;color:var(--ink);padding:12px;min-height:172px;gap:6px;text-align:left;box-shadow:0 2px #101116
+}
+.app .reward-card.rare,.app .relic-reward-card.rare {border-top-color:#9d8cbb}
+.app .reward-card.epic,.app .relic-reward-card.legendary {border-top-color:#d4a384}
+.app .route-card-body {flex:0 1 auto}
+.app .reward-card:hover,.app .relic-reward-card:hover,.app .route-card:hover {background:#383947;transform:none;border-color:#ab936e}
+.app .reward-card[aria-pressed="true"],.app .relic-reward-card[aria-pressed="true"],.app .route-card[aria-pressed="true"] {
+ background:#3a3029;border-color:var(--brass);box-shadow:inset 0 0 0 2px #685039
+}
+.app .reward-card .emoji,.app .relic-reward-symbol,.app .route-symbol {
+ display:grid;place-items:center;width:37px;height:37px;background:#20212a;border:1px solid #676572;border-radius:0
+}
+.app .reward-card .emoji .pixel-icon,.app .relic-reward-symbol .pixel-icon {width:28px;height:28px}
+.app .reward-card .rarity,.app .relic-reward-rarity {color:var(--brass);background:#191a22;padding:2px 5px;border:1px solid #62616f;font-size:9px}
+.app .reward-card.rare .rarity,.app .relic-reward-card.rare .relic-reward-rarity {color:var(--lilac)}
+.app .reward-card .rname,.app .relic-reward-card strong,.app .route-card-body b {font:400 20px/1.22 var(--pixel-font);color:var(--ink)}
+.app .reward-card .rdesc,.app .relic-reward-desc,.app .relic-reward-card small,.app .route-card-body small {color:var(--dim);font-size:12px}
+.app .route-card {align-items:flex-start;flex-direction:column}
+.app .relic-modal {display:flex;flex-direction:column;overflow:hidden}
+.relic-modal > :not(.relic-choices) {flex-shrink:0}
+.app .relic-modal .relic-offer-hint,.app .relic-modal .relic-replace-note {margin:4px 0 12px;max-width:none}
+.relic-choices {min-height:0;overflow-y:auto;scrollbar-width:thin;padding:4px;margin:-4px}
+.app .relic-reward-card {display:grid;grid-template-columns:37px minmax(0,1fr);grid-template-rows:37px auto 1fr auto;align-items:start;row-gap:8px}
+.app .relic-reward-symbol {grid-area:1/1/2/2;margin:0}
+.app .relic-reward-rarity {grid-area:1/2/2/3;align-self:center;justify-self:end}
+.app .relic-reward-card > :where(strong,.relic-reward-desc,small) {grid-column:1/-1}
+.app .relic-reward-card small {align-self:end}
+.app .route-badge {border-radius:0}
+.app .route-card>span:last-child {align-self:flex-end;margin-top:auto;color:var(--brass)}
+.app .reward-actions,.app .relic-offer-actions {justify-content:flex-start}
+.app .choice-confirm {margin-left:auto}
+
+@media(max-width:760px){
+ .app canvas#gameCanvas {height:clamp(384px,65svh,530px)}
+ .app .arena-card {border-width:4px}
+ .app .battlehead,.app .battlefoot {padding-inline:9px}
+ .app .bars {padding-inline:9px;gap:15px}
+ .app .battle-track {font-size:10px;line-height:1.3}
+ .battle-track .pixel-icon {display:none}
+}
+@media(max-width:600px){
+ .app .cover {padding:8px}
+ .app #trackLabel {display:none}
+ .app #tempoLabel {display:inline}
+ .app .modal:not(.menu-modal) {padding:12px}
+ #titleCover {justify-content:center;align-items:flex-end;padding:22px 12px;background-image:linear-gradient(180deg,#11131b20 5%,#11131bdd 57%,#11131bf5 94%),url("./pixel-ui/backgrounds/title.png");background-position:center,73% top}
+ .app #titleCover .modal {align-items:center;text-align:center}
+ .app #titleCover h2.title-logo {font-size:clamp(41px,12vw,65px)}
+ .app #titleCover .menu-main-row {align-self:center}
+ .app #titleCover .menu-secondary,.app #titleCover .records {justify-content:center}
+ .app #titleCover .menu-secondary>button {padding-inline:6px}
+ .app .modal h2 {font-size:28px}
+ .pause-inventory {grid-template-columns:1fr}
+ .app .route-cards,.app .reward-cards,.app .reward-cards.four,.app .relic-offer-cards {grid-template-columns:1fr;gap:6px}
+ .app .reward-card,.app .relic-reward-card,.app .route-card {min-height:72px;padding:7px;display:grid;grid-template-columns:37px minmax(0,1fr);gap:3px 8px;align-content:center}
+ .app .reward-card .emoji,.app .route-symbol {grid-area:1/1/span 4/2;align-self:center}
+ .app .reward-card>:not(.emoji),.app .route-card-body {grid-column:2}
+ .app .relic-modal .modal-kicker {line-height:1.2}
+ .app .relic-modal h2 {line-height:1.1;margin:4px 0 6px}
+ .app .relic-modal .relic-offer-hint {line-height:1.4;margin:3px 0 7px}
+ .app .relic-offer-actions {margin-top:8px}
+ .app .relic-offer-actions > button {min-height:44px;padding-block:8px}
+ .app .relic-reward-card {min-height:66px;padding:4px 7px;gap:2px 8px;grid-template-columns:37px minmax(0,1fr) auto;grid-template-rows:repeat(3,auto)}
+ .app .relic-reward-card .relic-reward-symbol {grid-area:1/1/span 3/2;align-self:center}
+ .app .relic-reward-card .relic-reward-rarity {grid-area:1/3;justify-self:end}
+ .app .relic-reward-card > strong {grid-area:1/2;align-self:center;overflow-wrap:anywhere}
+ .app .relic-reward-card .relic-reward-desc {grid-area:2/2/3/-1;line-height:1.35}
+ .app .relic-reward-card > small {grid-area:3/2/4/-1}
+ .app .reward-card .rarity {justify-self:start}
+ .app .reward-card .rname,.app .relic-reward-card strong,.app .route-card-body b {font-size:17px}
+ .app .route-card>span:last-child {display:none}
+ .app .reward-card .rdesc,.app .relic-reward-desc,.app .relic-reward-card small,.app .route-card-body small {font-size:11px}
+ .app .choice-confirm {width:100%;margin:0}
+ .app .relic-offer-actions .choice-confirm {flex:1;width:auto;min-width:0}
+ .beat-meter i {width:13px}
+ .app .toolbtn .pixel-icon {width:14px;height:14px}
+}

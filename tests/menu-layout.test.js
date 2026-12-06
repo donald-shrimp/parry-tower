@@ -5,6 +5,7 @@ const M=require('../assets/menu-layout'),{render}=require('../scripts/adopt-menu
 test('layout drafts preserve every action, validate dimensions and round-trip the adopted settings',()=>{
  const project=M.defaults();project.screens.title.buttons.reverse();project.screens.death.hidden=['records'];project.screens.pause.desktop.mainSize=24;
  project.screens.title.mobile.secondarySize=14;project.screens.title.desktop.secondarySize=20;
+ project.screens.death.desktop.columns=0;
  const normalized=M.normalize(project);assert.deepEqual(normalized,project);
  normalized.screens.title.mobile.gap=20;assert.equal(project.screens.title.mobile.gap,8);
  const legacy=JSON.parse(JSON.stringify(project));delete legacy.screens.title.mobile.secondarySize;delete legacy.screens.title.desktop.secondarySize;delete legacy.screens.title.pixelSecondary;
@@ -16,7 +17,7 @@ test('layout drafts preserve every action, validate dimensions and round-trip th
  const context={module:{exports:{}}};vm.runInNewContext(render(project),context);
  assert.deepEqual(JSON.parse(JSON.stringify(context.module.exports)),project);
  for(const mutate of [p=>p.screens.title.buttons.pop(),p=>p.screens.title.buttons[1]=p.screens.title.buttons[0],
-  p=>p.screens.pause.hidden.push('actions'),p=>p.screens.title.mobile.mainSize=200,p=>p.screens.title.desktop.columns=1.5,
+  p=>p.screens.pause.hidden.push('actions'),p=>p.screens.title.mobile.mainSize=200,p=>p.screens.title.desktop.columns=1.5,p=>p.screens.death.desktop.columns=-1,
   p=>p.screens.title.main='newRunConfirm',p=>p.screens.title.pixelMain='true',p=>p.screens.constructor={},p=>p.screens.title.mobile.toString=1,
   p=>p.screens.title.mobile.secondarySize=9,p=>p.screens.title.desktop.secondarySize=25,p=>p.screens.title.mobile.secondarySize='14',p=>p.screens.title.pixelSecondary='true']){
   const invalid=M.defaults();mutate(invalid);assert.throws(()=>M.normalize(invalid));

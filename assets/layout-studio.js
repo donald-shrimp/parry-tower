@@ -66,6 +66,7 @@
   $('sizeFields').replaceChildren();
   for(const [key,[name,unit]]of Object.entries(sizeNames)){
    const label=node('label',undefined,'size-field'),input=node('input'),value=node('span');input.type='number';input.min=M.ranges[key][0];input.max=M.ranges[key][1];input.step=1;input.value=current()[profile][key];input.setAttribute('aria-label',name);
+   if(key==='columns')input.title='0にするとボタンの幅に合わせて折り返します。';
    input.addEventListener('input',()=>{if(!input.checkValidity()||input.value==='')return;current()[profile][key]=Number(input.value);change();});
    input.addEventListener('change',()=>{input.value=current()[profile][key];});
    value.append(input,document.createTextNode(' '+unit));label.append(document.createTextNode(name),value);$('sizeFields').append(label);
@@ -87,10 +88,13 @@
   doc.querySelectorAll('script').forEach(el=>el.remove());
   const base=doc.createElement('base');base.href=new URL('./',location.href).href;doc.head.prepend(base);
   // The preview is static and sandboxed. It never boots the game or reads saves.
-  doc.getElementById('titleRecords').innerHTML='<span>最高到達 55F</span><span>最高コンボ 68</span><span>挑戦 150回</span>';
-  doc.getElementById('deathSummary').innerHTML='<b>55F</b>で力尽きた。<br>ジャストパリィ <b>120回</b> / 被弾 <b>12回</b><br>最大コンボ <b>68</b><br>魂の欠片 <b>+84 ✧</b>';
-  doc.getElementById('deathRecords').innerHTML='<span>⚔ いつもの主人公</span><span>挑戦 150回</span>';
-  doc.getElementById('runStateLabel').textContent='PREVIEW';
+  doc.getElementById('titleRecords').innerHTML='<span>最高到達 <b>55F</b></span><span>最高コンボ <b>68</b></span><span>挑戦 <b>150回</b></span>';
+  doc.getElementById('deathSummary').textContent='55F・錆びた騎士で力尽きた。';
+  doc.getElementById('deathStats').innerHTML='ジャストパリィ <b>120回</b> / 被弾 <b>12回</b><br>最大コンボ <b>68</b><br>魂の欠片 <b>+84 ✧</b>';
+  doc.getElementById('deathRecords').innerHTML='<div><dt>使用スキン</dt><dd>いつもの主人公</dd></div><div><dt>挑戦回数</dt><dd>150回</dd></div>';
+  doc.getElementById('pauseLocation').textContent='55F・白霜の回廊';
+  doc.getElementById('buildList').innerHTML='<div class="empty">スキルなし</div>';
+  doc.getElementById('relicList').innerHTML='<div class="empty">遺物なし</div>';
   return '<!doctype html>\n'+doc.documentElement.outerHTML;
  }
  function loadFrame(frame,source){return new Promise((resolve,reject)=>{
