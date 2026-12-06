@@ -6,6 +6,8 @@
 
 遺物画面のPC表示は見出しと所持数の左端を揃え、アイコンとレア度を同じ段に配置。狭い画面は縦並びを保持し、長文時は候補欄だけをスクロールする。Chromeの320〜1440px（添付相当の535/1175pxを含む）で候補確定と満枠交換を確認。証跡は scratch の verify-relic-alignment.cjs と stone-and-brass-review/。
 
+HPバーと戦闘枠は挑戦・稽古中の画面切替で同じ位置を保つ。敵がいない部屋では敵HP欄を空欄扱いにし、稽古相手の切替は戦闘中のみ有効。Chromeの320/390/535/601/1280pxで戦闘、一時停止、設定、報酬、岐路、稽古の画面座標を比較した。証跡は scratch の verify-persistent-hud.cjs と persistent-hud-node.log。
+
 確認先は http://127.0.0.1:8025/ 。起動はこの作業ツリーで node scripts/serve-local.js 8025 。検証ログと画像は物理checkoutの .local-only/scratch/ にある。公開前の確認用ブランチ。次はユーザーの試遊と公開判断。
 
 # 現在の状態（2026-11-08・v1.0.6公開済み）

@@ -1575,6 +1575,27 @@ test('highlighting a route changes only the selection until the player confirms'
  assert.equal(g.state().currentRoom,'merchant');
 });
 
+test('run HUD stays mounted through pause, settings, reward and rooms and resets at the title',()=>{
+ const g=makeHarness({},true),d=g.bloodTest();
+ const hud=()=>{assert.equal(g.el.get('battleHud').hidden,false);assert.equal(g.el.get('battleFooter').hidden,false);};
+ assert.equal(g.el.get('battleHud').hidden,true);
+ g.press('settingsBtn');assert.equal(g.el.get('battleHud').hidden,true);g.press('settingsCloseBtn');
+ g.dev().launch(3,'slime:normal');hud();
+ g.press('pauseBtn');hud();
+ g.press('settingsBtn');hud();
+ g.press('settingsCloseBtn');hud();
+ g.press('resumeBtn');hud();
+ d.setEnemyHp(1);resolveBloodParry(g);
+ g.frame(g.now+950);
+ assert.equal(g.state().mode,'relic');hud();
+ g.press('relicSkipBtn');assert.equal(g.state().mode,'reward');hud();
+ g.press('healBtn');assert.equal(g.state().mode,'route');hud();
+ assert.equal(g.el.get('enemyHpText').textContent,'—');
+ g.routeSelect('rest');assert.equal(g.state().mode,'room');hud();
+ g.dev().reset();assert.equal(g.el.get('battleHud').hidden,true);
+ assert.equal(g.el.get('battleFooter').hidden,true);
+});
+
 test('rest recovers 35 percent, consumes room and resets combo, without ordinary skill rewards',()=>{
  const {g,d}=makeCrossroads();
  d.setCombo(18);d.setJustStreak(2);d.setHp(10);

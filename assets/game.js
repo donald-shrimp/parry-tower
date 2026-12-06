@@ -325,21 +325,24 @@ function setMode(mode){
  if(mode==='combat'&&game.artLoading)mode='loading';
  if(mode!=='combat')clearGuardInput();
  game.mode=mode;
- const showBattle=['combat','loading','phase','victory'].includes(mode);
- $('battleHud').hidden=!showBattle;
- $('battleFooter').hidden=!showBattle;
+ // A title-only session has no run start time. Restore initializes it before changing mode.
+ const hasRun=game.playStartedAt!==undefined;
+ $('battleHud').hidden=!hasRun;
+ $('battleFooter').hidden=!hasRun;
  $('comboHud').hidden=mode!=='combat';
- $('practiceTools').hidden=!game.practice||mode!=='combat';
+ $('practiceTools').hidden=!game.practice;
+ $('practiceEnemy').disabled=mode!=='combat';
  $('exitPracticeBtn').hidden=!game.practice||mode!=='pause';
  $('suspendBtn').hidden=!!game.practice;
  if(mode==='pause'){
   $('pauseLocation').textContent=game.practice?'稽古・'+(game.enemy?.name||''):(game.floor||1)+'F・'+P.zoneForFloor(game.floor||1).name;
   renderBuild();
-  syncHUD();
  }
+ if(hasRun)syncHUD();
  const covers={settings:'settings',confirm:'confirm',title:'title',reward:'reward',relic:'relic',route:'route',room:'room',routeSkill:'routeSkill',gameover:'death',pause:'pause',codex:'codex',upgrade:'upgrade'};
  for(const name of ['title','reward','relic','route','room','routeSkill','death','pause','codex','upgrade','settings','confirm'])$(name+'Cover').hidden=name!==covers[mode];
- $('pauseBtn').hidden=!['combat','pause','phase','loading'].includes(mode);
+ $('pauseBtn').hidden=!hasRun;
+ $('pauseBtn').style.visibility=['combat','pause','phase','loading'].includes(mode)?'':'hidden';
  $('pauseBtn').disabled=!['combat','pause'].includes(mode);
  $('pauseButtonLabel').textContent=mode==='pause'?'再開':'一時停止';
  syncDeathInputLock();
@@ -352,7 +355,7 @@ function syncHUD(){
  $('floorBadge').textContent=game.practice?'':enemy?.rare?'RARE':enemy?.boss?(enemy.elite?'ELITE BOSS':'BOSS'):enemy?.elite?'ELITE':'';
  $('zoneLabel').textContent=game.practice?'稽古場':P.zoneForFloor(game.floor||1).name;
  $('enemyName').textContent=enemy?.name||'塔の入口';
- $('enemyBarName').textContent=enemy?.name||'ENEMY';
+ $('enemyBarName').textContent=enemy?.name||'敵';
  $('comboLabel').textContent=game.combo||0;
  $('hpText').textContent=Math.ceil(game.hp||0)+' / '+(game.maxHp||100);
  $('hpFill').style.width=clamp(100*(game.hp||0)/(game.maxHp||100),0,100)+'%';

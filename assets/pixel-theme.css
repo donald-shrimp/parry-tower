@@ -14,6 +14,7 @@ body {background:var(--bg)}
 .brand-icon .pixel-icon {width:24px;height:24px}
 .app .topbar {min-height:42px;margin-bottom:12px}
 .app .brand h1 {color:var(--ink);margin:0}
+.app #pauseBtn {min-inline-size:calc(4em + 46px);white-space:nowrap}
 .app .toolbtn,.app .primary,.app .secondary,.app .upgrade-tab,.app .upgrade-buy,
 .app .codex-practice,.app .quick-equip-btn,.app .buy {
  border:2px solid #555563;border-top-color:#777787;border-bottom-color:#1a1a23;border-radius:0;
@@ -36,14 +37,16 @@ body {background:var(--bg)}
 .app canvas#gameCanvas {height:clamp(390px,49vw,575px)}
 .battle-hud {background:#191a24;border-bottom:2px solid #66616b}
 .app .battlehead {padding:8px 14px 4px;border:0;justify-content:space-between;min-height:36px}
-.app .floorlabel {display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 9px;white-space:normal;letter-spacing:.035em}
-.app .floorlabel strong {color:var(--brass);margin:0;line-height:1}
-.app .zone-label {margin:0;color:var(--ink);font:600 12px/1.45 system-ui,sans-serif}
-#floorBadge {font:700 10px/1.2 system-ui,sans-serif;letter-spacing:.04em;color:#f2c5a3}
+.app .floorlabel {display:flex;align-items:baseline;gap:3px 9px;min-width:0;white-space:nowrap;letter-spacing:.035em}
+.app .floorlabel strong {color:var(--brass);margin:0;line-height:1;flex:none}
+.app .zone-label {margin:0;color:var(--ink);min-width:0;overflow:hidden;text-overflow:ellipsis;font:600 12px/1.45 system-ui,sans-serif}
+#floorBadge {flex:none;font:700 10px/1.2 system-ui,sans-serif;letter-spacing:.04em;color:#f2c5a3}
 .app .bars {gap:clamp(16px,9vw,130px);padding:4px 14px 11px}
 .app .bars>div {min-width:0}
-.app .barhead {gap:6px;color:var(--ink);font-size:12px}
-.app .barhead>span {min-width:0;overflow-wrap:anywhere}
+.app .barhead {gap:6px;color:var(--ink);font-size:12px;line-height:16px}
+.app .barhead>span {min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.app #shieldText {display:inline-flex;align-items:center;gap:2px;height:16px;vertical-align:top}
+.app #shieldText .pixel-icon {width:14px;height:14px}
 .app .barhead strong {white-space:nowrap}
 .app .progress {height:12px;border:1px solid #696674;border-radius:0;background:#11121a}
 .app .progress>i {height:100%;border-radius:0;box-shadow:none}
@@ -53,7 +56,7 @@ body {background:var(--bg)}
 .app .shieldfill {height:3px;background:repeating-linear-gradient(90deg,#bdd9f0 0 10px,#6f94b2 10px 12px)}
 .app .battlefoot {display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:9px;
  min-height:47px;padding:7px 14px;background:#191a24;border-top:2px solid #66616b}
-.battle-track {color:var(--dim);font-size:11px}
+.battle-track {color:var(--dim);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .battle-track .pixel-icon {width:15px;height:15px;margin-right:4px}
 .app #trackLabel,.app #tempoLabel {font-weight:400}
 .app #tempoLabel {display:none}
