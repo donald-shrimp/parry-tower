@@ -171,7 +171,16 @@ body {background:var(--bg)}
 .app .reward-card.rare .rarity,.app .relic-reward-card.rare .relic-reward-rarity {color:var(--lilac)}
 .app .reward-card .rname,.app .relic-reward-card strong,.app .route-card-body b {font:400 20px/1.22 var(--pixel-font);color:var(--ink)}
 .app .reward-card .rdesc,.app .relic-reward-desc,.app .relic-reward-card small,.app .route-card-body small {color:var(--dim);font-size:12px}
-.app .relic-reward-card,.app .route-card {align-items:flex-start;flex-direction:column}
+.app .route-card {align-items:flex-start;flex-direction:column}
+.app .relic-modal {display:flex;flex-direction:column;overflow:hidden}
+.relic-modal > :not(.relic-choices) {flex-shrink:0}
+.app .relic-modal .relic-offer-hint,.app .relic-modal .relic-replace-note {margin:4px 0 12px;max-width:none}
+.relic-choices {min-height:0;overflow-y:auto;scrollbar-width:thin;padding:4px;margin:-4px}
+.app .relic-reward-card {display:grid;grid-template-columns:37px minmax(0,1fr);grid-template-rows:37px auto 1fr auto;align-items:start;row-gap:8px}
+.app .relic-reward-symbol {grid-area:1/1/2/2;margin:0}
+.app .relic-reward-rarity {grid-area:1/2/2/3;align-self:center;justify-self:end}
+.app .relic-reward-card > :where(strong,.relic-reward-desc,small) {grid-column:1/-1}
+.app .relic-reward-card small {align-self:end}
 .app .route-badge {border-radius:0}
 .app .route-card>span:last-child {align-self:flex-end;margin-top:auto;color:var(--brass)}
 .app .reward-actions,.app .relic-offer-actions {justify-content:flex-start}
@@ -200,13 +209,25 @@ body {background:var(--bg)}
  .pause-inventory {grid-template-columns:1fr}
  .app .route-cards,.app .reward-cards,.app .reward-cards.four,.app .relic-offer-cards {grid-template-columns:1fr;gap:6px}
  .app .reward-card,.app .relic-reward-card,.app .route-card {min-height:72px;padding:7px;display:grid;grid-template-columns:37px minmax(0,1fr);gap:3px 8px;align-content:center}
- .app .reward-card .emoji,.app .relic-reward-symbol,.app .route-symbol {grid-area:1/1/span 4/2;align-self:center}
- .app .reward-card>:not(.emoji),.app .relic-reward-card>:not(.relic-reward-symbol),.app .route-card-body {grid-column:2}
- .app .reward-card .rarity,.app .relic-reward-rarity {justify-self:start}
+ .app .reward-card .emoji,.app .route-symbol {grid-area:1/1/span 4/2;align-self:center}
+ .app .reward-card>:not(.emoji),.app .route-card-body {grid-column:2}
+ .app .relic-modal .modal-kicker {line-height:1.2}
+ .app .relic-modal h2 {line-height:1.1;margin:4px 0 6px}
+ .app .relic-modal .relic-offer-hint {line-height:1.4;margin:3px 0 7px}
+ .app .relic-offer-actions {margin-top:8px}
+ .app .relic-offer-actions > button {min-height:44px;padding-block:8px}
+ .app .relic-reward-card {min-height:66px;padding:4px 7px;gap:2px 8px;grid-template-columns:37px minmax(0,1fr) auto;grid-template-rows:repeat(3,auto)}
+ .app .relic-reward-card .relic-reward-symbol {grid-area:1/1/span 3/2;align-self:center}
+ .app .relic-reward-card .relic-reward-rarity {grid-area:1/3;justify-self:end}
+ .app .relic-reward-card > strong {grid-area:1/2;align-self:center;overflow-wrap:anywhere}
+ .app .relic-reward-card .relic-reward-desc {grid-area:2/2/3/-1;line-height:1.35}
+ .app .relic-reward-card > small {grid-area:3/2/4/-1}
+ .app .reward-card .rarity {justify-self:start}
  .app .reward-card .rname,.app .relic-reward-card strong,.app .route-card-body b {font-size:17px}
  .app .route-card>span:last-child {display:none}
  .app .reward-card .rdesc,.app .relic-reward-desc,.app .relic-reward-card small,.app .route-card-body small {font-size:11px}
  .app .choice-confirm {width:100%;margin:0}
+ .app .relic-offer-actions .choice-confirm {flex:1;width:auto;min-width:0}
  .beat-meter i {width:13px}
  .app .toolbtn .pixel-icon {width:14px;height:14px}
 }
