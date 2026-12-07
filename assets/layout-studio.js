@@ -30,7 +30,6 @@
    doc.getElementById(M.screens[selected].cover).hidden=false;
    doc.getElementById('continueBtn').hidden=!hasCheckpoint;
    doc.getElementById('continueBtn').textContent='つづきから · 55F →';
-   doc.getElementById('startBtn').textContent=hasCheckpoint?'新しく挑戦する →':'塔に挑戦する →';
    M.apply(doc,selected,index?adopted:project,{hasCheckpoint});
   });
   $('checkpointLabel').hidden=selected!=='title';

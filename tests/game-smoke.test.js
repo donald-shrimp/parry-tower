@@ -12,7 +12,7 @@ function settleCurrentAttack(g){
 }
 
 function survivalHarness(relics=[],skills={}){
- const g=makeHarness();g.random(.5);g.press('startBtn');const d=g.bloodTest();d.jumpFloor(80);
+ const g=makeHarness();g.random(.5);g.startMain();const d=g.bloodTest();d.jumpFloor(80);
  for(const id of relics)assert.equal(d.grantRelic(id),true);
  d.setRawMaxHp(275);d.setHp(275);d.setShield(0);d.setEnemyHp(1000000);
  for(const [id,level]of Object.entries(skills))d.setSkill(id,level);
@@ -98,17 +98,17 @@ test('survival: inheritance is purchased, fixed at run start, and replenishes on
  const g=makeHarness(seed);g.press('upgradeOpenBtn');g.upgradeTab('base');assert.match(g.el.get('upgradeList').innerHTML,/守護の継承/);
  g.upgradeBuy('extra','wardInheritance');g.upgradeBuy('extra','wardInheritance');
  assert.equal(g.state().permanent.wardInheritance,5);assert.equal(g.state().souls,240);
- g.press('upgradeCloseBtn');g.press('startBtn');const d=g.bloodTest();assert.equal(g.state().shield,13);assert.equal(d.bonus('wardInheritance'),20);
+ g.press('upgradeCloseBtn');g.startMain();const d=g.bloodTest();assert.equal(g.state().shield,13);assert.equal(d.bonus('wardInheritance'),20);
  d.setShield(0);g.press('pauseBtn');g.press('resumeBtn');assert.equal(g.state().shield,0);
  d.checkpoint();const re=reloadHarness(g);re.press('continueBtn');assert.equal(re.state().shield,0,'reload does not replenish');assert.equal(re.bloodTest().bonus('wardInheritance'),20);
  d.jumpFloor(4);assert.equal(g.state().shield,0,'route is not combat');g.routeSelect('rest');g.roomChoose('rest:heal');g.roomChoose('continue');assert.equal(g.state().shield,13);
  d.setShield(151);d.jumpFloor(6);assert.equal(g.state().shield,151,'minimum, not additive');
- const boss=makeHarness({parryTowerPermanent_v1:JSON.stringify({wardInheritance:3,bossWard:6})});boss.press('startBtn');boss.bloodTest().setShield(0);boss.bloodTest().jumpFloor(5);assert.equal(boss.state().shield,55,'boss barrier not multiplied');
+ const boss=makeHarness({parryTowerPermanent_v1:JSON.stringify({wardInheritance:3,bossWard:6})});boss.startMain();boss.bloodTest().setShield(0);boss.bloodTest().jumpFloor(5);assert.equal(boss.state().shield,55,'boss barrier not multiplied');
 });
 
 test('ward vessel increases the replenishment ceiling, preserves existing shields and is fixed per run',()=>{
  const seed={'parryTowerPrototype_v1':JSON.stringify({coins:500})};
- const g=makeHarness(seed);g.press('startBtn');
+ const g=makeHarness(seed);g.startMain();
  const d=g.bloodTest();d.setShield(151);
  g.press('pauseBtn');g.press('suspendBtn');
  const oldRun=JSON.parse(g.storage.get(RUN_KEY));delete oldRun.game.bonuses.wardCapacity;
@@ -124,7 +124,7 @@ test('ward vessel increases the replenishment ceiling, preserves existing shield
  assert.equal(g.state().shield,151,'replenishment cannot truncate an over-cap shield');
 
  const fresh=makeHarness({parryTowerPermanent_v1:g.storage.get('parryTowerPermanent_v1')});
- fresh.press('startBtn');const f=fresh.bloodTest();
+ fresh.startMain();const f=fresh.bloodTest();
  assert.equal(f.bonus('wardCapacity'),60);
  assert.equal(fresh.state().shield,0,'capacity does not grant any starting shield');
  f.setSkill('aegis',1);f.setSkill('wardcraft',3);f.setShield(265);
@@ -171,9 +171,9 @@ test('survival: chick uses scaled HP, fundoshi bypasses shields and sigil, and p
 test('survival: Wardcraft can be bought and equipped, then excluded with Fate Seal',()=>{
  const g=makeHarness({parryTowerPrototype_v1:JSON.stringify({coins:1000}),parryTowerPermanent_v1:JSON.stringify({slots:1,sealSlots:1})});
  g.press('upgradeOpenBtn');g.upgradeTab('skills');g.upgradeBuy('skill','wardcraft');assert.equal(g.state().souls,910);
- g.upgradeTab('loadout');g.upgradeEquip(0,'wardcraft');g.press('upgradeCloseBtn');g.press('startBtn');assert.equal(g.state().runSkills.wardcraft,1);
+ g.upgradeTab('loadout');g.upgradeEquip(0,'wardcraft');g.press('upgradeCloseBtn');g.startMain();assert.equal(g.state().runSkills.wardcraft,1);
  const sealed=makeHarness({parryTowerPermanent_v1:JSON.stringify({slots:1,sealSlots:1,unlockedSkills:['wardcraft']})});
- sealed.press('upgradeOpenBtn');sealed.upgradeTab('seal');sealed.upgradeBuy('seal','wardcraft');sealed.press('upgradeCloseBtn');sealed.press('startBtn');
+ sealed.press('upgradeOpenBtn');sealed.upgradeTab('seal');sealed.upgradeBuy('seal','wardcraft');sealed.press('upgradeCloseBtn');sealed.startMain();
  assert.equal(sealed.bloodTest().rewardPool().includes('wardcraft'),false);
 });
 
@@ -235,7 +235,7 @@ test('a cold start warms title assets and waits for artwork before drawing or st
  const art={preloadSources(){warmups++;},readyFor:()=>loaded,preload:()=>pending,
   drawHero(){draws++;return true},drawEnemy(){draws++;return true}};
  const g=makeHarness({},false,'','',art);assert.equal(warmups,1);
- g.random(.5);g.press('startBtn');
+ g.random(.5);g.startMain();
  assert.equal(g.state().mode,'loading');assert.equal(g.state().scoreActive,false);
  const hp=g.state().hp;g.frame(20000);g.hold();g.frame(25000);g.release();
  assert.equal(draws,0);assert.equal(g.state().hp,hp);assert.equal(g.state().guardHeld,false);
@@ -263,7 +263,7 @@ test('an image failure finishes loading with a stable fallback instead of blocki
  let draws=0;
  const art={preloadSources(){},readyFor:()=>false,preload:()=>Promise.reject(Error('missing image')),
   drawHero(){draws++;return true},drawEnemy(){draws++;return true}};
- const g=makeHarness({},false,'','',art);g.press('startBtn');
+ const g=makeHarness({},false,'','',art);g.startMain();
  await new Promise(resolve=>setImmediate(resolve));
  assert.equal(g.state().mode,'combat');g.frame(g.now+1);assert.equal(draws,0);
  assert.equal(g.state().scoreActive,true);
@@ -305,7 +305,7 @@ for(const variant of ['impact','illustrated','studio-edits','adopted'])test(vari
 for(const mode of ['missing','missing-illustrated'])test(mode+' module still plays and stores exactly the same result as the default renderer',()=>{
  const old=makeHarness(),fallback=makeHarness({},false,mode);
  for(const g of [old,fallback]){
-  g.random(.5);g.press('startBtn');
+  g.random(.5);g.startMain();
   for(let i=0;i<6&&g.state().mode==='combat';i++)settleCurrentAttack(g);
  }
  assert.equal(fallback.state().mode,'gameover');
@@ -334,7 +334,7 @@ test('title exposes the encyclopedia and only previously encountered enemies bec
 });
 test('meeting a slime unlocks safe training even when the tower run ends without a kill',()=>{
  const g=makeHarness();
- g.press('startBtn');
+ g.startMain();
  assert.equal(g.state().enemy,'slime');
  assert.equal(g.state().practice,false);
  assert.ok(g.state().discovered.includes('slime:normal'),'registered at spawn');
@@ -586,7 +586,7 @@ test('v0.5.5 retains essential HUD and settings but does not narrate the control
 });
 test('ordinary skill reward omits generic advice and actual unlock notice remains',()=>{
  function clearFirstFloor(g){
-  g.press('startBtn');
+  g.startMain();
   for(let i=0;i<2;i++){
    const due=g.state().attackAt;
    g.clock(g.bloodTest().timingInfo().target);g.parry();g.frame(due+1);
@@ -607,7 +607,7 @@ test('ordinary skill reward omits generic advice and actual unlock notice remain
 
 test('death menu ignores stray parry taps for 500ms, then restores all actions',()=>{
  const g=makeHarness();
- g.press('startBtn');
+ g.startMain();
  for(let i=0;i<5;i++){
   settleCurrentAttack(g);
  }
@@ -642,7 +642,7 @@ test('retry and home work after the grace period; every new death starts a fresh
   assert.equal(g.state().mode,'gameover');
   assert.equal(g.el.get('deathCover').inert,true);
  }
- g.press('startBtn');
+ g.startMain();
  dieWithoutParries();
  const firstDeath=g.now;
  g.frame(firstDeath+500);
@@ -709,7 +709,7 @@ test('v0.5.6 uses dedicated upgrades screen, with slot and skill purchase as sep
  assert.deepEqual(Array.from(g.state().permanent.equipped),['rune','blood'],'duplicate equipment is rejected');
  g.press('upgradeCloseBtn');
  assert.equal(g.state().mode,'title');
- g.press('startBtn');
+ g.startMain();
  assert.equal(g.state().runSkills.rune,1);
  assert.equal(g.state().runSkills.blood,1);
  assert.equal(g.state().maxHp,85,'legacy +20HP upgrade still applies');
@@ -743,7 +743,7 @@ test('shop purchases prevent insufficient funds, unknown skills, locked slots, a
 test('new survival upgrades heal each floor and grant boss-start barriers',()=>{
  const permanent={regen:3,bossWard:3};
  const g=makeHarness({'parryTowerPermanent_v1':JSON.stringify(permanent)});
- g.press('startBtn');
+ g.startMain();
  settleCurrentAttack(g);
  const hurt=g.state().hp;
  assert.ok(hurt<65);
@@ -759,7 +759,7 @@ test('new survival upgrades heal each floor and grant boss-start barriers',()=>{
 test('four-choice loot and extra reroll only appear when permanently purchased',()=>{
  const p={'parryTowerPermanent_v1':JSON.stringify({choice4:1,extraReroll:1})};
  const g=makeHarness(p);
- g.press('startBtn');
+ g.startMain();
  assert.equal(g.state().rerolls,2);
  for(let i=0;i<4&&g.state().mode==='combat';i++){
   const impact=g.state().attackAt;g.clock(g.bloodTest().timingInfo().target);g.parry();g.frame(impact+1);
@@ -770,12 +770,12 @@ test('four-choice loot and extra reroll only appear when permanently purchased',
  assert.equal((g.el.get('rewardCards').innerHTML.match(/class="reward-card/g)||[]).length,4);
  assert.equal(g.el.get('rewardCards').className,'reward-cards four');
  const vanilla=makeHarness();
- vanilla.press('startBtn');
+ vanilla.startMain();
  assert.equal(vanilla.state().rerolls,1);
 });
 test('soul gains and once-per-run revive apply while preserving combat timing',()=>{
  const p={'parryTowerPermanent_v1':JSON.stringify({soulGain:3,revive:1})};
- const g=makeHarness(p);g.press('startBtn');
+ const g=makeHarness(p);g.startMain();
  for(let i=0;i<9&&!g.state().reviveUsed;i++)settleCurrentAttack(g);
  assert.equal(g.state().mode,'combat');
  assert.equal(g.state().reviveUsed,true);
@@ -794,7 +794,7 @@ test('result badges show skin and run count while title retains saved personal b
  assert.match(g.el.get('titleRecords').innerHTML,/最高到達 <b>55F<\/b>/);
  assert.match(g.el.get('titleRecords').innerHTML,/最高コンボ <b>900<\/b>/);
  assert.match(g.el.get('titleRecords').innerHTML,/挑戦 <b>149回<\/b>/);
- g.press('startBtn');g.bloodTest().incoming(99999);assert.equal(g.state().mode,'gameover');
+ g.startMain();g.bloodTest().incoming(99999);assert.equal(g.state().mode,'gameover');
  const checkResult=()=>{
   assert.match(g.el.get('deathRecords').innerHTML,/いつもの主人公/);
   assert.doesNotMatch(g.el.get('deathRecords').innerHTML,/最高到達|最高コンボ/);
@@ -870,7 +870,7 @@ test('Blood Rhythm adds uncapped combo percentage points to both lifesteal rate 
  assert.equal(calc(100,1,0,true,100),8,'broken combo loses its blood bonus');
 });
 test('blood heals once from the sum of actual parry direct hits, including thunder',()=>{
- const g=makeHarness();g.press('startBtn');
+ const g=makeHarness();g.startMain();
  const d=g.bloodTest();
  d.setSkill('blood',1);d.setSkill('thunder',1);
  d.setEnemyHp(1000);d.setHp(10);
@@ -883,7 +883,7 @@ test('blood heals once from the sum of actual parry direct hits, including thund
  assert.equal(g.state().mode,'combat');
 });
 test('blood aggregates echo, resonance, pulse and ultimate on a single parry without per-hit cap resets',()=>{
- const g=makeHarness();g.press('startBtn');
+ const g=makeHarness();g.startMain();
  const d=g.bloodTest();
  for(const [name,l] of [['blood',6],['thunder',1],['echo',1],['rune',1],['precision',1],['pulse',1]])d.setSkill(name,l);
  d.setMaxHp(500);d.setHp(10);d.setEnemyHp(10000);
@@ -897,14 +897,14 @@ test('blood aggregates echo, resonance, pulse and ultimate on a single parry wit
  assert.equal(d.info().parryDamageActive,false);
 });
 test('a fatal parry heals only from enemy remaining HP, before switching to victory',()=>{
- const g=makeHarness();g.press('startBtn');
+ const g=makeHarness();g.startMain();
  const d=g.bloodTest();d.setSkill('blood',6);
  d.setEnemyHp(40);d.setBaseAttack(200);d.setHp(10);
  resolveBloodParry(g);
  assert.equal(g.state().mode,'victory');
  assert.equal(g.state().hp,17,'40 real damage at 18%, not the much larger overkill');
  assert.equal(d.info().parryDamageActive,false);
- const chain=makeHarness();chain.press('startBtn');
+ const chain=makeHarness();chain.startMain();
  const c=chain.bloodTest();c.setSkill('blood',6);c.setSkill('thunder',1);c.setEnemyHp(45);c.setHp(10);
  resolveBloodParry(chain);
  assert.equal(chain.state().mode,'victory','thunder can deliver the final blow');
@@ -912,7 +912,7 @@ test('a fatal parry heals only from enemy remaining HP, before switching to vict
 });
 test('Crimson Execution includes 35%, preserves the shared burn pool and repeats with new accumulation',()=>{
  for(const [hp,trigger]of [[35026,false],[35025,true],[30000,true]]){
-  const g=makeHarness();g.random(.5);g.press('startBtn');const d=g.bloodTest();
+  const g=makeHarness();g.random(.5);g.startMain();const d=g.bloodTest();
   d.setEnemyHp(100000);d.setEnemyHp(hp);d.setSkill('ember',1);d.setSkill('execute',1);d.setBurn(100);
   d.survivalAnalysis.strike('parry');
   assert.equal(d.relicInfo().burn,107);
@@ -923,7 +923,7 @@ test('Crimson Execution includes 35%, preserves the shared burn pool and repeats
    assert.equal(d.hits().filter(hit=>hit.label==='紅蓮').at(-1).dealt,114);
   }
  }
- const g=makeHarness();g.press('startBtn');const d=g.bloodTest();
+ const g=makeHarness();g.startMain();const d=g.bloodTest();
  d.setEnemyHp(100000);d.setEnemyHp(30000);d.setSkill('ember',1);d.setSkill('execute',1);
  d.grantRelic('ember_vial');d.setBurn(100);d.survivalAnalysis.strike('parry');
  assert.equal(d.relicInfo().burn,110);
@@ -932,7 +932,7 @@ test('Crimson Execution includes 35%, preserves the shared burn pool and repeats
 
 test('burn finishes the last 6 HP after Crimson Execution for both successful parry results',()=>{
  for(const [kind,basic]of [['parry',31],['just',50]]){
-  const g=makeHarness();g.random(.5);g.press('startBtn');const d=g.bloodTest();
+  const g=makeHarness();g.random(.5);g.startMain();const d=g.bloodTest();
   d.setEnemyHp(100000);d.setEnemyHp(basic+107+6);d.setEnemyAttack(0);
   d.setSkill('ember',1);d.setSkill('execute',1);d.setBurn(100);
   d.survivalAnalysis.strike(kind);
@@ -943,7 +943,7 @@ test('burn finishes the last 6 HP after Crimson Execution for both successful pa
 });
 
 test('guard reflection and burn damage do not grant blood healing; successful parry does',()=>{
- const g=makeHarness();g.press('startBtn');
+ const g=makeHarness();g.startMain();
  const d=g.bloodTest();
  d.setSkill('blood',6);d.setSkill('thorns',2);d.setEnemyHp(1000);d.setHp(30);d.setEnemyAttack(20);
  const before=d.info().enemyHp;
@@ -961,7 +961,7 @@ test('guard reflection and burn damage do not grant blood healing; successful pa
  assert.ok(g.state().hp>15,'the next successful parry can heal');
 });
 test('real Blood Rhythm uses full high combos and guard only decays (not clears) that bonus',()=>{
- const g=makeHarness();g.press('startBtn');
+ const g=makeHarness();g.startMain();
  const d=g.bloodTest();
  d.setSkill('blood',1);d.setSkill('fury',1);
  d.setEnemyHp(10000);d.setMaxHp(500);d.setHp(10);d.setCombo(100);
@@ -1044,7 +1044,7 @@ test('Fate Seal purchasing, free selection, removing and reopening retain both c
  assert.match(g.el.get('upgradeList').innerHTML,/封印枠 2\/4/);
  assert.match(g.el.get('upgradeList').innerHTML,/使用 2枠/);
  assert.deepEqual(JSON.parse(g.storage.get('parryTowerPermanent_v1')).sealedSkills,['overcharge','thorns']);
- g.press('upgradeCloseBtn');g.press('startBtn');
+ g.press('upgradeCloseBtn');g.startMain();
  assert.deepEqual(Array.from(g.state().sealedSkillIds),['overcharge','thorns']);
  for(let i=0;i<80;i++){
   const pool=g.bloodTest().rewardPool();
@@ -1068,7 +1068,7 @@ test('all four seal slots have increasing costs, equipment never conflicts, and 
  g.upgradeTab('loadout');
  assert.match(g.el.get('upgradeList').innerHTML,/奥義紋/);
  assert.doesNotMatch(g.el.get('upgradeList').innerHTML,/🦇 血の渇望/);
- g.press('upgradeCloseBtn');g.press('startBtn');
+ g.press('upgradeCloseBtn');g.startMain();
  assert.equal(g.state().runSkills.rune,1);
  assert.equal(g.state().maxHp,85);
  assert.equal(g.state().shield,24);
@@ -1078,7 +1078,7 @@ test('all four seal slots have increasing costs, equipment never conflicts, and 
  assert.equal(newer.regen,2);
 });
 test('Fortitude boosts the next parry after HP damage, consumed once; Immortal Shield triggers on barrier break',()=>{
- const g=makeHarness();g.press('startBtn');const d=g.bloodTest();
+ const g=makeHarness();g.startMain();const d=g.bloodTest();
  d.setSkill('fortitude',1);d.setEnemyHp(10000);d.setHp(65);
  d.incoming(20);assert.equal(g.state().hp,45);
  assert.equal(g.state().fortitudeReady,true);
@@ -1086,7 +1086,7 @@ test('Fortitude boosts the next parry after HP damage, consumed once; Immortal S
  const boosted=d.hits()[0].dealt;
  d.resetHits();resolveBloodParry(g);
  assert.ok(boosted>d.hits()[0].dealt,'once-only boost should be consumed');
- const withWard=makeHarness();withWard.press('startBtn');const w=withWard.bloodTest();
+ const withWard=makeHarness();withWard.startMain();const w=withWard.bloodTest();
  w.setEnemyHp(10000);w.setSkill('fortitude',1);w.setSkill('aegis',1);w.setShield(5);
  w.incoming(5);
  assert.equal(withWard.state().hp,65,'barrier absorbs the hit');
@@ -1095,7 +1095,7 @@ test('Fortitude boosts the next parry after HP damage, consumed once; Immortal S
  assert.equal(withWard.state().shield,5,'next successful parry restores five ward');
 });
 test('Heartbeat deals 45 at level one and adds one charge after three JUSTs, or two with Focus',()=>{
- const g=makeHarness();g.press('startBtn');const d=g.bloodTest();
+ const g=makeHarness();g.startMain();const d=g.bloodTest();
  d.setSkill('heartbeat',1);d.setBaseAttack(25);d.setEnemyHp(10000);
  resolveBloodParry(g,0);
  resolveBloodParry(g,20);assert.equal(g.state().justStreak,0,'normal parry does not count as JUST');
@@ -1108,14 +1108,14 @@ test('Heartbeat deals 45 at level one and adds one charge after three JUSTs, or 
  assert.equal(g.state().charge,0);
  assert.equal(g.state().justStreak,0);
  assert.equal(g.el.get('combatBuffs').hidden,false,'live ability counters shown');
- const synergized=makeHarness();synergized.press('startBtn');const y=synergized.bloodTest();
+ const synergized=makeHarness();synergized.startMain();const y=synergized.bloodTest();
  y.setSkill('heartbeat',1);y.setSkill('focus',1);y.setBaseAttack(25);y.setEnemyHp(10000);
  resolveBloodParry(synergized,0);resolveBloodParry(synergized,0);
  assert.equal(y.hits().find(x=>x.label==='拍動').dealt,45,'Focus shortens the chain without changing damage');
  assert.equal(synergized.state().charge,5);
 });
 test('Overcharge works without thunder on every third parry; Thunder synergy fires extra lightning',()=>{
- const g=makeHarness();g.press('startBtn');const d=g.bloodTest();
+ const g=makeHarness();g.startMain();const d=g.bloodTest();
  d.setSkill('overcharge',1);d.setEnemyHp(10000);
  resolveBloodParry(g);resolveBloodParry(g);
  assert.equal(d.hits().some(x=>x.label==='過充電'),false);
@@ -1123,7 +1123,7 @@ test('Overcharge works without thunder on every third parry; Thunder synergy fir
  resolveBloodParry(g);
  assert.equal(d.hits().filter(x=>x.label==='過充電').length,1);
  assert.equal(g.state().overchargeCount,0);
- const combo=makeHarness();combo.press('startBtn');const c=combo.bloodTest();
+ const combo=makeHarness();combo.startMain();const c=combo.bloodTest();
  c.setSkill('overcharge',1);c.setSkill('thunder',1);c.setEnemyHp(10000);
  for(let i=0;i<3;i++)resolveBloodParry(combo);
  assert.equal(c.hits().filter(x=>x.label==='過充電').length,1);
@@ -1131,7 +1131,7 @@ test('Overcharge works without thunder on every third parry; Thunder synergy fir
  assert.equal(c.hits().filter(x=>x.label==='⚡').length,3);
 });
 test('Bloodlust converts only real restored HP into a bounded NEXT parry attack, even with Blood synergy',()=>{
- const g=makeHarness();g.press('startBtn');const d=g.bloodTest();
+ const g=makeHarness();g.startMain();const d=g.bloodTest();
  d.setSkill('bloodlust',1);d.setEnemyHp(10000);d.setHp(10);
  resolveBloodParry(g);
  assert.equal(g.state().hp,13,'Bloodlust Lv1 heals three');
@@ -1139,7 +1139,7 @@ test('Bloodlust converts only real restored HP into a bounded NEXT parry attack,
  d.resetHits();resolveBloodParry(g);
  assert.equal(g.state().bloodlustPending,5);
  assert.ok(d.hits()[0].dealt>25,'queued damage added to next normal counter');
- const paired=makeHarness();paired.press('startBtn');const x=paired.bloodTest();
+ const paired=makeHarness();paired.startMain();const x=paired.bloodTest();
  x.setSkill('bloodlust',4);x.setSkill('blood',6);x.setEnemyHp(10000);x.setHp(10);
  resolveBloodParry(paired);
  assert.ok(paired.state().bloodlustPending>0);
@@ -1149,14 +1149,14 @@ test('Bloodlust converts only real restored HP into a bounded NEXT parry attack,
  assert.equal(paired.state().bloodlustPending,0,'overheal must not charge future attacks');
 });
 test('Ice ward mitigates the next incoming hit and Ice Mirror reflects mitigated damage on a MISS',()=>{
- const g=makeHarness();g.press('startBtn');const d=g.bloodTest();
+ const g=makeHarness();g.startMain();const d=g.bloodTest();
  d.setSkill('frost',1);d.setEnemyHp(10000);
  for(let i=0;i<4;i++)resolveBloodParry(g);
  assert.equal(g.state().frostWard,true);
  d.incoming(20);
  assert.equal(g.state().hp,50,'25% mitigation reduces 20 to 15');
  assert.equal(g.state().frostWard,false);
- const mirror=makeHarness();mirror.press('startBtn');const m=mirror.bloodTest();
+ const mirror=makeHarness();mirror.startMain();const m=mirror.bloodTest();
  m.setSkill('frost',1);m.setSkill('thorns',1);m.setEnemyHp(10000);m.setFrostWard(true);
  const before=m.info().enemyHp;
  settleCurrentAttack(mirror);
@@ -1165,7 +1165,7 @@ test('Ice ward mitigates the next incoming hit and Ice Mirror reflects mitigated
  assert.equal(m.hits().filter(x=>x.label==='氷鏡').length,1);
 });
 test('Pulse procs at six combos and King Strike at eight, or both at six via synergy',()=>{
- const basic=makeHarness();basic.press('startBtn');const b=basic.bloodTest();
+ const basic=makeHarness();basic.startMain();const b=basic.bloodTest();
  b.setSkill('pulse',1);b.setBaseAttack(25);b.setEnemyHp(10000);b.setCombo(5);
  resolveBloodParry(basic,20);
  assert.equal(b.hits().find(hit=>hit.label==='共鳴波').dealt,47);
@@ -1176,7 +1176,7 @@ test('Pulse procs at six combos and King Strike at eight, or both at six via syn
  assert.match(basic.el.get('combatBuffs').innerHTML,/王の一撃 あと1/);
  b.resetHits();resolveBloodParry(basic,20);
  assert.equal(basic.state().combo,8);assert.equal(b.hits().find(hit=>hit.label==='王の一撃').dealt,82);
- const both=makeHarness();both.press('startBtn');const x=both.bloodTest();
+ const both=makeHarness();both.startMain();const x=both.bloodTest();
  x.setSkill('king',1);x.setSkill('pulse',1);x.setSkill('blood',1);
  x.setBaseAttack(25);x.setEnemyHp(10000);x.setCombo(5);x.setHp(10);x.setMaxHp(500);
  const before=x.info().enemyHp;
@@ -1203,7 +1203,7 @@ test('new skill mechanics and seals never write to storage on developer test pag
 
 function makeRelicFight(relics=[]){
  const g=makeHarness();
- g.press('startBtn');const d=g.bloodTest();d.setEnemyHp(20000);
+ g.startMain();const d=g.bloodTest();d.setEnemyHp(20000);
  for(const id of relics)assert.equal(d.grantRelic(id),true,'grant '+id);
  return {g,d};
 }
@@ -1957,7 +1957,7 @@ test('80F summit boss enters second musical phrase only after completed strike',
 });
 test('80F defeat is immediately recorded as summit completion and the game can continue to 81F',()=>{
  const g=makeHarness();
- g.press('startBtn');
+ g.startMain();
  g.bloodTest().jumpFloor(80);
  assert.equal(g.state().enemy,'endking');
  assert.equal(g.state().encounterElite,true);
@@ -2058,7 +2058,7 @@ test('blood trial remains an ordinary elite when mystery chance fails or future 
 });
 test('after the masked 24F teaser, the real 41F encounter reveals its name and unlocks practice',()=>{
  const g=makeHarness(),d=g.bloodTest();
- g.press('startBtn'); // normal mode persists real encounters; dev mode is intentionally read-only
+ g.startMain(); // normal mode persists real encounters; dev mode is intentionally read-only
  d.jumpFloor(24);
  assert.equal(g.state().mode,'route');
  g.random(0);g.routeSelect('trial');
@@ -2080,7 +2080,7 @@ test('after the masked 24F teaser, the real 41F encounter reveals its name and u
 });
 
 test('hold guard remains raised through repeated hits; early short tap misses instead',()=>{
- const held=makeHarness();held.press('startBtn');
+ const held=makeHarness();held.startMain();
  const d=held.bloodTest();d.setEnemyHp(999999);d.setEnemyAttack(50);
  held.clock(held.state().attackAt-500);held.hold();
  settleCurrentAttack(held);
@@ -2093,7 +2093,7 @@ test('hold guard remains raised through repeated hits; early short tap misses in
  held.release();assert.equal(held.state().guardHeld,false);
  settleCurrentAttack(held);
  assert.equal(held.state().mode,'gameover','releasing before impact leaves player vulnerable');
- const short=makeHarness();short.press('startBtn');
+ const short=makeHarness();short.startMain();
  short.clock(short.state().attackAt-500);short.parry();
  assert.equal(short.state().guardHeld,false);
  settleCurrentAttack(short);
@@ -2192,7 +2192,7 @@ test('developer volume can be shared in a URL, survives resets and is bounded wi
  g.dev().reset();assert.equal(g.dev().getSfxVolume(),37);
  assert.equal(g.dev().setSfxVolume(-9),0);assert.equal(g.dev().setSfxVolume(999),100);
  assert.equal(g.dev().setSfxVolume(NaN),100);
- const normal=makeHarness();normal.random(.5);normal.press('startBtn');
+ const normal=makeHarness();normal.random(.5);normal.startMain();
  const due=normal.state().attackAt;normal.clock(normal.bloodTest().timingInfo().target);normal.parry();normal.frame(due+1);
  assert.equal(normal.dev(),undefined);assert.equal(normal.tailEvents()[0].destination.gain.value,1,'production effects use the player gain at its approved 100% default');
  assert.doesNotMatch(fs.readFileSync('index.html','utf8'),/devSfxVolume/);
@@ -2346,7 +2346,7 @@ test('held defense is reset on release, cancel, blur, pause, cinematic and new f
  assert.equal(second.state().guardHeld,false);
 });
 test('press at existing just/parry timing beats hold-guard fallback',()=>{
- const g=makeHarness();g.press('startBtn');const d=g.bloodTest();
+ const g=makeHarness();g.startMain();const d=g.bloodTest();
  d.setEnemyHp(999999);d.setEnemyAttack(40);
  const due=g.state().attackAt;
  g.clock(g.bloodTest().timingInfo().target);g.hold();
@@ -2415,7 +2415,7 @@ test('legacy 5/5 purchases continue through the expanded tiers, then stop at cap
  g.upgradeBuy('legacy','life');g.upgradeBuy('legacy','attack');g.upgradeBuy('legacy','ward');
  g.upgradeBuy('legacy','invalid');
  assert.equal(g.state().souls,expected,'a maxed or unknown upgrade cannot spend currency');
- const re=reloadHarness(g);re.press('startBtn');
+ const re=reloadHarness(g);re.startMain();
  assert.equal(re.state().maxHp,235,'17 HP levels give +170 HP');
  assert.equal(re.state().shield,112,'14 ward levels give +112 initial shield');
  assert.equal(re.state().souls,expected);
@@ -2441,7 +2441,7 @@ test('old meta values survive load, excess levels are capped, and dev edits stay
  const seeded={coins:1000,life:11,attack:5,ward:12,bestFloor:42,bestCombo:87,runs:9};
  const seed={'parryTowerPrototype_v1':JSON.stringify(seeded)};
  const normal=makeHarness(seed);
- normal.press('startBtn');
+ normal.startMain();
  assert.equal(normal.state().maxHp,175);
  assert.equal(normal.state().shield,96);
  const dev=makeHarness(seed,true);
@@ -2449,13 +2449,13 @@ test('old meta values survive load, excess levels are capped, and dev edits stay
  assert.equal(dev.storage.get('parryTowerPrototype_v1'),JSON.stringify(seeded));
  assert.equal(dev.state().souls,640,'level 12 costs 360 shards');
  const invalid=makeHarness({'parryTowerPrototype_v1':JSON.stringify({life:999,ward:999,attack:999,coins:10})});
- invalid.press('startBtn');
+ invalid.startMain();
  assert.equal(invalid.state().maxHp,235);
  assert.equal(invalid.state().shield,112);
 });
 
 function loseRun(g){
- if(g.state().mode==='title')g.press('startBtn');
+ if(g.state().mode==='title')g.startMain();
  for(let i=0;i<12&&g.state().mode==='combat';i++)settleCurrentAttack(g);
  assert.equal(g.state().mode,'gameover','player must eventually die without parries');
 }
@@ -2495,7 +2495,7 @@ test('shop offers the new recovery and boss barrier tiers while preserving older
 });
 test('seventh regeneration tier heals 26% after clearing a floor',()=>{
  const seed={'parryTowerPermanent_v1':JSON.stringify({regen:7})};
- const g=makeHarness(seed);g.press('startBtn');
+ const g=makeHarness(seed);g.startMain();
  const d=g.bloodTest();
  settleCurrentAttack(g);
  assert.equal(g.state().hp,51);
@@ -2548,7 +2548,7 @@ test('rescue grants are separate from soul gain and developer mode never persist
 });
 
 test('production music follows every zone boundary and repeats with the existing tower map',()=>{
- const g=makeHarness();g.random(.5);g.press('startBtn');
+ const g=makeHarness();g.random(.5);g.startMain();
  const themes=require('../assets/stage-music').themes;
  for(const cycle of [0,80])for(const theme of themes)for(const floor of [theme.from+cycle,theme.to+cycle]){
   g.bloodTest().jumpFloor(floor);assert.equal(g.state().mode,'combat');
@@ -2563,7 +2563,7 @@ test('production music follows every zone boundary and repeats with the existing
 });
 
 test('adopted production music survives pause and Dev ordinary launch returns to automatic stage selection',()=>{
- const g=makeHarness();g.press('startBtn');g.bloodTest().jumpFloor(51);
+ const g=makeHarness();g.startMain();g.bloodTest().jumpFloor(51);
  const oldBus=g.bloodTest().musicBus();g.press('pauseBtn');
  assert.equal(g.state().scoreActive,false);assert.equal(oldBus.gain.value,0);
  g.press('resumeBtn');assert.equal(g.bloodTest().musicTheme(),'frost');
@@ -2714,7 +2714,7 @@ test('skin purchases charge approved prices once, preserve currency on failure, 
  mutual.upgradeBuy('skin-equip','normal');assert.equal(mutual.artMode(),'illustrated');assert.deepEqual(Array.from(mutual.state().permanent.enabledExtras),[]);
  assert.match(mutual.el.get('upgradeList').innerHTML,/skin-card selected[\s\S]*?data-key="normal" disabled/);
  const fromGameover=makeHarness({parryTowerPermanent_v1:JSON.stringify({unlockedSkins:['fundoshi'],equippedSkin:'fundoshi',unlockedExtras:['legacyVisual'],enabledExtras:[]})});
- fromGameover.press('startBtn');settleCurrentAttack(fromGameover);assert.equal(fromGameover.state().mode,'gameover');assert.match(fromGameover.el.get('deathSummary').textContent,/で力尽きた。$/);assert.match(fromGameover.el.get('deathStats').innerHTML,/ジャストパリィ[\s\S]*魂の欠片/);
+ fromGameover.startMain();settleCurrentAttack(fromGameover);assert.equal(fromGameover.state().mode,'gameover');assert.match(fromGameover.el.get('deathSummary').textContent,/で力尽きた。$/);assert.match(fromGameover.el.get('deathStats').innerHTML,/ジャストパリィ[\s\S]*魂の欠片/);
  fromGameover.clock(fromGameover.now+700);fromGameover.frame(fromGameover.now);
  fromGameover.press('deathUpgradeBtn');fromGameover.upgradeTab('bonus');fromGameover.upgradeBuy('bonus-toggle','legacyVisual');
  assert.equal(fromGameover.artMode(),'legacy','switching to legacyVisual from gameover shop updates artMode immediately');
@@ -2725,7 +2725,7 @@ test('skin purchases charge approved prices once, preserve currency on failure, 
  assert.equal(devSwitch.artMode(),'legacy');assert.equal(devSwitch.dev().previewSkin(),'normal');
  const poor=makeHarness({parryTowerPrototype_v1:JSON.stringify({coins:49})});poor.press('upgradeOpenBtn');poor.upgradeTab('bonus');poor.upgradeBuy('bonus-section','skins');
  poor.upgradeBuy('skin-buy','chick');poor.upgradeBuy('skin-equip','chick');assert.equal(poor.state().souls,49);assert.equal(poor.state().permanent.equippedSkin,'normal');
- const equipped=makeHarness({parryTowerPermanent_v1:JSON.stringify({unlockedSkins:['chick'],equippedSkin:'chick'})});equipped.press('startBtn');assert.equal(equipped.state().maxHp,98);
+ const equipped=makeHarness({parryTowerPermanent_v1:JSON.stringify({unlockedSkins:['chick'],equippedSkin:'chick'})});equipped.startMain();assert.equal(equipped.state().maxHp,98);
  equipped.upgradeBuy('skin-equip','normal');assert.equal(equipped.state().maxHp,98,'changing equipment outside the shop cannot change an active run');
 });
 
@@ -2777,7 +2777,7 @@ test('spacetime keeps its rolled tempo through the summit second movement',()=>{
 
 test('skin records keep normal history and per-costume attempts separate while rewards stay shared',()=>{
  const seed={parryTowerPrototype_v1:JSON.stringify({coins:0,bestFloor:12,bestCombo:19,runs:4}),parryTowerPermanent_v1:JSON.stringify({unlockedSkins:['fundoshi'],equippedSkin:'fundoshi'})};
- const g=makeHarness(seed);g.press('startBtn');settleCurrentAttack(g);assert.equal(g.state().mode,'gameover');
+ const g=makeHarness(seed);g.startMain();settleCurrentAttack(g);assert.equal(g.state().mode,'gameover');
  const p=g.state().permanent;assert.equal(p.skinRecords.normal.bestFloor,12);assert.equal(p.skinRecords.normal.runs,4);assert.equal(p.skinRecords.fundoshi.runs,1);assert.equal(p.skinRecords.fundoshi.bestFloor,1);assert.ok(g.state().souls>0);
  const dev=makeHarness(seed,true);const saved=[...dev.storage];dev.dev().launch(5,'guardian:normal',false,'fundoshi',true);settleCurrentAttack(dev);assert.deepEqual([...dev.storage],saved);
 });
@@ -2952,7 +2952,7 @@ test('production practice applies elite BPM once across the whole codex and keep
 
 test('elite +6 and frozen spacetime/curse modifiers survive current and legacy checkpoints without accumulating',()=>{
  const seed={parryTowerPermanent_v1:JSON.stringify({unlockedSkins:['spacetime'],equippedSkin:'spacetime'})};
- const g=makeHarness(seed);g.random(.1);g.press('startBtn');const d=g.bloodTest();d.setSkill('tempo',6);d.setBreaks('tempo',2);d.jumpFloor(10);
+ const g=makeHarness(seed);g.random(.1);g.startMain();const d=g.bloodTest();d.setSkill('tempo',6);d.setBreaks('tempo',2);d.jumpFloor(10);
  assert.equal(g.state().encounterElite,true);assert.equal(g.state().bpm,142);
  g.press('pauseBtn');g.press('suspendBtn');const saved=g.storage.get(RUN_KEY);
  for(const legacy of [false,true]){
@@ -2988,7 +2988,7 @@ test('tempo preserves its shared clock through the boss second movement and keep
 });
 
 test('tempo checkpoint restores the frozen reduction and upgrades old checkpoints without it',()=>{
- const g=makeHarness();g.press('startBtn');const d=g.bloodTest();d.setSkill('tempo',6);d.setBreaks('tempo',2);d.jumpFloor(5);
+ const g=makeHarness();g.startMain();const d=g.bloodTest();d.setSkill('tempo',6);d.setBreaks('tempo',2);d.jumpFloor(5);
  assert.equal(g.state().bpm,124);g.press('pauseBtn');g.press('suspendBtn');
  const saved=g.storage.get(RUN_KEY);assert.equal(JSON.parse(saved).game.tempoBpmReduction,12);
  for(const legacy of [false,true]){
@@ -3023,7 +3023,7 @@ test('double remains below certainty at its breakthrough cap',()=>{
 
 function reloadHarness(g,dev=false){return makeHarness(Object.fromEntries(g.storage),dev)}
 test('clock recovery keeps music and attacks advancing when only the output context timestamp freezes',()=>{
- const g=makeHarness({parryTowerInputOffset_v1:'45'});g.random(.5);g.press('startBtn');const d=g.bloodTest(),start=g.now,before=g.state(),ac=d.audioContext();
+ const g=makeHarness({parryTowerInputOffset_v1:'45'});g.random(.5);g.startMain();const d=g.bloodTest(),start=g.now,before=g.state(),ac=d.audioContext();
  const frozen=ac.currentTime;ac.getOutputTimestamp=()=>({contextTime:frozen,performanceTime:g.now});
  for(let t=start+50;t<=start+6000;t+=50)g.frame(t);
  const after=g.state();assert.equal(after.mode,'combat');assert.equal(after.scoreActive,true);
@@ -3034,14 +3034,14 @@ test('clock recovery keeps music and attacks advancing when only the output cont
 });
 test('clock recovery tolerates throwing, nonfinite or entirely frozen output samples during combat',()=>{
  for(const mode of ['throw','invalid','frozen']){
-  const g=makeHarness();g.random(.5);g.press('startBtn');const ac=g.bloodTest().audioContext(),start=g.now;
+  const g=makeHarness();g.random(.5);g.startMain();const ac=g.bloodTest().audioContext(),start=g.now;
   ac.getOutputTimestamp=()=>{if(mode==='throw')throw Error('output unavailable');return mode==='invalid'?{contextTime:NaN,performanceTime:Infinity}:{contextTime:start/1000,performanceTime:start};};
   for(let t=start+100;t<=start+4000;t+=100)g.frame(t);
   assert.equal(g.state().mode,'combat');assert.ok(g.state().attackBeat>4);assert.ok(Number.isFinite(g.state().attackAt));assert.equal(g.state().clock.source,'audio');
  }
 });
 test('clock recovery pauses a stalled audio clock before damage and resumes the same encounter with four beats',()=>{
- const g=makeHarness();g.random(.5);g.press('startBtn');const d=g.bloodTest(),ac=d.audioContext(),start=g.now,before=g.state();
+ const g=makeHarness();g.random(.5);g.startMain();const d=g.bloodTest(),ac=d.audioContext(),start=g.now,before=g.state();
  Object.defineProperty(ac,'currentTime',{configurable:true,get:()=>start/1000});
  for(let t=start+200;t<=start+1400;t+=200)g.frame(t);
  const paused=g.state();assert.equal(paused.mode,'pause');assert.equal(paused.scoreActive,false);assert.equal(paused.hp,before.hp);
@@ -3053,7 +3053,7 @@ test('clock recovery pauses a stalled audio clock before damage and resumes the 
 });
 test('clock recovery safely pauses interrupted or closed contexts and recreates a closed context on resume',()=>{
  for(const state of ['interrupted','closed']){
-  const g=makeHarness();g.press('startBtn');const ac=g.bloodTest().audioContext(),hp=g.state().hp;ac.state=state;g.frame(g.now+50);
+  const g=makeHarness();g.startMain();const ac=g.bloodTest().audioContext(),hp=g.state().hp;ac.state=state;g.frame(g.now+50);
   assert.equal(g.state().mode,'pause');assert.equal(g.state().hp,hp);
   if(state==='interrupted')ac.state='running';g.press('resumeBtn');
   assert.equal(g.state().mode,'combat');assert.ok(g.state().attackAt>g.now+2000);
@@ -3078,13 +3078,13 @@ test('clock recovery cancels measurement safely when audio stops and leaves the 
 test('wallet shows independent tower coins and total soul fragments through purchases and defeat rewards',()=>{
  const g=makeHarness({parryTowerPrototype_v1:JSON.stringify({coins:200})});assert.equal(Number(g.el.get('soulFragmentsLabel').textContent),200);
  g.press('upgradeOpenBtn');g.upgradeTab('bonus');g.upgradeBuy('bonus-section','skins');g.upgradeBuy('skin-buy','chick');
- assert.equal(Number(g.el.get('soulFragmentsLabel').textContent),150);g.press('upgradeCloseBtn');g.press('startBtn');g.bloodTest().setTowerCoins(37);
+ assert.equal(Number(g.el.get('soulFragmentsLabel').textContent),150);g.press('upgradeCloseBtn');g.startMain();g.bloodTest().setTowerCoins(37);
  assert.equal(Number(g.el.get('towerCoinsLabel').textContent),37);assert.equal(Number(g.el.get('soulFragmentsLabel').textContent),150);
  g.bloodTest().setHp(1);settleCurrentAttack(g);assert.equal(g.state().mode,'gameover');
  assert.equal(Number(g.el.get('soulFragmentsLabel').textContent),g.state().souls);assert.ok(g.state().souls>150);
 });
 test('player settings use current gains at 100%, persist 0-200 independently and pause combat safely',()=>{
- const g=makeHarness();g.press('startBtn');const d=g.bloodTest(),due=g.state().attackAt;
+ const g=makeHarness();g.startMain();const d=g.bloodTest(),due=g.state().attackAt;
  g.press('settingsBtn');assert.equal(g.state().mode,'settings');assert.equal(g.state().scoreActive,false);
  g.el.get('bgmVolume').value='200';g.el.get('bgmVolume').listeners.input();
  g.el.get('sfxVolume').value='35';g.el.get('sfxVolume').listeners.input();
@@ -3216,7 +3216,7 @@ test('tap recommendation measures shared-clock beats, tries without changing man
 });
 
 test('local checkpoint restores combat on a fresh clock without new encounter rolls or duplicate boss shields',()=>{
- const g=makeHarness();g.press('startBtn');const d=g.bloodTest();d.jumpFloor(5);d.setEnemyHp(10000);d.setSkill('focus',7);d.setBreaks('focus',1);
+ const g=makeHarness();g.startMain();const d=g.bloodTest();d.jumpFloor(5);d.setEnemyHp(10000);d.setSkill('focus',7);d.setBreaks('focus',1);
  d.grantRelic('rusty_crest');d.checkpoint();const original=g.state(),stored=JSON.parse(g.storage.get(RUN_KEY));
  assert.equal(stored.game.attackAt,undefined);assert.equal(stored.game.artLoading,undefined);
  const re=reloadHarness(g);assert.equal(re.el.get('continueBtn').hidden,false);re.random(.99);re.press('continueBtn');
@@ -3231,7 +3231,7 @@ test('life vessel starts with the larger HP bonus and rounds the total before sk
  });
  const d=g.bloodTest(),skill=d.skillCatalog().find(s=>s.id==='heal');
  assert.match(skill.desc(3),/最大HP \+50/);
- g.press('startBtn');assert.equal(g.state().runSkills.heal,1);
+ g.startMain();assert.equal(g.state().runSkills.heal,1);
  assert.deepEqual([g.state().maxHp,g.state().hp],[333,333]);
  d.setHp(100);assert.equal(d.gainSkill('heal'),true);
  assert.deepEqual([g.state().maxHp,g.state().hp],[357,136]);
@@ -3243,7 +3243,7 @@ test('life vessel starts with the larger HP bonus and rounds the total before sk
 
 test('life vessel updates an old checkpoint maximum with its frozen blessing and preserves current HP',()=>{
  const g=makeHarness({parryTowerPrototype_v1:JSON.stringify({life:13})});
- g.press('startBtn');const d=g.bloodTest();
+ g.startMain();const d=g.bloodTest();
  for(let i=0;i<3;i++)assert.equal(d.gainSkill('heal'),true);
  d.setHp(100);const old=d.checkpoint();
  Object.assign(old.game,{rawMaxHp:240,maxHp:240});
@@ -3258,19 +3258,19 @@ test('life vessel updates an old checkpoint maximum with its frozen blessing and
 });
 
 test('saved rewards, paid merchant selections and refinement resume without rerolls, refunds or another payment',()=>{
- const g=makeHarness();g.press('startBtn');const d=g.bloodTest();d.jumpFloor(14);d.setTowerCoins(150);d.setSkill('blade',20);g.routeSelect('merchant');
+ const g=makeHarness();g.startMain();const d=g.bloodTest();d.jumpFloor(14);d.setTowerCoins(150);d.setSkill('blade',20);g.routeSelect('merchant');
  buyTarget(g,'breakthrough','blade');const re=reloadHarness(g);re.press('continueBtn');assert.equal(re.state().roomStage,'result');assert.equal(re.state().towerCoins,90);assert.equal(re.state().runSkills.blade,21);
  re.roomChoose('buy:breakthrough');assert.equal(re.state().towerCoins,90);re.roomChoose('continue');re.bloodTest().setEnemyHp(1);resolveBloodParry(re,20);re.frame(re.now+950);
  const relic=reloadHarness(re);relic.press('continueBtn');assert.equal(relic.state().mode,'relic');assert.deepEqual(Array.from(relic.state().relicOffer),Array.from(re.state().relicOffer));
  relic.press('relicSkipBtn');const cards=relic.el.get('rewardCards').innerHTML;
  const reward=reloadHarness(relic);reward.random(.99);reward.press('continueBtn');assert.equal(reward.state().mode,'reward');assert.equal(reward.el.get('rewardCards').innerHTML,cards);
- const scroll=makeHarness();scroll.press('startBtn');scroll.bloodTest().jumpFloor(14);scroll.bloodTest().setTowerCoins(100);scroll.routeSelect('merchant');scroll.roomChoose('buy:skill');
+ const scroll=makeHarness();scroll.startMain();scroll.bloodTest().jumpFloor(14);scroll.bloodTest().setTowerCoins(100);scroll.routeSelect('merchant');scroll.roomChoose('buy:skill');
  const restore=reloadHarness(scroll);restore.press('continueBtn');assert.equal(restore.state().mode,'routeSkill');assert.equal(restore.state().towerCoins,74);assert.deepEqual(Array.from(restore.state().routeSkillSet),Array.from(scroll.state().routeSkillSet));
 });
 
 test('new challenge asks before replacing a save, death clears it, practice and Dev never overwrite it',()=>{
- const g=makeHarness();g.press('startBtn');const before=g.storage.get(RUN_KEY),r=reloadHarness(g);r.press('startBtn');assert.equal(r.state().mode,'confirm');assert.equal(r.storage.get(RUN_KEY),before);r.press('newRunCancel');assert.equal(r.state().mode,'title');
- r.press('startBtn');r.press('newRunConfirm');assert.equal(r.state().mode,'combat');r.bloodTest().setHp(1);r.bloodTest().incoming(100);assert.equal(r.storage.has(RUN_KEY),false);
+ const g=makeHarness();g.startMain();const before=g.storage.get(RUN_KEY),r=reloadHarness(g);r.startMain();assert.equal(r.state().mode,'confirm');assert.equal(r.storage.get(RUN_KEY),before);r.press('newRunCancel');assert.equal(r.state().mode,'modeSelect');
+ r.press('mainStartBtn');r.press('newRunConfirm');assert.equal(r.state().mode,'combat');r.bloodTest().setHp(1);r.bloodTest().incoming(100);assert.equal(r.storage.has(RUN_KEY),false);
  const dev=makeHarness({[RUN_KEY]:before},true);dev.dev().merchant('capped');dev.roomChoose('buy:elixir');assert.equal(dev.storage.get(RUN_KEY),before);
  const bad=makeHarness({[RUN_KEY]:'{broken'});assert.equal(bad.el.get('continueBtn').hidden,true);
 });
@@ -3286,7 +3286,7 @@ test('first-floor tutorial survives mistakes including fundoshi, teaches guard a
 
 
 test('checkpoint keeps challenge modifiers fixed after shop changes and settings do not erase a suspended run',()=>{
- const g=makeHarness();g.press('startBtn');const d=g.bloodTest();d.checkpoint();
+ const g=makeHarness();g.startMain();const d=g.bloodTest();d.checkpoint();
  const saved=g.storage.get(RUN_KEY),permanent=JSON.stringify({regen:5,bossWard:6,soulGain:5,choice4:1});
  const re=makeHarness({...Object.fromEntries(g.storage),parryTowerPermanent_v1:permanent});re.press('settingsBtn');re.press('settingsCloseBtn');assert.equal(re.storage.get(RUN_KEY),saved);re.press('continueBtn');
  re.bloodTest().setHp(10);re.bloodTest().setEnemyHp(1);resolveBloodParry(re,20);assert.equal(re.state().hp,10,'new shop regeneration waits until a new challenge');
@@ -3295,14 +3295,14 @@ test('checkpoint keeps challenge modifiers fixed after shop changes and settings
 
 
 test('paused second movement resumes with its retained phase, rhythm, counters and tempo',()=>{
- const g=makeHarness();g.press('startBtn');const d=g.bloodTest();d.jumpFloor(80);d.setEnemyHp(Math.floor(g.state().enemyMaxHp*.49));d.setBaseAttack(1);resolveBloodParry(g,20);
+ const g=makeHarness();g.startMain();const d=g.bloodTest();d.jumpFloor(80);d.setEnemyHp(Math.floor(g.state().enemyMaxHp*.49));d.setBaseAttack(1);resolveBloodParry(g,20);
  assert.equal(g.state().phaseStage,'rumble');g.frame(g.now+1500);g.frame(g.state().phaseCountStartAt+g.state().beat*4000+1);assert.equal(g.state().mode,'combat');assert.equal(g.state().bossPhase,2);
  const before=g.state();g.press('pauseBtn');g.press('suspendBtn');const re=reloadHarness(g);re.press('continueBtn');assert.equal(re.state().bossPhase,2);assert.deepEqual(Array.from(re.state().enemyRhythm),Array.from(before.enemyRhythm));assert.equal(re.state().attackBeat,4);assert.equal(re.state().bpm,g.state().bpm);
 });
 
 
 test('route, mirror exchange and polished relic checkpoints keep their exact selection and upgraded effect',()=>{
- const g=makeHarness();g.press('startBtn');g.bloodTest().jumpFloor(4);let re=reloadHarness(g);re.press('continueBtn');assert.equal(re.state().mode,'route');
+ const g=makeHarness();g.startMain();g.bloodTest().jumpFloor(4);let re=reloadHarness(g);re.press('continueBtn');assert.equal(re.state().mode,'route');
  re.bloodTest().jumpFloor(8);re.routeSelect('event');re.bloodTest().setEvent('mirror');re.bloodTest().grantRelic('rusty_crest');re.roomChoose('event:swap');
  let mirror=reloadHarness(re);mirror.press('continueBtn');assert.equal(mirror.state().roomStage,'mirror');mirror.roomChoose('mirror:rusty_crest');
  const exchange=reloadHarness(mirror);exchange.press('continueBtn');assert.equal(exchange.state().relicReturn,'mirror');assert.equal(exchange.state().relicMirrorTarget,'rusty_crest');exchange.press('relicSkipBtn');assert.equal(exchange.state().mode,'room');assert.deepEqual(Array.from(exchange.state().relics),['rusty_crest']);
@@ -3311,7 +3311,7 @@ test('route, mirror exchange and polished relic checkpoints keep their exact sel
 
 
 test('storage failure keeps combat playable, surfaces the failed save and removes any stale checkpoint',()=>{
- const g=makeHarness({},false,'','',null,true);g.press('startBtn');assert.equal(g.state().mode,'combat');assert.equal(g.el.get('saveWarning').hidden,false);assert.equal(g.storage.has(RUN_KEY),false);
+ const g=makeHarness({},false,'','',null,true);g.startMain();assert.equal(g.state().mode,'combat');assert.equal(g.el.get('saveWarning').hidden,false);assert.equal(g.storage.has(RUN_KEY),false);
  g.press('pauseBtn');
  g.storage.set(RUN_KEY,'previous checkpoint');
  g.press('suspendBtn');
@@ -3319,7 +3319,7 @@ test('storage failure keeps combat playable, surfaces the failed save and remove
  assert.equal(g.storage.get(RUN_KEY),'previous checkpoint','manual failure preserves the previous save');
 });
 test('resuming an illustrated challenge retains its chosen art after legacy visual is selected in the shop',()=>{
- const g=makeHarness();g.press('startBtn');const saved=Object.fromEntries(g.storage);
+ const g=makeHarness();g.startMain();const saved=Object.fromEntries(g.storage);
  saved.parryTowerPermanent_v1=JSON.stringify({unlockedExtras:['legacyVisual'],enabledExtras:['legacyVisual']});const re=makeHarness(saved);assert.equal(re.artMode(),'legacy');re.press('continueBtn');assert.equal(re.artMode(),'illustrated');
 });
 
@@ -3387,7 +3387,7 @@ test('beat-contact Dev URL and comparison controls are unsaved and cannot change
  const old=g.state();assert.equal(g.dev().timingState().mode,'previous');assert.equal(old.offset,45);
  assert.ok(Math.abs(old.attackAt-(old.scoreOrigin+old.attackBeat*old.beat)*1000-100)<1e-6);
  assert.deepEqual([...g.storage],Object.entries(seed));
- const normal=makeHarness(seed);normal.press('startBtn');const n=normal.state();assert.ok(Math.abs(n.attackAt-(n.scoreOrigin+n.attackBeat*n.beat)*1000)<1e-6);
+ const normal=makeHarness(seed);normal.startMain();const n=normal.state();assert.ok(Math.abs(n.attackAt-(n.scoreOrigin+n.attackBeat*n.beat)*1000)<1e-6);
 });
 
 test('beat-contact candidate keeps the final second movement and its four-beat return on the same beat',()=>{
@@ -3470,7 +3470,7 @@ test('cue comparison URL, switching, correction and pause preserve production ti
   assert.equal(g.dev().timingState().mode,g.el.get('devTimingMode').value);assert.equal(g.dev().timingState().inputDelta,45);
   assert.deepEqual([...g.storage],Object.entries(seed));
  }
- const main=makeHarness(seed);main.press('startBtn');const s=main.state();
+ const main=makeHarness(seed);main.startMain();const s=main.state();
  assert.ok(Math.abs(s.attackAt-(s.scoreOrigin+s.attackBeat*s.beat)*1000)<1e-6);
  assert.ok(!fs.readFileSync('index.html','utf8').includes('devTimingMode'));
 });
@@ -3635,7 +3635,7 @@ test('production adopts the approved 1.5 beat notation for every enemy without a
 test('production preserves saved input centers and restores approved windups from a checkpoint',async()=>{
  for(const offset of [-180,0,180]){
   const seed={parryTowerInputOffset_v1:String(offset),parryTowerAudioOffset_v05:'120'};
-  const g=makeHarness(seed,false,'adopted');g.press('startBtn');await g.readyArt(P.byId.slime);
+  const g=makeHarness(seed,false,'adopted');g.startMain();await g.readyArt(P.byId.slime);
   const s=g.state(),t=g.bloodTest().timingInfo();assert.ok(Math.abs(t.target-s.attackAt-offset)<1e-6);
   const press=t.target;g.clock(press);g.parry();g.frame(Math.max(press,s.attackAt)+.001);assert.equal(g.state().lastStrikeKind,'just');assert.equal(g.heroPose().lift,1);
   g.bloodTest().checkpoint();const re=reloadHarness(g);re.press('continueBtn');const restored=re.state(),timing=re.bloodTest().timingInfo();
@@ -3647,7 +3647,7 @@ test('production preserves saved input centers and restores approved windups fro
 test('production final movement and all equipped skins retain beat contact and a fresh 1.5 beat opening',async()=>{
  for(const skin of PR.SKINS){
   const seed={parryTowerPermanent_v1:JSON.stringify({unlockedSkins:[skin.id],equippedSkin:skin.id}),parryTowerInputOffset_v1:'0'};
-  const g=makeHarness(seed,false,'adopted');g.random(.5);g.press('startBtn');await g.readyArt(P.byId.slime);
+  const g=makeHarness(seed,false,'adopted');g.random(.5);g.startMain();await g.readyArt(P.byId.slime);
   const d=g.bloodTest();d.setSkill('tempo',6);d.setBreaks('tempo',2);d.jumpFloor(80);await g.readyArt(P.byId.endking);
   g.frame(g.now+1);assert.equal(g.heroSkin(),skin.id);assert.equal(g.state().bpm,130);assert.equal(d.musicTheme(),'king-awakening');const C=g.state().attackAt;
   assert.ok(Math.abs(C-(g.state().scoreOrigin+g.state().attackBeat*g.state().beat)*1000)<1e-6);
@@ -3663,7 +3663,7 @@ test('production final movement and all equipped skins retain beat contact and a
 });
 
 test('production selects royal encounters on each cycle and their training variants without changing surrounding music',()=>{
- const g=makeHarness();g.random(.5);g.press('startBtn');
+ const g=makeHarness();g.random(.5);g.startMain();
  for(const [floor,id]of [[73,'void'],[75,'king-march'],[76,'void'],[79,'void'],[80,'king-awakening'],[81,'crypt'],[155,'king-march'],[160,'king-awakening'],[161,'crypt']]){
   g.bloodTest().jumpFloor(floor);assert.equal(g.bloodTest().musicTheme(),id,'floor '+floor);
   const bpm=g.state().bpm;g.press('pauseBtn');g.press('resumeBtn');assert.equal(g.bloodTest().musicTheme(),id);assert.equal(g.state().bpm,bpm);
@@ -3679,7 +3679,7 @@ test('production selects royal encounters on each cycle and their training varia
 test('production contact remains on the beat with wide chick windows, corrected late inputs and neutral recoil',async()=>{
  for(const skin of ['normal','chick'])for(const offset of [-180,0,180])for(const kind of ['guard','miss','parry']){
   const seed={parryTowerPermanent_v1:JSON.stringify({unlockedSkins:[skin],equippedSkin:skin}),parryTowerInputOffset_v1:String(offset)};
-  const g=makeHarness(seed,false,'adopted');g.random(.5);g.press('startBtn');await g.readyArt(P.byId.slime);
+  const g=makeHarness(seed,false,'adopted');g.random(.5);g.startMain();await g.readyArt(P.byId.slime);
   const d=g.bloodTest();d.jumpFloor(5);await g.readyArt(P.byId.guardian);d.setMaxHp(10000);d.setHp(10000);
   const C=g.state().attackAt,window=d.timingInfo().parryWindow,input=C+offset+window-1;
   assert.equal(window,skin==='chick'?93:31);
@@ -3697,7 +3697,7 @@ test('production contact remains on the beat with wide chick windows, corrected 
 });
 
 test('production cancels future contacts, consumes muted hits and retains current victory feedback',()=>{
- const g=makeHarness();g.press('startBtn');let C=g.state().attackAt;
+ const g=makeHarness();g.startMain();let C=g.state().attackAt;
  g.frame(C-100);g.press('pauseBtn');assert.equal(g.contactEvents()[0].cancelled,true);
  g.press('resumeBtn');C=g.state().attackAt;g.press('audioBtn');g.frame(C-100);g.frame(C+1);g.press('audioBtn');g.frame(C+10);
  assert.equal(g.contactEvents().length,1,'unmute does not replay old contact');g.frame(C+40);
@@ -3708,7 +3708,7 @@ test('production cancels future contacts, consumes muted hits and retains curren
 
 test('production keeps fighting with legacy or unavailable combat SFX instead of failing in a frame',()=>{
  for(const legacy of [false,true]){
-  const g=makeHarness();g.bloodTest().fallbackSfx(legacy);g.press('startBtn');const C=g.state().attackAt,hp=g.state().hp;
+  const g=makeHarness();g.bloodTest().fallbackSfx(legacy);g.startMain();const C=g.state().attackAt,hp=g.state().hp;
   g.frame(C-100);g.clock(C);g.parry();g.frame(C+1);
   assert.equal(g.state().lastStrikeKind,'just');assert.equal(g.state().hp,hp);assert.ok(g.state().attackAt>C);
   assert.equal(g.contactEvents().length,0);assert.equal(g.tailEvents().length,0);
@@ -3739,7 +3739,7 @@ test('v0.9.9: merchant allows multiple distinct purchases per visit, and sanctua
 });
 
 test('v0.9.9: boss and elite 3-beat heavy strikes trigger HEAVY BREAK (+3 charge, 1.25x damage) on JUST parry',()=>{
- const g=makeHarness();g.random(.99);g.press('startBtn');const d=g.bloodTest();
+ const g=makeHarness();g.random(.99);g.startMain();const d=g.bloodTest();
  d.jumpFloor(25);d.setEnemyHp(100000);d.setCharge(0);
  resolveBloodParry(g,0);
  const normalJustDealt=d.hits()[0].dealt;
@@ -3750,7 +3750,7 @@ test('v0.9.9: boss and elite 3-beat heavy strikes trigger HEAVY BREAK (+3 charge
 });
 
 test('v0.9.9: first boss defeat grants guaranteed bonus souls, and 2+ JUST parries grant technical bonus coins',()=>{
- const g=makeHarness();g.random(.99);g.press('startBtn');const d=g.bloodTest();
+ const g=makeHarness();g.random(.99);g.startMain();const d=g.bloodTest();
  const beforeSouls=g.state().souls;
  d.jumpFloor(5);d.setEnemyHp(100000);
  resolveBloodParry(g,0);d.setEnemyHp(1);resolveBloodParry(g,0);
@@ -3760,7 +3760,7 @@ test('v0.9.9: first boss defeat grants guaranteed bonus souls, and 2+ JUST parri
 });
 
 test('ultimate waits below 7 charge and fires immediately when a parry reaches the cap',()=>{
- const g=makeHarness();g.random(.99);g.press('startBtn');const d=g.bloodTest();
+ const g=makeHarness();g.random(.99);g.startMain();const d=g.bloodTest();
  d.setSkill('rune',1);d.setCharge(4);d.setEnemyHp(10000);
  resolveBloodParry(g,0);
  assert.equal(d.hits().some(h=>h.label.includes('奥義')),false,'charge 4 + 2 = 6 does not fire ultimate');
@@ -3773,7 +3773,7 @@ test('ultimate waits below 7 charge and fires immediately when a parry reaches t
 // Added regressions for the director/mock review fixes.
 test('review fixes: phase 1 protects the boundary against every hit in one counter, then phase 2 can be defeated',()=>{
  for(const extra of [false,true]){
-  const g=makeHarness();g.random(.99);g.press('startBtn');const d=g.bloodTest();d.jumpFloor(80);
+  const g=makeHarness();g.random(.99);g.startMain();const d=g.bloodTest();d.jumpFloor(80);
   d.setBaseAttack(46);for(const [id,level]of Object.entries({blade:20,precision:10,fury:6,gamble:6,echo:6,...(extra?{thunder:12,rune:6}: {})}))d.setSkill(id,level);
   d.setCombo(120);d.setHp(20);if(extra)d.setCharge(7);
   const half=Math.floor(g.state().enemyMaxHp/2);resolveBloodParry(g,0);
@@ -3783,7 +3783,7 @@ test('review fixes: phase 1 protects the boundary against every hit in one count
   assert.equal(g.state().mode,'combat');d.setBaseAttack(99999);resolveBloodParry(g,0);
   assert.equal(g.state().mode,'victory');assert.equal(g.state().enemyHp,0);
  }
- const burn=makeHarness();burn.press('startBtn');const bd=burn.bloodTest();bd.jumpFloor(80);
+ const burn=makeHarness();burn.startMain();const bd=burn.bloodTest();bd.jumpFloor(80);
  const half=Math.floor(burn.state().enemyMaxHp/2);bd.setEnemyHp(half+1);bd.setBurn(1000);burn.frame(burn.now+16);
  assert.equal(burn.state().enemyHp,half);assert.equal(burn.state().mode,'phase');
 });
@@ -3792,7 +3792,7 @@ test('review fixes: rune uses permanent attack scaling and exactly one blade mul
  for(const baseAtk of [25,50])for(const blade of [0,4]){
   const damage=[];
   for(const rune of [0,1]){
-   const g=makeHarness();g.random(.99);g.press('startBtn');const d=g.bloodTest();d.setEnemyHp(1000000);
+   const g=makeHarness();g.random(.99);g.startMain();const d=g.bloodTest();d.setEnemyHp(1000000);
    d.setBaseAttack(baseAtk);d.setSkill('blade',blade);d.setSkill('rune',rune);d.setSkill('precision',1);d.setCharge(7);
    resolveBloodParry(g,20);assert.equal(g.state().lastStrikeKind,'parry');assert.equal(g.state().charge,0);
    const ult=d.hits().find(h=>h.label==='奥義').dealt;damage.push(ult);
@@ -3809,7 +3809,7 @@ test('review fixes: adopted D/A harmony plays from combo zero in main, Dev comba
   for(const hz of [293.66,440])assert.ok(g.audioEvents().some(e=>e.type==='sine'&&e.frequency===hz&&Math.abs(e.time-at)<1e-6),'adopted chord '+hz+' at '+at);
  };
  for(const floor of [1,11,80])for(const dev of [false,true]){
-  const g=makeHarness({},dev);g.press('startBtn');g.bloodTest().jumpFloor(floor);g.bloodTest().setEnemyHp(1000000);
+  const g=makeHarness({},dev);g.startMain();g.bloodTest().jumpFloor(floor);g.bloodTest().setEnemyHp(1000000);
   const s=g.state();assert.equal(s.combo,0);g.frame(s.scoreOrigin*1000-100);assertHarmony(g,s.scoreOrigin);
   g.bloodTest().setCombo(15);g.clearAudioEvents();const next=s.scoreOrigin+4*s.beat;g.frame(next*1000-100);g.frame(next*1000+1);assertHarmony(g,next);
  }
@@ -3823,7 +3823,7 @@ test('review fixes: adopted D/A harmony plays from combo zero in main, Dev comba
 
 test('review fixes: sanctuary offers unowned partners before completed pairs and survives reload',()=>{
  for(const skills of [{},{thunder:1},{thunder:1,echo:1,blood:1,fury:1}]){
-  const g=makeHarness();g.press('startBtn');const d=g.bloodTest();d.jumpFloor(8);for(const [id,n]of Object.entries(skills))d.setSkill(id,n);
+  const g=makeHarness();g.startMain();const d=g.bloodTest();d.jumpFloor(8);for(const [id,n]of Object.entries(skills))d.setSkill(id,n);
   g.routeSelect('event');d.setEvent('sanctuary');g.random(0);g.roomChoose('event:resonate');
   assert.equal(g.state().mode,'routeSkill');const offered=g.state().routeSkillSet;
   if(skills.thunder&&!skills.echo){assert.ok(offered.includes('echo'));assert.ok(offered.includes('overcharge'));}
@@ -3836,7 +3836,7 @@ test('review fixes: sanctuary offers unowned partners before completed pairs and
 test('review fixes: golden intuition scales every event coin reward, display and earned total exactly once',()=>{
  const cases=[['mirror','coins',12],['traveler','coins',18],['chest','coins',10],['chest','open',25],['forge','scrap',14],['scales','toCoins',24]];
  for(const bonus of [0,45])for(const [event,action,raw]of cases){
-  const g=makeHarness();g.press('startBtn');const d=g.bloodTest();d.jumpFloor(8);d.setRunBonus('coinGain',bonus);
+  const g=makeHarness();g.startMain();const d=g.bloodTest();d.jumpFloor(8);d.setRunBonus('coinGain',bonus);
   if(action==='open')d.setRelicFlag('relicDiscarded',require('../assets/relics').RELICS.filter(r=>r.rarity!=='legendary').map(r=>r.id));
   g.routeSelect('event');d.setEvent(event);g.random(0);const expected=Math.round(raw*(1+bonus/100));
   assert.match(g.el.get('roomActions').innerHTML,new RegExp('塔貨\\+'+expected));
@@ -3846,13 +3846,13 @@ test('review fixes: golden intuition scales every event coin reward, display and
   d.checkpoint();const re=reloadHarness(g);re.press('continueBtn');re.roomChoose('event:'+action);
   assert.equal(re.state().towerCoins,g.state().towerCoins);assert.equal(re.state().towerCoinsEarned,g.state().towerCoinsEarned);
  }
- const g=makeHarness();g.press('startBtn');g.bloodTest().setRunBonus('coinGain',45);g.bloodTest().setEnemyHp(1);resolveBloodParry(g,20);
+ const g=makeHarness();g.startMain();g.bloodTest().setRunBonus('coinGain',45);g.bloodTest().setEnemyHp(1);resolveBloodParry(g,20);
  assert.equal(g.state().towerCoins,Math.round(6*1.45));assert.equal(g.state().towerCoinsEarned,g.state().towerCoins);
 });
 
 test('review fixes: flash off removes full-screen ultimate blackout without suppressing the ultimate',()=>{
  for(const enabled of [false,true]){
-  const g=makeHarness({[SETTINGS_KEY]:JSON.stringify({bgm:100,sfx:100,flash:enabled,shake:false})});g.press('startBtn');const d=g.bloodTest();
+  const g=makeHarness({[SETTINGS_KEY]:JSON.stringify({bgm:100,sfx:100,flash:enabled,shake:false})});g.startMain();const d=g.bloodTest();
   d.setEnemyHp(1000000);d.setCharge(6);g.clearBlackouts();resolveBloodParry(g,20);
   assert.equal(g.state().lastStrikeKind,'parry');assert.equal(g.state().charge,0);assert.ok(d.hits().some(h=>h.label==='奥義'));
   assert.equal(g.blackouts().length>0,enabled);
@@ -3870,7 +3870,7 @@ test('review fixes: codex keeps 50 variant discoveries while grouping 26 species
 
 
 test('production adopts X6F scores across cycles, resume and checkpoints while preserving 70F/royal bosses',()=>{
- const g=makeHarness();g.random(.5);g.press('startBtn');
+ const g=makeHarness();g.random(.5);g.startMain();
  for(const cycle of [0,80])for(const [floor,latter] of [[3,false],[5,false],[6,true],[10,true],[13,false],[15,false],[60,true],[63,false],[65,false],[66,true],[69,true],[70,false],[73,false],[75,false],[76,true],[79,true],[80,false],[81,false]]){
   g.bloodTest().jumpFloor(floor+cycle);assert.equal(g.bloodTest().musicLatter(),latter,'floor '+(floor+cycle));
   const bpm=g.state().bpm,origin=g.state().scoreOrigin;

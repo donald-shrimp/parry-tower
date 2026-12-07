@@ -6,7 +6,7 @@ const assert=require('node:assert/strict');
 const {makeHarness}=require('../tests/helpers/game-harness.js');
 const B=require('./balance-simulation.js');
 function setup(floor,candidate='baseline'){
- const g=makeHarness();g.random(.5);g.press('startBtn');const d=g.bloodTest();d.jumpFloor(floor);
+ const g=makeHarness();g.random(.5);g.startMain();const d=g.bloodTest();d.jumpFloor(floor);
  const skills={...B.SKILLS[floor]},maxHp=185+15*(skills.heal||0),relics=[];
  if(['overflow','all'].includes(candidate))relics.push('overflow_chalice');
  if(['sigil','all'].includes(candidate))relics.push('unbroken_sigil');

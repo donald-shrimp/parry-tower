@@ -6,6 +6,8 @@ const readProjectFile=file=>fs.readFileSync(path.join(root,file),'utf8');
 
 function makeHarness(seed={},devMode=false,artMode='',devSearch='?floor=21&enemy=cantor%3Anormal',artGate=null,failRunSave=false){
  let clock=10000,animation=null,randomOverride=null;const clickers=new Map(),storage=new Map(Object.entries(seed));
+ let calendarTime=Date.parse('2026-12-07T05:00:00Z');
+ class Calendar extends Date{static now(){return calendarTime;}}
  const audioEvents=[],metalEvents=[],contactEvents=[],tailEvents=[],blackouts=[],artDrawCounts={hero:0,enemy:0};let lastHeroPose=null,lastHeroSkin=null,lastEnemySample=null;const bonusArtEvents=[];
  const math=Object.create(Math);math.random=()=>randomOverride===null?Math.random():randomOverride;
  const html=readProjectFile(devMode?'dev.html':'index.html');
@@ -86,8 +88,9 @@ function makeHarness(seed={},devMode=false,artMode='',devSearch='?floor=21&enemy
   window,document,localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>{if(failRunSave&&k==='parryTowerRun_v1')throw new Error('quota');storage.set(k,v)},removeItem:k=>storage.delete(k)},
   navigator:{vibrate:noop},performance:{now:()=>clock},
   requestAnimationFrame:cb=>{animation=cb},setTimeout:()=>0,clearTimeout:noop,
-  ResizeObserver:undefined,console,Math:math
+  ResizeObserver:undefined,console,Math:math,Date:Calendar
  };
+ vm.runInNewContext(readProjectFile('assets/daily-trial.js'),context,{filename:'daily-trial.js'});
  vm.runInNewContext(readProjectFile('assets/save-store.js'),context,{filename:'save-store.js'});
  vm.runInNewContext(readProjectFile('assets/combat-math.js'),context,{filename:'combat-math.js'});
  vm.runInNewContext(readProjectFile('assets/combat-health.js'),context,{filename:'combat-health.js'});
@@ -264,6 +267,8 @@ function makeHarness(seed={},devMode=false,artMode='',devSearch='?floor=21&enemy
   audioEvents:()=>audioEvents.map(x=>({...x})),clearAudioEvents:()=>{audioEvents.length=0},
   blackouts:()=>blackouts.map(x=>({...x})),clearBlackouts:()=>{blackouts.length=0},
   press(id){const e=el.get(id);assert.ok(e?.listeners.click,id+' click handler missing');e.listeners.click()},
+  startMain(){this.press('startBtn');this.press('mainStartBtn')},
+  date(iso){calendarTime=Date.parse(iso)},
   clickChoice(list,id){el.get(list).listeners.click({target:{closest:()=>({getAttribute:()=>id})}})},
    upgradeTab(id){el.get('upgradeTabs').listeners.click({target:{closest:()=>({dataset:{tab:id}})}})},
    upgradeBuy(action,key){el.get('upgradeList').listeners.click({target:{closest:()=>({dataset:{action,key:String(key)}})}})},

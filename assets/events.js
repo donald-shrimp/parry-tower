@@ -29,8 +29,8 @@
  ]);
  const BY_ID=Object.freeze(Object.fromEntries(EVENTS.map(e=>[e.id,e])));
  const ITEMS_BY_ID=Object.freeze(Object.fromEntries(ITEMS.map(x=>[x.id,x])));
- function randomEvent(rng=Math.random,excludeId=null){
-  const pool=excludeId&&EVENTS.some(e=>e.id===excludeId)&&EVENTS.length>1?EVENTS.filter(e=>e.id!==excludeId):EVENTS;
+ function randomEvent(rng=Math.random,excludeId=null,events=EVENTS){
+  const pool=excludeId&&events.length>1?events.filter(e=>e.id!==excludeId):events;
   const roll=Math.max(0,Math.min(1-Number.EPSILON,Number(rng())||0));
   return pool[Math.floor(roll*pool.length)];
  }

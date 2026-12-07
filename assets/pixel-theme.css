@@ -88,6 +88,51 @@ body {background:var(--bg)}
 .app .modal p {color:var(--dim)}
 .app .modal .modal-symbol {filter:none}
 .app .modal-symbol .pixel-icon {width:36px;height:36px}
+.app #modeSelectCover {background:linear-gradient(#10121bd9,#10121bf5),url("./pixel-ui/backgrounds/title.png") center/cover}
+.app .mode-select-modal,.app .daily-result-modal {text-align:left}
+.app .mode-select-modal {width:min(100%,720px)}
+.app .daily-result-modal {width:min(100%,510px)}
+.mode-select-modal h2,.daily-result-modal h2 {margin:0 0 12px}
+.mode-select-modal h2:focus,.daily-result-modal h2:focus {outline:none}
+.mode-cards {display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mode-card {
+ display:flex;flex-direction:column;min-width:0;padding:14px;border:1px solid #615747;
+ background:#1d2028;box-shadow:inset 0 0 0 2px #11131a
+}
+.mode-card-main {background:linear-gradient(180deg,#22252fdb,#191b23),url("./pixel-ui/backgrounds/crypt.png") center/cover}
+.mode-card-daily {border-color:#977746;background:linear-gradient(180deg,#312837e8,#1d1b26),url("./pixel-ui/backgrounds/clock.png") center/cover}
+.mode-card-header {display:flex;align-items:center;gap:8px}
+.mode-card-header .pixel-icon {flex:none;width:26px;height:26px}
+.mode-card-header h3 {margin:0;color:var(--ink);font-size:20px;line-height:1.2}
+.mode-floor {margin-left:auto;color:var(--brass);font:700 16px/1.2 "Checkpoint Period Display",monospace}
+.app .mode-date {display:block;color:var(--brass);font:700 12px/1.4 monospace;letter-spacing:.07em;margin:6px 0 0}
+.app .mode-card p {margin:8px 0;font-size:13px;line-height:1.5}
+.mode-loadout {border-top:1px solid #8c754c70;padding-top:8px;margin:0 0 8px;font-size:12px}
+.mode-loadout strong {color:#ead3a7}
+.mode-loadout ul {display:flex;flex-wrap:wrap;gap:4px 9px;list-style:none;margin:4px 0 0;padding:0}
+.mode-loadout li {display:flex;align-items:center;gap:3px;color:#ebe1d1}
+.mode-loadout .pixel-icon {width:16px;height:16px}
+.mode-card-actions {display:grid;gap:6px;margin-top:auto;padding-top:6px}
+.mode-card-actions button {min-height:40px}
+.app .mode-best {color:#f0d398;font-size:13px}
+.mode-back {margin-top:10px}
+.daily-result-stats {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0 0 10px}
+.daily-result-stats div {border:1px solid #564b3e;background:#191b23;padding:8px}
+.daily-result-stats dt {color:var(--dim);font-size:12px}
+.daily-result-stats dd {margin:3px 0 0;color:#f4ddae;font:700 clamp(15px,3vw,22px)/1.2 "Checkpoint Period Display",monospace;overflow-wrap:anywhere}
+.daily-result-actions {display:flex;gap:6px;flex-wrap:wrap}
+.daily-copy-status:empty,.daily-result-modal .mode-best:empty {display:none}
+.daily-result-modal textarea {width:100%;box-sizing:border-box;background:#191b23;color:var(--ink);border:1px solid #615747;padding:6px;resize:vertical}
+@media (max-width:600px) {
+ .app .arena:has(> #modeSelectCover:not([hidden])) {min-height:min(500px,calc(100svh - 80px))}
+ .app .mode-select-modal h2 {margin-bottom:8px}
+ .mode-cards {grid-template-columns:1fr;gap:8px}
+ .mode-card {padding:8px}
+ .mode-card-header h3 {font-size:17px}
+ .app .mode-card p {margin:4px 0}
+ .mode-card-actions {padding-top:4px}
+ .app .mode-card-actions button {min-height:40px;padding:8px 10px}
+}
 #titleCover {
  background:linear-gradient(90deg,#11131be8 0%,#11131bbd 34%,#11131b22 68%),url("./pixel-ui/backgrounds/title.png") center/cover;
  image-rendering:pixelated;justify-content:flex-start;align-items:center;padding-inline:clamp(18px,6.5vw,90px);

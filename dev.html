@@ -9,7 +9,7 @@
 <!-- BEGIN GENERATED GAME STYLES -->
 <link rel="stylesheet" href="./assets/style.css?v=v1.1.0&r=851ea50361b1">
 <link rel="stylesheet" href="./assets/menu-layout.css?v=v1.1.0&r=eb16e47c4be5">
-<link rel="stylesheet" href="./assets/pixel-theme.css?v=v1.1.0&r=54710d25e2b1">
+<link rel="stylesheet" href="./assets/pixel-theme.css?v=v1.1.0&r=0b774db82bd0">
 <link rel="stylesheet" href="./assets/dev-tools.css?v=v1.1.0&r=aedb6fa8dc31">
 <!-- END GENERATED GAME STYLES -->
 </head>
@@ -127,6 +127,55 @@
     </div>
     <div class="practice-tools" id="practiceTools" hidden><span>稽古相手</span><select id="practiceEnemy" aria-label="遭遇済みの稽古相手を選択"></select></div><div class="arena" id="arena"><div id="tutorialGuide" class="tutorial-guide" hidden><strong id="tutorialTitle"></strong><span id="tutorialText"></span><button type="button" id="tutorialNext" hidden>次へ</button><button type="button" id="tutorialSkip">案内を終える</button></div><canvas id="gameCanvas" aria-label="パリィの塔の戦闘画面。短押しでパリィ、長押しでガード"></canvas>
      <div class="cover" id="titleCover"><div class="modal"><p class="title-kicker">PARRY TOWER</p><h2 class="title-logo">パリィ<span class="title-no">の</span>塔</h2><div class="records" id="titleRecords"></div><div class="actionrow"><button class="primary" id="continueBtn" hidden>つづきから →</button><button class="primary" id="startBtn">塔に挑戦する →</button><button class="secondary" id="tutorialBtn">チュートリアル</button><button class="secondary" id="practiceBtn"><span class="menu-button-icon"><img class="pixel-icon" src="./assets/pixel-ui/icons/ui/book.png?v=v1.1.0" width="20" height="20" alt=""></span> 図鑑・稽古場</button><button class="secondary" id="upgradeOpenBtn"><span class="menu-button-icon"><img class="pixel-icon" src="./assets/pixel-ui/icons/ui/bag.png?v=v1.1.0" width="20" height="20" alt=""></span> ショップ</button></div></div></div>
+     <div class="cover" id="modeSelectCover" hidden>
+      <div class="modal mode-select-modal" role="dialog" aria-modal="true" aria-labelledby="modeSelectHeading">
+       <h2 id="modeSelectHeading" tabindex="-1">挑戦先を選ぶ</h2>
+       <div class="mode-cards">
+        <section class="mode-card mode-card-main" aria-labelledby="mainModeTitle">
+         <div class="mode-card-header"><img class="pixel-icon" src="./assets/pixel-ui/icons/ui/tower.png?v=v1.1.0" width="28" height="28" alt=""><h3 id="mainModeTitle">本編</h3><span class="mode-floor">80F</span></div>
+         <p>育てた装備で、塔の頂へ。</p>
+         <div class="mode-card-actions">
+          <button type="button" class="primary" id="mainStartBtn">本編を始める</button>
+          <button type="button" class="secondary" id="mainResumeBtn" hidden>本編のつづき</button>
+         </div>
+        </section>
+        <section class="mode-card mode-card-daily" aria-labelledby="dailyModeTitle">
+         <div class="mode-card-header"><img class="pixel-icon" src="./assets/pixel-ui/icons/ui/spark.png?v=v1.1.0" width="28" height="28" alt=""><h3 id="dailyModeTitle">本日の試練</h3><span class="mode-floor">40F</span></div>
+         <time id="dailyDate" class="mode-date"></time>
+         <p>共通の初期能力と装備で挑む、日替わりの塔。</p>
+         <div class="mode-loadout">
+          <strong id="dailyLoadoutName"></strong>
+          <ul id="dailyLoadout"></ul>
+         </div>
+         <p id="dailyBest" class="mode-best" hidden></p>
+         <div class="mode-card-actions">
+          <button type="button" class="primary" id="dailyStartBtn">本日の試練を始める</button>
+          <button type="button" class="secondary" id="dailyResumeBtn" hidden>試練のつづき</button>
+         </div>
+        </section>
+       </div>
+       <button type="button" class="secondary mode-back" id="modeBackBtn">タイトルへ戻る</button>
+      </div>
+     </div>
+     <div class="cover" id="dailyResultCover" hidden>
+      <div class="modal daily-result-modal" role="dialog" aria-modal="true" aria-labelledby="dailyResultHeading">
+       <p class="mode-date" id="dailyResultDay"></p>
+       <h2 id="dailyResultHeading" tabindex="-1">本日の試練 終了</h2>
+       <dl class="daily-result-stats">
+        <div><dt>踏破</dt><dd id="dailyResultFloors"></dd></div>
+        <div><dt>JUST率</dt><dd id="dailyResultRate"></dd></div>
+        <div><dt>最大コンボ</dt><dd id="dailyResultCombo"></dd></div>
+       </dl>
+       <p class="mode-best" id="dailyResultStatus"></p>
+       <div class="daily-result-actions">
+        <button type="button" class="primary" id="dailyRetryBtn">もう一度挑戦</button>
+        <button type="button" class="secondary" id="dailyCopyBtn">結果をコピー</button>
+        <button type="button" class="secondary" id="dailyHomeBtn">タイトルへ</button>
+       </div>
+       <p class="daily-copy-status" id="dailyCopyStatus" role="status"></p>
+       <textarea id="dailyShareText" aria-label="共有する結果" rows="3" readonly hidden></textarea>
+      </div>
+     </div>
      <div class="cover" id="rewardCover" hidden><div class="modal reward-modal"><div class="modal-kicker">FLOOR CLEARED</div><h2 id="rewardTitle">戦利品</h2><div class="reward-cards" id="rewardCards"></div><div class="reward-actions"><button class="secondary" id="rerollBtn">↻ 引き直す</button><button class="secondary" id="healBtn">HP回復</button><button type="button" class="primary choice-confirm" id="rewardConfirmBtn" disabled>選択を確定</button></div><div class="smallnote" id="rewardNote"></div></div></div>
      <div class="cover" id="relicCover" hidden><div class="modal relic-modal">
       <div class="modal-kicker">RELIC DISCOVERED ✦</div>
@@ -207,7 +256,7 @@
       </section>
       <p id="saveStatus" class="smallnote" role="status"></p>
      </div></div>
-     <div class="cover" id="confirmCover" hidden><div class="modal"><h2>新しく挑戦する？</h2><p>今の中断データを置き換え、1Fから始めます。</p><div class="actionrow"><button type="button" class="primary" id="newRunConfirm">新しく始める</button><button type="button" class="secondary" id="newRunCancel">戻る</button></div></div></div>
+     <div class="cover" id="confirmCover" hidden><div class="modal" role="dialog" aria-modal="true" aria-labelledby="newRunHeading"><h2 id="newRunHeading">新しく挑戦する？</h2><p id="newRunMessage">今の中断データを置き換え、1Fから始めます。</p><div class="actionrow"><button type="button" class="primary" id="newRunConfirm">新しく始める</button><button type="button" class="secondary" id="newRunCancel">戻る</button></div></div></div>
      <div class="cover" id="pauseCover" hidden><div class="modal pause-modal" role="dialog" aria-modal="true" aria-labelledby="pauseHeading">
       <div class="modal-symbol modal-kicker">PAUSED</div><h2 id="pauseHeading">一時停止</h2>
       <div class="pause-content">
@@ -234,8 +283,8 @@
  <footer class="site-footer"><a href="./credits.html">クレジット・利用素材</a></footer>
 </div>
 <!-- BEGIN GENERATED GAME SCRIPTS -->
-<script src="./assets/diagnostics.js?v=v1.1.0&r=f68de583af51" defer></script>
-<script src="./assets/encounters.js?v=v1.1.0&r=32c52eac979c" defer></script>
+<script src="./assets/diagnostics.js?v=v1.1.0&r=375cbd511ad2" defer></script>
+<script src="./assets/encounters.js?v=v1.1.0&r=097b9023e1b2" defer></script>
 <script src="./assets/enemy-motions.js?v=v1.1.0&r=7be9b8caae8d" defer></script>
 <script src="./assets/progression.js?v=v1.1.0&r=349a56dcf86d" defer></script>
 <script src="./assets/combat-math.js?v=v1.1.0&r=6a2aa740c915" defer></script>
@@ -249,7 +298,7 @@
 <script src="./assets/rewards-view.js?v=v1.1.0&r=ee332713e7bc" defer></script>
 <script src="./assets/room-view.js?v=v1.1.0&r=b2996ab4e345" defer></script>
 <script src="./assets/routes.js?v=v1.1.0&r=8019627544cf" defer></script>
-<script src="./assets/events.js?v=v1.1.0&r=00ae7d9806fa" defer></script>
+<script src="./assets/events.js?v=v1.1.0&r=236b165cd794" defer></script>
 <script src="./assets/character-art.js?v=v1.1.0&r=7e07100d8c76" defer></script>
 <script src="./assets/character-svg.js?v=v1.1.0&r=d56f4daa7efc" defer></script>
 <script src="./assets/character-flat.js?v=v1.1.0&r=92f77dc59e13" defer></script>
@@ -273,12 +322,13 @@
 <script src="./assets/audio-clock.js?v=v1.1.0&r=ac95cde2b1c1" defer></script>
 <script src="./assets/audio-session.js?v=v1.1.0&r=40e923170452" defer></script>
 <script src="./assets/player-settings.js?v=v1.1.0&r=c400b16202db" defer></script>
-<script src="./assets/run-checkpoint.js?v=v1.1.0&r=9b895e69a1a7" defer></script>
+<script src="./assets/daily-trial.js?v=v1.1.0&r=fc9aebd62e98" defer></script>
+<script src="./assets/run-checkpoint.js?v=v1.1.0&r=c49d00f37af7" defer></script>
 <script src="./assets/save-store.js?v=v1.1.0&r=996d6313adf5" defer></script>
 <script src="./assets/character-renderer.js?v=v1.1.0&r=9f1022ee834c" defer></script>
 <script src="./assets/menu-layout.js?v=v1.1.0&r=b064e9b90511" defer></script>
 <script src="./assets/menu-layout-config.js?v=v1.1.0&r=df151c8bca27" defer></script>
-<script src="./assets/game.js?v=v1.1.0&r=d648c2cec603" defer></script>
+<script src="./assets/game.js?v=v1.1.0&r=9a32ae353ea1" defer></script>
 <script src="./assets/dev-tools.js?v=v1.1.0&r=3c7a275379d4" defer></script>
 <!-- END GENERATED GAME SCRIPTS -->
 </body>

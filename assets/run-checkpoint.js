@@ -1,7 +1,8 @@
 /* Versioned local challenge checkpoint. No audio/performance timestamps survive reload. */
 (function(root){
  'use strict';
- const KEY='parryTowerRun_v1',MODES=['combat','victory','reward','relic','route','room','routeSkill'];
+ const KEY='parryTowerRun_v1',DAILY_KEY='parryTowerDailyRun_v1',MODES=['combat','victory','reward','relic','route','room','routeSkill'];
+ const keyFor=daily=>daily?DAILY_KEY:KEY;
  const transient=new Set(['artLoading','artFallback','attackAt','telegraphStart','nextFloorHintAt','clearAt','lastHitAt','noticeAt','feedbackAt','playStartedAt','phaseStartedAt','phaseCountStartAt','parryAnimAt','lastDeflectAt','lastDamageAt','lastImpactAt','lastUltimateAt','lastTimingDeltaMs','lastTimingKind','guardStartedAt','guardReleasedAt','parryReadyAt','parryBlockedAt','deathInputUnlockAt']);
  const number=(v,min,max)=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=max;
  function capture(game,choices=[]){
@@ -12,9 +13,12 @@
   Object.assign(copy,{guardHeld:false,pendingKind:null,inputLocked:false,parryDamageActive:false,parryRecoveryActive:false,parryDamage:0});
   return {version:1,savedAt:Date.now(),game:copy,choices:choices.map(s=>typeof s==='string'?s:s.id)};
  }
- function validate(raw,{skills,relics,encounters,skins}){
+ function validate(raw,{skills,relics,encounters,skins,dailyRules},dailySlot=false){
   if(!raw||raw.version!==1||!raw.game||JSON.stringify(raw).length>60000)return null;
   const g=raw.game,ids=new Set(skills.map(s=>s.id)),rids=new Set(relics.map(r=>r.id));
+  if(dailySlot!==!!g.daily)return null;
+  const daily=dailySlot?dailyRules?.validate(g.daily):null;
+  if(dailySlot&&(!daily||g.floor>dailyRules.FLOORS||g.tutorial||g.skinEffects||!Number.isSafeInteger(g.rewardDraw)||g.rewardDraw<0))return null;
   if(!MODES.includes(g.mode)||g.practice||!Number.isInteger(g.floor)||!number(g.floor,1,9999)||!number(g.maxHp,1,1e7)||!number(g.hp,Number.MIN_VALUE,g.maxHp)||!number(g.shield,0,1e7)||!number(g.baseAtk,1,1e7)||!skins.includes(g.skin)||typeof g.skinEffects!=='boolean')return null;
   if(!g.bonuses||typeof g.bonuses!=='object'||['soulGain','bossWard','regen','revive','choice4'].some(id=>!number(g.bonuses[id],0,1000))||!number(g.lifeBonus,0,10000))return null;
   if(g.bonuses.wardCapacity!==undefined&&![0,20,40,60].includes(g.bonuses.wardCapacity))return null;
@@ -49,10 +53,11 @@
   if(g.mode==='reward'&&raw.choices.some(id=>g.sealedSkillIds.includes(id)||(g.lv[id]||0)>=skills.find(s=>s.id===id).max+(g.skillBreaks[id]||0)))return null;
   if(g.mode==='routeSkill'&&!g.routeSkillSet.length)return null;
   const safe=JSON.parse(JSON.stringify(raw));for(const key of transient)delete safe.game[key];
+  if(dailySlot)safe.game.daily=daily;
   safe.game.bonuses.wardCapacity??=0;safe.game.bonuses.wardInheritance??=0;safe.game.bonuses.coinGain??=0;safe.game.relicBulwarkUsed??=false;
   safe.game.merchantBought??=[];safe.game.floorPerfects??=0;safe.game.lastEventId??=null;safe.game.routeSkillTitle=typeof g.routeSkillTitle==='string'&&g.routeSkillTitle.length<=80?g.routeSkillTitle:'スキル獲得';
   return safe;
  }
- const API=Object.freeze({KEY,MODES,capture,validate});
+ const API=Object.freeze({KEY,DAILY_KEY,keyFor,MODES,capture,validate});
  if(typeof module==='object'&&module.exports)module.exports=API;if(root)root.ParryRunCheckpoint=API;
 })(typeof window!=='undefined'?window:undefined);

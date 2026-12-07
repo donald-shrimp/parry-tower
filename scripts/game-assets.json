@@ -314,6 +314,14 @@
       }
     },
     {
+      "file": "daily-trial.js",
+      "diagnose": true,
+      "module": {
+        "name": "dailyTrial",
+        "global": "ParryDailyTrial"
+      }
+    },
+    {
       "file": "run-checkpoint.js",
       "diagnose": true,
       "module": {
@@ -368,6 +376,7 @@
       "file": "game.js",
       "diagnose": true,
       "after": [
+        "daily-trial.js",
         "pixel-ui.js"
       ]
     },
