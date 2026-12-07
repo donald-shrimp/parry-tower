@@ -16,7 +16,7 @@
   return {diffHtml,synHtml};
  }
 
- function skills({choices,levels,skillContext,floor,finalClear,ascension,rerolls,maxHp,lastDiscovered,rare}){
+ function skills({choices,levels,skillContext,floor,finalClear,oath,rerolls,maxHp,lastDiscovered,rare}){
   const lvl=id=>levels?.[id]||0;
   const describeSkill=(id,level)=>SkillCatalog.describe(id,level,skillContext);
   const rar={common:'COMMON',rare:'RARE',epic:'EPIC'};
@@ -24,7 +24,7 @@
    lastDiscovered?'📖 図鑑登録':null,rare?'✦ レア報酬獲得':null,floor%5===0?'↻ 引き直し +1':null].filter(Boolean);
   return {
    cardsClass:'reward-cards'+(choices.length===4?' four':''),
-   title:finalClear&&floor===80?(ascension===1?'80F制覇 — アセンション1':'80F制覇 — 終刻の王を討伐'):`${floor}F 突破 — 戦利品`,
+   title:finalClear&&floor===80?`80F制覇 — ${oath||'終刻の王を討伐'}`:`${floor}F 突破 — 戦利品`,
    cardsHtml:choices.map(s=>{const meta=skillCardMeta(s,levels,skillContext);return `<button type="button" class="reward-card ${s.rarity}" data-skill="${s.id}" aria-pressed="false"><span class="rarity">${rar[s.rarity]||String(s.rarity||'COMMON').toUpperCase()} · ${lvl(s.id)?'LEVEL UP':'NEW SKILL'}</span><span class="emoji">${UI.icon('skill',s.id)}</span><span class="rname">${s.name} <span class="muted" style="font-size:10px">Lv.${lvl(s.id)+1}</span></span><span class="rdesc">${describeSkill(s.id,lvl(s.id)+1)}</span>${meta.diffHtml}${meta.synHtml}</button>`}).join(''),
    rerollLabel:`引き直す (残 ${rerolls})`,rerollDisabled:rerolls<=0,
    healLabel:`HP${Math.round(maxHp*.2)}回復`,

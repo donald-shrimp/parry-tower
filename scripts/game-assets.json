@@ -314,6 +314,14 @@
       }
     },
     {
+      "file": "ascension.js",
+      "diagnose": true,
+      "module": {
+        "name": "ascension",
+        "global": "ParryAscension"
+      }
+    },
+    {
       "file": "daily-trial.js",
       "diagnose": true,
       "module": {
@@ -376,6 +384,7 @@
       "file": "game.js",
       "diagnose": true,
       "after": [
+        "ascension.js",
         "daily-trial.js",
         "pixel-ui.js"
       ]

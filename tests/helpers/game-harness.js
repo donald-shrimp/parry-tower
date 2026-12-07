@@ -90,6 +90,7 @@ function makeHarness(seed={},devMode=false,artMode='',devSearch='?floor=21&enemy
   requestAnimationFrame:cb=>{animation=cb},setTimeout:()=>0,clearTimeout:noop,
   ResizeObserver:undefined,console,Math:math,Date:Calendar
  };
+ vm.runInNewContext(readProjectFile('assets/ascension.js'),context,{filename:'ascension.js'});
  vm.runInNewContext(readProjectFile('assets/daily-trial.js'),context,{filename:'daily-trial.js'});
  vm.runInNewContext(readProjectFile('assets/save-store.js'),context,{filename:'save-store.js'});
  vm.runInNewContext(readProjectFile('assets/combat-math.js'),context,{filename:'combat-math.js'});

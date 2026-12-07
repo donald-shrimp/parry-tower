@@ -7,9 +7,9 @@
 <meta name="parry-build" content="v1.1.0">
 <title>パリィの塔 | v1.1.0</title>
 <!-- BEGIN GENERATED GAME STYLES -->
-<link rel="stylesheet" href="./assets/style.css?v=v1.1.0&r=851ea50361b1">
+<link rel="stylesheet" href="./assets/style.css?v=v1.1.0&r=34ea9d1eb24a">
 <link rel="stylesheet" href="./assets/menu-layout.css?v=v1.1.0&r=eb16e47c4be5">
-<link rel="stylesheet" href="./assets/pixel-theme.css?v=v1.1.0&r=a8013e40493c">
+<link rel="stylesheet" href="./assets/pixel-theme.css?v=v1.1.0&r=96cb3934e87d">
 <!-- END GENERATED GAME STYLES -->
 </head>
 <body>
@@ -40,15 +40,13 @@
        <div class="mode-cards">
         <section class="mode-card mode-card-main" aria-labelledby="mainModeTitle">
          <div class="mode-card-header"><img class="pixel-icon" src="./assets/pixel-ui/icons/ui/tower.png?v=v1.1.0" width="28" height="28" alt=""><h3 id="mainModeTitle">本編</h3><span class="mode-floor">80F</span></div>
-         <p>育てた装備で、塔の頂へ。</p>
-         <fieldset class="mode-difficulty">
-          <legend class="sr-only">本編の挑戦条件</legend>
-          <div class="mode-difficulty-options">
-           <label><input type="radio" name="main-difficulty" id="mainAscension0" checked><span>通常</span></label>
-           <label><input type="radio" name="main-difficulty" id="mainAscension1" aria-describedby="ascensionHelp" disabled><span>アセンション1</span></label>
-          </div>
-          <small id="ascensionHelp">80F制覇で解放</small>
-         </fieldset>
+         <div class="oath-control" id="oathControl" role="group" aria-label="本編の誓約" aria-describedby="oathStatus">
+          <button type="button" id="oathDown" aria-label="誓約を下げる" disabled><span aria-hidden="true">◀</span></button>
+          <output id="oathLevel" aria-live="polite">通常</output>
+          <button type="button" id="oathUp" aria-label="誓約を上げる"><span aria-hidden="true">▶</span></button>
+         </div>
+         <ol class="oath-rules" id="oathRules" aria-label="追加条件" hidden></ol>
+         <small class="oath-status" id="oathStatus">80F制覇で誓約 1を解放</small>
          <div class="mode-card-actions">
           <button type="button" class="primary" id="mainStartBtn">本編を始める</button>
           <button type="button" class="secondary" id="mainResumeBtn" hidden>本編のつづき</button>
@@ -193,10 +191,10 @@
  <footer class="site-footer"><a href="./credits.html">クレジット・利用素材</a></footer>
 </div>
 <!-- BEGIN GENERATED GAME SCRIPTS -->
-<script src="./assets/diagnostics.js?v=v1.1.0&r=375cbd511ad2" defer></script>
+<script src="./assets/diagnostics.js?v=v1.1.0&r=3ad42bbfa13a" defer></script>
 <script src="./assets/encounters.js?v=v1.1.0&r=44f014b3965e" defer></script>
 <script src="./assets/enemy-motions.js?v=v1.1.0&r=7be9b8caae8d" defer></script>
-<script src="./assets/progression.js?v=v1.1.0&r=4f28d53c0853" defer></script>
+<script src="./assets/progression.js?v=v1.1.0&r=190ccc1f70ad" defer></script>
 <script src="./assets/combat-math.js?v=v1.1.0&r=6a2aa740c915" defer></script>
 <script src="./assets/combat-health.js?v=v1.1.0&r=0dbe1a208dda" defer></script>
 <script src="./assets/skills.js?v=v1.1.0&r=187803a99c29" defer></script>
@@ -205,7 +203,7 @@
 <script src="./assets/codex-view.js?v=v1.1.0&r=2cd4f8f07bfa" defer></script>
 <script src="./assets/run-state.js?v=v1.1.0&r=5fa81aa2d010" defer></script>
 <script src="./assets/relics.js?v=v1.1.0&r=ed22aae688c1" defer></script>
-<script src="./assets/rewards-view.js?v=v1.1.0&r=942930f7bb95" defer></script>
+<script src="./assets/rewards-view.js?v=v1.1.0&r=d07004b115d5" defer></script>
 <script src="./assets/room-view.js?v=v1.1.0&r=b2996ab4e345" defer></script>
 <script src="./assets/routes.js?v=v1.1.0&r=8019627544cf" defer></script>
 <script src="./assets/events.js?v=v1.1.0&r=236b165cd794" defer></script>
@@ -232,13 +230,14 @@
 <script src="./assets/audio-clock.js?v=v1.1.0&r=ac95cde2b1c1" defer></script>
 <script src="./assets/audio-session.js?v=v1.1.0&r=40e923170452" defer></script>
 <script src="./assets/player-settings.js?v=v1.1.0&r=c400b16202db" defer></script>
+<script src="./assets/ascension.js?v=v1.1.0&r=eefd6d794c4d" defer></script>
 <script src="./assets/daily-trial.js?v=v1.1.0&r=fc9aebd62e98" defer></script>
-<script src="./assets/run-checkpoint.js?v=v1.1.0&r=2209f07649a7" defer></script>
+<script src="./assets/run-checkpoint.js?v=v1.1.0&r=e6505b876112" defer></script>
 <script src="./assets/save-store.js?v=v1.1.0&r=996d6313adf5" defer></script>
 <script src="./assets/character-renderer.js?v=v1.1.0&r=9f1022ee834c" defer></script>
 <script src="./assets/menu-layout.js?v=v1.1.0&r=b064e9b90511" defer></script>
 <script src="./assets/menu-layout-config.js?v=v1.1.0&r=df151c8bca27" defer></script>
-<script src="./assets/game.js?v=v1.1.0&r=22dec136c201" defer></script>
+<script src="./assets/game.js?v=v1.1.0&r=4f6000897518" defer></script>
 <!-- END GENERATED GAME SCRIPTS -->
 </body>
 </html>

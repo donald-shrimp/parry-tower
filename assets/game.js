@@ -35,6 +35,7 @@ const RunState=window.ParryRunState;if(!RunState)throw Error('Missing assets/run
 const RR=window.ParryRelics;if(!RR)throw Error('Missing assets/relics.js');
 const RT=window.ParryRoutes;if(!RT)throw Error('Missing assets/routes.js');
 const EV=window.ParryEvents;if(!EV)throw Error('Missing assets/events.js');
+const Oaths=window.ParryAscension;
 const Daily=window.ParryDailyTrial;
 const PREF=window.ParryPlayerSettings,CP=window.ParryRunCheckpoint;
 const saves=window.ParrySaveStore.create({storage:()=>localStorage,writable:!DEV_MODE});
@@ -42,7 +43,6 @@ const audioClock=window.ParryAudioClock.create();
 let preferences=PREF.normalize();try{preferences=PREF.normalize(saves.readJson(PREF.KEY,{}).value)}catch(e){}
 let saveFailed=false,calibration=null,calibrationNodes=[];
 const CALIBRATION_COUNT_IN=4,CALIBRATION_SAMPLES=16;
-const ASCENSION_NAME='アセンション1';
 const KEY='parryTowerPrototype_v1';const OFFSET_KEY='parryTowerInputOffset_v1';const LEGACY_OFFSET_KEY='parryTowerAudioOffset_v05';const BOOK_KEY='parryTowerBestiary_v1';const PERMANENT_KEY='parryTowerPermanent_v1'; // v0.1と同じ保存領域で恒久育成を引き継ぐ
 const baseMeta={coins:0,bestFloor:0,bestCombo:0,runs:0,life:0,attack:0,ward:0,rescueClaimMask:0};
 let meta={...baseMeta};try{
@@ -346,7 +346,7 @@ function setMode(mode){
  $('suspendBtn').hidden=!!game.practice;
  if(mode==='pause'){
   $('pauseLocation').textContent=game.practice?'稽古・'+(game.enemy?.name||'')
-   :(game.ascension?ASCENSION_NAME+' · ':'')+(game.floor||1)+'F・'+currentZone().name;
+   :(game.ascension?Oaths.label(game.ascension)+' · ':'')+(game.floor||1)+'F・'+currentZone().name;
   renderBuild();
  }
  if(hasRun)syncHUD();
@@ -365,7 +365,7 @@ function syncHUD(){
  const floorLabel=String(game.floor||1).padStart(2,'0');
  $('floorNumber').textContent=game.practice?'稽古':game.daily?floorLabel+' / '+Daily.FLOORS+'F':floorLabel+'F';
  const enemyBadge=game.practice?'':enemy?.rare?'RARE':enemy?.boss?(enemy.elite?'ELITE BOSS':'BOSS'):enemy?.elite?'ELITE':'';
- $('floorBadge').textContent=game.ascension?(enemyBadge?'A1 · '+enemyBadge:'A1'):enemyBadge;
+ $('floorBadge').textContent=game.ascension?Oaths.label(game.ascension)+(enemyBadge?' · '+enemyBadge:''):enemyBadge;
  $('zoneLabel').textContent=game.practice?'稽古場':currentZone().name;
  $('enemyName').textContent=enemy?.name||'塔の入口';
  $('enemyBarName').textContent=enemy?.name||'敵';
@@ -577,7 +577,7 @@ function buyUpgrade(action,key){
  if(!apply||!Number.isFinite(cost)||meta.coins<cost)return;
  meta.coins-=cost;apply();save();savePermanent();renderUpgradeScreen();sound(740,.19,'triangle',.06,190);
 }
-function checkpointContext(){return {skills:SKILLS,relics:RR.RELICS,encounters:P.findByKey,skins:PR.SKINS.map(s=>s.id),dailyRules:Daily}}
+function checkpointContext(){return {skills:SKILLS,relics:RR.RELICS,encounters:P.findByKey,skins:PR.SKINS.map(s=>s.id),dailyRules:Daily,maxAscension:Oaths.MAX_LEVEL}}
 function readCheckpoint(daily=false){
  try{return CP.validate(saves.readJson(CP.keyFor(daily)).value,checkpointContext(),daily)}catch(e){return null}
 }
@@ -589,7 +589,7 @@ function checkpoint(){
  $('saveWarning').hidden=result.ok;
 }
 function removeCheckpoint(daily=false){if(!DEV_MODE&&!saves.remove(CP.keyFor(daily)).ok)saveFailed=true;}
-const mainCheckpointLabel=run=>(run.ascension?ASCENSION_NAME+' · ':'')+run.floor+'F';
+const mainCheckpointLabel=run=>(run.ascension?Oaths.label(run.ascension)+' · ':'')+run.floor+'F';
 function syncContinue(){
  const pendingCheckpoint=DEV_MODE?null:readCheckpoint();
  $('continueBtn').hidden=!pendingCheckpoint;
@@ -598,11 +598,27 @@ function syncContinue(){
  window.ParryMenuLayout?.apply(document,'title',window.ParryMenuLayoutConfig,{hasCheckpoint:!!pendingCheckpoint});
 }
 const formatDailyRate=result=>result.strikes?(100*Daily.rate(result)).toFixed(1)+'%':'—';
-const ascensionAvailable=()=>DEV_MODE||permanent.towerCleared||book.defeated['endking:elite']?.firstFloor===80;
-const selectedAscension=()=>Number($('mainAscension1').checked&&!$('mainAscension1').disabled);
-function syncAscensionSelection(){
- const ascension=selectedAscension();
- $('mainStartBtn').textContent=ascension?ASCENSION_NAME+'に挑戦':'本編を始める';
+function maxUnlockedAscension(){
+ if(DEV_MODE)return Oaths.MAX_LEVEL;
+ const towerCleared=permanent.towerCleared||book.defeated['endking:elite']?.firstFloor===80;
+ return Oaths.unlockedLevel(towerCleared,Math.max(0,...Object.values(permanent.ascensionClears)));
+}
+function renderOathPicker(level){
+ const label=Oaths.label(level),unlocked=maxUnlockedAscension();
+ const locked=level>unlocked,cleared=permanent.ascensionClears[permanent.equippedSkin]||0;
+ $('oathLevel').textContent=label;
+ $('oathDown').disabled=level===0;
+ $('oathUp').disabled=level===Oaths.MAX_LEVEL;
+ $('mainStartBtn').textContent=level?label+'で挑戦':'本編を始める';
+ $('mainStartBtn').disabled=locked;
+ const rules=Oaths.activeRules(level),list=$('oathRules'),status=$('oathStatus');
+ list.innerHTML=rules.map(rule=>'<li><strong>'+rule.title+'</strong>'+rule.description+'</li>').join('');
+ list.hidden=rules.length===0;
+ list.tabIndex=rules.length>3?0:-1;
+ status.textContent=locked&&level>1?Oaths.label(level-1)+'を制覇すると解放'
+  :!unlocked?'80F制覇で誓約 1を解放'
+  :level&&cleared>=level?'装備中のスキンで制覇済み':'';
+ status.hidden=!status.textContent;
 }
 function renderDailyStarter(kit){
  $('dailyStarterHeading').textContent=kit.name+'の装備';
@@ -613,17 +629,10 @@ function renderDailyStarter(kit){
  $('dailyStarterItems').innerHTML=items.map(item=>'<li>'+item+'</li>').join('');
 }
 function renderModeSelect(ascension=0){
- const today=Daily.config(Daily.dayAt()),unlocked=ascensionAvailable();
+ const today=Daily.config(Daily.dayAt());
  const mainSave=!DEV_MODE&&readCheckpoint(),dailySave=!DEV_MODE&&readCheckpoint(true);
  const best=Daily.readResults(saves.readJson(Daily.RESULT_KEY).value)[today.day];
- $('mainAscension1').disabled=!unlocked;
- $('mainAscension1').checked=unlocked&&ascension===1;
- $('mainAscension0').checked=!$('mainAscension1').checked;
- const clearedWithSkin=permanent.ascensionClears.includes(permanent.equippedSkin);
- $('ascensionHelp').textContent=unlocked
-  ?'各エリアの7階目に精鋭が出現'+(clearedWithSkin?' · 装備中のスキンで制覇済み':'')
-  :'80F制覇で解放';
- syncAscensionSelection();
+ renderOathPicker(ascension);
  $('mainResumeBtn').hidden=!mainSave;
  if(mainSave)$('mainResumeBtn').textContent='つづき · '+mainCheckpointLabel(mainSave.game);
  $('dailyResumeBtn').hidden=!dailySave;
@@ -636,15 +645,29 @@ function renderModeSelect(ascension=0){
 }
 // Shared run/menu operations. These private navigation fields never enter a saved run.
 function createGameController(){
- let clockPausedPhase=false,pauseAt=0,settingsReturn='title',pendingStart=null,shownDaily=null;
+ let clockPausedPhase=false,pauseAt=0,settingsReturn='title',pendingStart=null,shownDaily=null,selectedOath=0;
  function openModeSelect(){
   if(game.mode!=='title')title();
-  shownDaily=renderModeSelect();
+  selectedOath=0;
+  shownDaily=renderModeSelect(selectedOath);
   setMode('modeSelect');$('modeSelectHeading').focus();
  }
  function closeModeSelect(){title();$('startBtn').focus();}
+ function changeOath(step){
+  if(game.mode!=='modeSelect')return;
+  const next=clamp(selectedOath+step,0,Oaths.MAX_LEVEL);
+  if(next===selectedOath)return;
+  const focused=document.activeElement;
+  selectedOath=next;
+  renderOathPicker(selectedOath);
+  if(focused===$('oathUp')&&focused.disabled)$('oathDown').focus();
+  if(focused===$('oathDown')&&focused.disabled)$('oathUp').focus();
+ }
+ function requestMain(){
+  if(game.mode==='modeSelect')requestStart({ascension:selectedOath});
+ }
  function requestStart({tutorial=false,daily=null,ascension=0}={}){
-  if(ascension&&!ascensionAvailable())return;
+  if(ascension>maxUnlockedAscension())return;
   const previous=!DEV_MODE&&readCheckpoint(!!daily);
   pendingStart={tutorial,daily,ascension,returnMode:game.mode};
   if(previous){
@@ -662,15 +685,15 @@ function createGameController(){
   removeCheckpoint(!!daily);start(false,null,{tutorial,skinEffects:true,daily,ascension});
  }
  function cancelStart(){
-  const {returnMode,daily,tutorial,ascension}=pendingStart||{};pendingStart=null;
+  const {returnMode,daily,tutorial}=pendingStart||{};pendingStart=null;
   if(returnMode==='modeSelect'){
-   shownDaily=renderModeSelect(daily?selectedAscension():ascension);
+   shownDaily=renderModeSelect(selectedOath);
    setMode('modeSelect');$(daily?'dailyStartBtn':'mainStartBtn').focus();
   }else{title();$(tutorial?'tutorialBtn':'startBtn').focus();}
  }
  function requestDaily(){
   if(game.mode!=='modeSelect')return;
-  if(shownDaily.day!==Daily.dayAt()){shownDaily=renderModeSelect(selectedAscension());$('modeSelectHeading').focus();return;}
+  if(shownDaily.day!==Daily.dayAt()){shownDaily=renderModeSelect(selectedOath);$('modeSelectHeading').focus();return;}
   requestStart({daily:shownDaily});
  }
  function retryDaily(){
@@ -682,7 +705,7 @@ function createGameController(){
  function restoreCheckpoint(daily=false){
   if(DEV_MODE)return false;
   const saved=readCheckpoint(daily);
-  if(!saved){if(game.mode==='modeSelect')shownDaily=renderModeSelect();else syncContinue();return false}
+  if(!saved){if(game.mode==='modeSelect')shownDaily=renderModeSelect(selectedOath);else syncContinue();return false}
   cancelCalibration();stopScore();clearGuardInput();particles=[];texts=[];clashFX=null;
   game=saved.game;runLegacyVisual=game.legacyVisual;syncArtMode();choiceSet=saved.choices.map(id=>SK[id]);
   if(game.daily&&game.floor===1)renderDailyStarter(Daily.kit(game.daily));
@@ -754,7 +777,7 @@ function createGameController(){
    Object.assign(game,{daily,relics:[kit.relic],rewardDraw:0});
    renderDailyStarter(kit);
   }
-  if(devOptions?.ascension===1&&!practice&&!daily&&!game.tutorial)game.ascension=1;
+  if(devOptions?.ascension>0&&!practice&&!daily&&!game.tutorial)game.ascension=devOptions.ascension;
   runLegacyVisual=game.legacyVisual;
   syncArtMode();
   if(DEV_MODE&&devOptions?.tempoLevel!=null){
@@ -811,13 +834,13 @@ function createGameController(){
   }
  }
  return Object.freeze({
-  openModeSelect,closeModeSelect,requestStart,confirmStart,cancelStart,requestDaily,retryDaily,restoreCheckpoint,
+  openModeSelect,closeModeSelect,changeOath,requestMain,requestStart,confirmStart,cancelStart,requestDaily,retryDaily,restoreCheckpoint,
   openSettings,closeSettings,title,start,startPractice,pauseForClock,togglePause,
   pausedAt:()=>pauseAt
  });
 }
 const gameController=createGameController();
-const {openModeSelect,closeModeSelect,requestStart,confirmStart,cancelStart,requestDaily,retryDaily,restoreCheckpoint,
+const {openModeSelect,closeModeSelect,changeOath,requestMain,requestStart,confirmStart,cancelStart,requestDaily,retryDaily,restoreCheckpoint,
  openSettings,closeSettings,title,start,startPractice,pauseForClock,togglePause}=gameController;
 
 function configureSurvivalTrial(profile,polished){
@@ -1262,7 +1285,7 @@ function spawnEnemy(t){
    archetype=P.findByKey(ordinary.id+':elite');
   }
  }else{
-  const course=game.daily?{zone:currentZone(),miniBoss:false}:game.ascension===1?{eliteSeventh:true}:undefined;
+  const course=game.daily?{zone:currentZone(),miniBoss:false}:game.ascension?Oaths.effects(game.ascension):undefined;
   archetype=P.encounterForFloor(floor,runRandom('encounter'),game.lastRareFloor,course);
   if(archetype.rare)game.lastRareFloor=floor;
  }
@@ -1725,7 +1748,7 @@ function clearFloor(){
  if(game.finalClear){
   if(!DEV_MODE&&defeated.bookKey==='endking:elite'){
    permanent.towerCleared=true;
-   if(game.ascension===1&&!permanent.ascensionClears.includes(game.skin))permanent.ascensionClears.push(game.skin);
+   if(game.ascension>(permanent.ascensionClears[game.skin]||0))permanent.ascensionClears[game.skin]=game.ascension;
   }
   meta.bestFloor=Math.max(meta.bestFloor,80);recordSkinRun();save();
  }
@@ -1777,7 +1800,7 @@ function die(){
  save(); // Reward currency and claim mask are saved together.
  const foe=game.enemy,foeLine=foe&&!foe.preview?'・'+foe.name:'';
  if($('deathPracticeBtn'))$('deathPracticeBtn').hidden=!(foe&&!foe.preview&&book.seen[foe.bookKey]);
- $('deathSummary').textContent=`${game.ascension?ASCENSION_NAME+' · ':''}${game.floor}F${foeLine}で力尽きた。`;
+ $('deathSummary').textContent=`${game.ascension?Oaths.label(game.ascension)+' · ':''}${game.floor}F${foeLine}で力尽きた。`;
  $('deathDetails').open=false;
  $('deathStats').innerHTML=`ジャストパリィ <b>${game.perfects}回</b> / 被弾 <b>${game.misses}回</b><br>最大コンボ <b>${game.peakCombo}</b><br>魂の欠片 <b style="color:#f4cf86">+${coins+techSouls+game.bonusSouls+rescue} ✧</b>${techSouls?`（技量ボーナス +${techSouls}）`:''}${game.bonusSouls?`（特別討伐 +${game.bonusSouls}）`:''}${rescue?`（累計挑戦ボーナス +${rescue} ✧）`:''}`;
  $('deathRecords').innerHTML=records({result:true});runLegacyVisual=null;
@@ -1929,7 +1952,8 @@ function showRewards(){
 function renderRewards(){
  const view=window.ParryRewardsView.skills({
   choices:choiceSet,levels:game.lv,skillContext:skillDescriptionContext(),floor:game.floor,
-  finalClear:game.finalClear,ascension:game.ascension,rerolls:game.rerolls,maxHp:game.maxHp,lastDiscovered:game.lastDiscovered,rare:game.enemy?.rare
+  finalClear:game.finalClear,oath:game.ascension?Oaths.label(game.ascension):null,
+  rerolls:game.rerolls,maxHp:game.maxHp,lastDiscovered:game.lastDiscovered,rare:game.enemy?.rare
  });
  $('rewardCards').className=view.cardsClass;
  $('rewardTitle').textContent=view.title;
@@ -2747,7 +2771,7 @@ document.addEventListener('keydown',e=>{
  const control=e.target?.closest?.('button,input,select,textarea,a');
  if(e.code==='Tab'&&['modeSelect','dailyResult','confirm'].includes(game.mode)){
   const panel=$(game.mode+'Cover');
-  const focusable=Array.from(panel.querySelectorAll('input[type="radio"]:checked:not([disabled]),button:not([hidden]):not([disabled]),textarea:not([hidden])'));
+  const focusable=Array.from(panel.querySelectorAll('button:not([hidden]):not([disabled]),#oathRules[tabindex="0"],textarea:not([hidden])'));
   const first=focusable[0],last=focusable.at(-1),active=document.activeElement;
   if(first&&(e.shiftKey?(active===first||!focusable.includes(active)):active===last)){
    e.preventDefault();(e.shiftKey?last:first).focus();
@@ -2810,9 +2834,13 @@ $('calibrationTry').addEventListener('click',tryCalibration);
 $('calibrationApply').addEventListener('click',()=>{if(!calibration?.result)return;latencyOffset=calibration.result.candidate;$('latencySlider').value=String(latencyOffset);$('latencyValue').textContent=(latencyOffset>=0?'+':'')+latencyOffset+'ms';saves.writeText(OFFSET_KEY,latencyOffset);cancelCalibration();$('calibrationStatus').textContent='補正を保存しました。';});
 $('startBtn').addEventListener('click',openModeSelect);
 $('modeBackBtn').addEventListener('click',closeModeSelect);
-$('mainAscension0').addEventListener('change',syncAscensionSelection);
-$('mainAscension1').addEventListener('change',syncAscensionSelection);
-$('mainStartBtn').addEventListener('click',()=>{if(game.mode==='modeSelect')requestStart({ascension:selectedAscension()})});
+$('oathDown').addEventListener('click',()=>changeOath(-1));
+$('oathUp').addEventListener('click',()=>changeOath(1));
+$('oathControl').addEventListener('keydown',e=>{
+ if(e.code!=='ArrowLeft'&&e.code!=='ArrowRight')return;
+ e.preventDefault();changeOath(e.code==='ArrowLeft'?-1:1);
+});
+$('mainStartBtn').addEventListener('click',requestMain);
 $('dailyStartBtn').addEventListener('click',requestDaily);
 $('mainResumeBtn').addEventListener('click',()=>restoreCheckpoint());
 $('dailyResumeBtn').addEventListener('click',()=>restoreCheckpoint(true));

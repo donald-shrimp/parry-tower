@@ -13,11 +13,12 @@
   Object.assign(copy,{guardHeld:false,pendingKind:null,inputLocked:false,parryDamageActive:false,parryRecoveryActive:false,parryDamage:0});
   return {version:1,savedAt:Date.now(),game:copy,choices:choices.map(s=>typeof s==='string'?s:s.id)};
  }
- function validate(raw,{skills,relics,encounters,skins,dailyRules},dailySlot=false){
+ function validate(raw,{skills,relics,encounters,skins,dailyRules,maxAscension=0},dailySlot=false){
   if(!raw||raw.version!==1||!raw.game||JSON.stringify(raw).length>60000)return null;
   const g=raw.game,ids=new Set(skills.map(s=>s.id)),rids=new Set(relics.map(r=>r.id));
   if(dailySlot!==!!g.daily)return null;
-  if(g.ascension!==undefined&&g.ascension!==0&&(g.ascension!==1||dailySlot||g.tutorial))return null;
+  const ascension=g.ascension===undefined?0:g.ascension;
+  if(!Number.isInteger(ascension)||!number(ascension,0,maxAscension)||(ascension>0&&(dailySlot||g.tutorial)))return null;
   const daily=dailySlot?dailyRules?.validate(g.daily):null;
   if(dailySlot&&(!daily||g.floor>dailyRules.FLOORS||g.tutorial||g.skinEffects||!Number.isSafeInteger(g.rewardDraw)||g.rewardDraw<0))return null;
   if(!MODES.includes(g.mode)||g.practice||!Number.isInteger(g.floor)||!number(g.floor,1,9999)||!number(g.maxHp,1,1e7)||!number(g.hp,Number.MIN_VALUE,g.maxHp)||!number(g.shield,0,1e7)||!number(g.baseAtk,1,1e7)||!skins.includes(g.skin)||typeof g.skinEffects!=='boolean')return null;

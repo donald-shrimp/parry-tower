@@ -135,7 +135,7 @@
   return typeof value==='number'&&Number.isFinite(value)?Math.min(max,Math.max(0,Math.floor(value))):0;
  }
  function defaults(){return {version:VERSION,slots:0,unlockedSkills:[],equipped:[null,null],
-  regen:0,bossWard:0,wardCapacity:0,wardInheritance:0,soulGain:0,extraReroll:0,choice4:0,revive:0,sealSlots:0,coinGain:0,sealedSkills:[],unlockedExtras:[],enabledExtras:[],extraOptions:{slashTint:'crimson'},unlockedSkins:[],equippedSkin:'normal',skinRecords:{},towerCleared:false,ascensionClears:[]};}
+  regen:0,bossWard:0,wardCapacity:0,wardInheritance:0,soulGain:0,extraReroll:0,choice4:0,revive:0,sealSlots:0,coinGain:0,sealedSkills:[],unlockedExtras:[],enabledExtras:[],extraOptions:{slashTint:'crimson'},unlockedSkins:[],equippedSkin:'normal',skinRecords:{},towerCleared:false,ascensionClears:{}};}
  function skillPrice(skill){
   if(!skill||typeof skill.id!=='string')return Infinity;
   if(Number.isSafeInteger(skill.startCost)&&skill.startCost>=0)return skill.startCost;
@@ -151,8 +151,9 @@
   p.unlockedSkins=[...new Set((Array.isArray(raw.unlockedSkins)?raw.unlockedSkins:[]).filter(id=>SKINS.some(s=>s.id===id&&id!=='normal')))];
   if(ownsSkin(p,raw.equippedSkin)&&!p.enabledExtras.includes('legacyVisual'))p.equippedSkin=raw.equippedSkin;
   p.towerCleared=raw.towerCleared===true;
-  if(Array.isArray(raw.ascensionClears))p.ascensionClears=SKINS.filter(skin=>raw.ascensionClears.includes(skin.id)).map(skin=>skin.id);
   for(const skin of SKINS){
+   const cleared=Array.isArray(raw.ascensionClears)?Number(raw.ascensionClears.includes(skin.id)):raw.ascensionClears?.[skin.id];
+   if(Number.isSafeInteger(cleared)&&cleared>0)p.ascensionClears[skin.id]=cleared;
    const record=raw.skinRecords?.[skin.id];if(!record||typeof record!=='object')continue;
    p.skinRecords[skin.id]=Object.fromEntries(['bestFloor','bestCombo','runs'].map(key=>[key,Number.isSafeInteger(record[key])&&record[key]>=0?record[key]:0]));
   }
