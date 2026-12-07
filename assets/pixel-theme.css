@@ -103,7 +103,9 @@ body {background:var(--bg)}
 .mode-card-daily {border-color:#977746;background:linear-gradient(180deg,#312837e8,#1d1b26),url("./pixel-ui/backgrounds/clock.png") center/cover}
 .mode-card-header {display:flex;align-items:center;gap:8px}
 .mode-card-header .pixel-icon {flex:none;width:26px;height:26px}
-.mode-card-header h3 {margin:0;color:var(--ink);font-size:20px;line-height:1.2}
+.mode-card-header h3 {
+ margin:0;color:var(--ink);font:700 20px/1.2 "Checkpoint Period Display",system-ui,sans-serif
+}
 .mode-floor {margin-left:auto;color:var(--brass);font:700 16px/1.2 "Checkpoint Period Display",monospace}
 .app .mode-date {display:block;color:var(--brass);font:700 12px/1.4 monospace;letter-spacing:.07em;margin:6px 0 0}
 .app .mode-card p {margin:8px 0;font-size:13px;line-height:1.5}

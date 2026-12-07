@@ -10,6 +10,7 @@ const reload=g=>makeHarness(Object.fromEntries(g.storage));
 const read=(g,key)=>JSON.parse(g.storage.get(key));
 
 function selectAscension(g){
+ assert.equal(g.el.get('oathPicker').hidden,false);
  assert.equal(g.el.get('oathUp').disabled,false);
  g.press('oathUp');
  assert.equal(g.el.get('oathLevel').textContent,'誓約 1');
@@ -42,18 +43,23 @@ test('ASC1 unlocks for legacy 80F victories, and requires a defeat record or cle
  ]){
   const g=makeHarness(seed);
   g.press('startBtn');
+  assert.equal(g.el.get('oathPicker').hidden,locked);
+  assert.equal(g.el.get('oathUp').disabled,locked);
   assert.equal(g.el.get('oathLevel').textContent,'通常');
   assert.equal(g.el.get('oathDown').disabled,true);
   assert.equal(g.el.get('oathRules').hidden,true);
   g.press('oathUp');
+  if(locked){
+   assert.equal(g.el.get('oathLevel').textContent,'通常');
+   assert.equal(g.el.get('oathRules').hidden,true);
+   g.press('mainStartBtn');
+   assert.equal(read(g,CP.KEY).game.ascension,undefined);
+   continue;
+  }
   assert.equal(g.el.get('oathLevel').textContent,'誓約 1');
   assert.equal(g.el.get('oathUp').disabled,true);
   assert.match(g.el.get('oathRules').innerHTML,/7階目に精鋭/);
-  assert.equal(g.el.get('mainStartBtn').disabled,locked);
-  if(locked){
-   assert.match(g.el.get('oathStatus').textContent,/80F制覇で誓約 1を解放/);
-   g.press('mainStartBtn');assert.equal(g.state().mode,'modeSelect');
-  }
+  assert.equal(g.el.get('mainStartBtn').disabled,false);
   g.press('oathDown');
   assert.equal(g.el.get('oathLevel').textContent,'通常');
   assert.equal(g.el.get('mainStartBtn').disabled,false);

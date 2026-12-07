@@ -9,7 +9,7 @@
 <!-- BEGIN GENERATED GAME STYLES -->
 <link rel="stylesheet" href="./assets/style.css?v=v1.1.0&r=34ea9d1eb24a">
 <link rel="stylesheet" href="./assets/menu-layout.css?v=v1.1.0&r=eb16e47c4be5">
-<link rel="stylesheet" href="./assets/pixel-theme.css?v=v1.1.0&r=96cb3934e87d">
+<link rel="stylesheet" href="./assets/pixel-theme.css?v=v1.1.0&r=c488e84df57a">
 <!-- END GENERATED GAME STYLES -->
 </head>
 <body>
@@ -40,13 +40,15 @@
        <div class="mode-cards">
         <section class="mode-card mode-card-main" aria-labelledby="mainModeTitle">
          <div class="mode-card-header"><img class="pixel-icon" src="./assets/pixel-ui/icons/ui/tower.png?v=v1.1.0" width="28" height="28" alt=""><h3 id="mainModeTitle">本編</h3><span class="mode-floor">80F</span></div>
-         <div class="oath-control" id="oathControl" role="group" aria-label="本編の誓約" aria-describedby="oathStatus">
-          <button type="button" id="oathDown" aria-label="誓約を下げる" disabled><span aria-hidden="true">◀</span></button>
-          <output id="oathLevel" aria-live="polite">通常</output>
-          <button type="button" id="oathUp" aria-label="誓約を上げる"><span aria-hidden="true">▶</span></button>
+         <div id="oathPicker" hidden>
+          <div class="oath-control" id="oathControl" role="group" aria-label="本編の誓約" aria-describedby="oathStatus">
+           <button type="button" id="oathDown" aria-label="誓約を下げる" disabled><span aria-hidden="true">◀</span></button>
+           <output id="oathLevel" aria-live="polite">通常</output>
+           <button type="button" id="oathUp" aria-label="誓約を上げる" disabled><span aria-hidden="true">▶</span></button>
+          </div>
+          <ol class="oath-rules" id="oathRules" aria-label="追加条件" hidden></ol>
+          <small class="oath-status" id="oathStatus" hidden></small>
          </div>
-         <ol class="oath-rules" id="oathRules" aria-label="追加条件" hidden></ol>
-         <small class="oath-status" id="oathStatus">80F制覇で誓約 1を解放</small>
          <div class="mode-card-actions">
           <button type="button" class="primary" id="mainStartBtn">本編を始める</button>
           <button type="button" class="secondary" id="mainResumeBtn" hidden>本編のつづき</button>
@@ -237,7 +239,7 @@
 <script src="./assets/character-renderer.js?v=v1.1.0&r=9f1022ee834c" defer></script>
 <script src="./assets/menu-layout.js?v=v1.1.0&r=b064e9b90511" defer></script>
 <script src="./assets/menu-layout-config.js?v=v1.1.0&r=df151c8bca27" defer></script>
-<script src="./assets/game.js?v=v1.1.0&r=4f6000897518" defer></script>
+<script src="./assets/game.js?v=v1.1.0&r=02ff1977ee3c" defer></script>
 <!-- END GENERATED GAME SCRIPTS -->
 </body>
 </html>

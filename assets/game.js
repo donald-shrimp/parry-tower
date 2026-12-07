@@ -605,19 +605,17 @@ function maxUnlockedAscension(){
 }
 function renderOathPicker(level){
  const label=Oaths.label(level),unlocked=maxUnlockedAscension();
- const locked=level>unlocked,cleared=permanent.ascensionClears[permanent.equippedSkin]||0;
+ const cleared=permanent.ascensionClears[permanent.equippedSkin]||0;
+ $('oathPicker').hidden=unlocked===0;
  $('oathLevel').textContent=label;
  $('oathDown').disabled=level===0;
- $('oathUp').disabled=level===Oaths.MAX_LEVEL;
+ $('oathUp').disabled=level>=unlocked;
  $('mainStartBtn').textContent=level?label+'で挑戦':'本編を始める';
- $('mainStartBtn').disabled=locked;
  const rules=Oaths.activeRules(level),list=$('oathRules'),status=$('oathStatus');
  list.innerHTML=rules.map(rule=>'<li><strong>'+rule.title+'</strong>'+rule.description+'</li>').join('');
  list.hidden=rules.length===0;
  list.tabIndex=rules.length>3?0:-1;
- status.textContent=locked&&level>1?Oaths.label(level-1)+'を制覇すると解放'
-  :!unlocked?'80F制覇で誓約 1を解放'
-  :level&&cleared>=level?'装備中のスキンで制覇済み':'';
+ status.textContent=level&&cleared>=level?'装備中のスキンで制覇済み':'';
  status.hidden=!status.textContent;
 }
 function renderDailyStarter(kit){
@@ -655,7 +653,7 @@ function createGameController(){
  function closeModeSelect(){title();$('startBtn').focus();}
  function changeOath(step){
   if(game.mode!=='modeSelect')return;
-  const next=clamp(selectedOath+step,0,Oaths.MAX_LEVEL);
+  const next=clamp(selectedOath+step,0,maxUnlockedAscension());
   if(next===selectedOath)return;
   const focused=document.activeElement;
   selectedOath=next;
