@@ -17,6 +17,7 @@
   if(!raw||raw.version!==1||!raw.game||JSON.stringify(raw).length>60000)return null;
   const g=raw.game,ids=new Set(skills.map(s=>s.id)),rids=new Set(relics.map(r=>r.id));
   if(dailySlot!==!!g.daily)return null;
+  if(g.ascension!==undefined&&g.ascension!==0&&(g.ascension!==1||dailySlot||g.tutorial))return null;
   const daily=dailySlot?dailyRules?.validate(g.daily):null;
   if(dailySlot&&(!daily||g.floor>dailyRules.FLOORS||g.tutorial||g.skinEffects||!Number.isSafeInteger(g.rewardDraw)||g.rewardDraw<0))return null;
   if(!MODES.includes(g.mode)||g.practice||!Number.isInteger(g.floor)||!number(g.floor,1,9999)||!number(g.maxHp,1,1e7)||!number(g.hp,Number.MIN_VALUE,g.maxHp)||!number(g.shield,0,1e7)||!number(g.baseAtk,1,1e7)||!skins.includes(g.skin)||typeof g.skinEffects!=='boolean')return null;

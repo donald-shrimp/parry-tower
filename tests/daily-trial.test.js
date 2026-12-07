@@ -52,9 +52,13 @@ test('the title picker starts a common build while retaining the equipped skin a
  const g=makeHarness({[META]:meta,[PERMANENT]:permanent});
  g.press('startBtn');
  assert.equal(g.state().mode,'modeSelect');
- assert.match(g.el.get('dailyLoadout').innerHTML,/icons\/relic/);
+ assert.equal(g.el.has('dailyLoadout'),false);
+ assert.equal(g.el.get('dailyStarter').hidden,true);
  g.press('dailyStartBtn');
  const run=stored(g,CP.DAILY_KEY).game,kit=Daily.kit(Daily.config(DAY));
+ assert.equal(g.el.get('dailyStarter').hidden,false);
+ assert.match(g.el.get('dailyStarterItems').innerHTML,/icons\/relic/);
+ assert.equal(g.el.get('dailyStarterHeading').textContent,kit.name+'の装備');
  assert.deepEqual(run.daily,Daily.config(DAY));
  assert.equal(run.skin,'chick');assert.equal(run.skinEffects,false);
  assert.deepEqual([run.maxHp,run.baseAtk,run.shield,run.rerolls],[120,37,24,1]);
@@ -63,6 +67,8 @@ test('the title picker starts a common build while retaining the equipped skin a
  assert.deepEqual(run.bonuses,{soulGain:0,bossWard:25,regen:0,revive:0,choice4:0,wardCapacity:0,wardInheritance:0,coinGain:0});
  assert.equal(g.storage.get(META),meta);assert.equal(g.storage.get(PERMANENT),permanent);
  assert.equal(g.storage.has(BOOK),false);assert.equal(g.storage.has(CP.KEY),false);
+ winFight(g);
+ assert.equal(g.el.get('dailyStarter').hidden,true);
 });
 
 test('main and daily can both be suspended and a daily resumed after the JST date changes',()=>{

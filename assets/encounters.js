@@ -133,16 +133,17 @@
    elite:!!elite,rare:!!def.rare,boss:!!def.boss,
    displayName:(elite?'精鋭・':'')+def.name,bookKey:enemyKey({...def,elite})};
  }
- function encounterForFloor(f,rng=Math.random,lastRareFloor=-9999,{zone=zoneForFloor(f),miniBoss=true}={}){
+ function encounterForFloor(f,rng=Math.random,lastRareFloor=-9999,{zone=zoneForFloor(f),miniBoss=true,eliteSeventh=false}={}){
   const floor=Math.max(1,Math.floor(f)),position=positionInZone(floor);
   if((position===5&&miniBoss)||position===10)return buildEnemy(byId[zone.boss],position===10);
   if(zone.fixed[position])return buildEnemy(byId[zone.fixed[position]],position===9);
+  const forcedElite=eliteSeventh&&position===7;
   // Rare enemies replace the normal encounter; never bosses or guaranteed story/fixed rooms.
-  if(floor>=6&&floor-lastRareFloor>=4&&rng()<0.08)
+  if(!forcedElite&&floor>=6&&floor-lastRareFloor>=4&&rng()<0.08)
    return buildEnemy(rares[Math.floor(rng()*rares.length)%rares.length]);
   const pool=zone.pools[position===5?6:position]||[zone.fixed[1]];
   const chosen=pool[Math.floor(rng()*pool.length)%pool.length];
-  const elite=floor>=8&&rng()<0.12;
+  const elite=forcedElite||(floor>=8&&rng()<0.12);
   return buildEnemy(byId[chosen],elite);
  }
  // At 4F/8F, sometimes reveal the silhouette and rhythm from *two zones ahead*.

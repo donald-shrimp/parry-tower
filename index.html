@@ -9,7 +9,7 @@
 <!-- BEGIN GENERATED GAME STYLES -->
 <link rel="stylesheet" href="./assets/style.css?v=v1.1.0&r=851ea50361b1">
 <link rel="stylesheet" href="./assets/menu-layout.css?v=v1.1.0&r=eb16e47c4be5">
-<link rel="stylesheet" href="./assets/pixel-theme.css?v=v1.1.0&r=0b774db82bd0">
+<link rel="stylesheet" href="./assets/pixel-theme.css?v=v1.1.0&r=a8013e40493c">
 <!-- END GENERATED GAME STYLES -->
 </head>
 <body>
@@ -31,6 +31,9 @@
     </div>
     <div class="practice-tools" id="practiceTools" hidden><span>稽古相手</span><select id="practiceEnemy" aria-label="遭遇済みの稽古相手を選択"></select></div><div class="arena" id="arena"><div id="tutorialGuide" class="tutorial-guide" hidden><strong id="tutorialTitle"></strong><span id="tutorialText"></span><button type="button" id="tutorialNext" hidden>次へ</button><button type="button" id="tutorialSkip">案内を終える</button></div><canvas id="gameCanvas" aria-label="パリィの塔の戦闘画面。短押しでパリィ、長押しでガード"></canvas>
      <div class="cover" id="titleCover"><div class="modal"><p class="title-kicker">PARRY TOWER</p><h2 class="title-logo">パリィ<span class="title-no">の</span>塔</h2><div class="records" id="titleRecords"></div><div class="actionrow"><button class="primary" id="continueBtn" hidden>つづきから →</button><button class="primary" id="startBtn">塔に挑戦する →</button><button class="secondary" id="tutorialBtn">チュートリアル</button><button class="secondary" id="practiceBtn"><span class="menu-button-icon"><img class="pixel-icon" src="./assets/pixel-ui/icons/ui/book.png?v=v1.1.0" width="20" height="20" alt=""></span> 図鑑・稽古場</button><button class="secondary" id="upgradeOpenBtn"><span class="menu-button-icon"><img class="pixel-icon" src="./assets/pixel-ui/icons/ui/bag.png?v=v1.1.0" width="20" height="20" alt=""></span> ショップ</button></div></div></div>
+     <section class="daily-starter" id="dailyStarter" aria-labelledby="dailyStarterHeading" hidden>
+      <strong id="dailyStarterHeading">初期装備</strong><ul id="dailyStarterItems"></ul>
+     </section>
      <div class="cover" id="modeSelectCover" hidden>
       <div class="modal mode-select-modal" role="dialog" aria-modal="true" aria-labelledby="modeSelectHeading">
        <h2 id="modeSelectHeading" tabindex="-1">挑戦先を選ぶ</h2>
@@ -38,6 +41,14 @@
         <section class="mode-card mode-card-main" aria-labelledby="mainModeTitle">
          <div class="mode-card-header"><img class="pixel-icon" src="./assets/pixel-ui/icons/ui/tower.png?v=v1.1.0" width="28" height="28" alt=""><h3 id="mainModeTitle">本編</h3><span class="mode-floor">80F</span></div>
          <p>育てた装備で、塔の頂へ。</p>
+         <fieldset class="mode-difficulty">
+          <legend class="sr-only">本編の挑戦条件</legend>
+          <div class="mode-difficulty-options">
+           <label><input type="radio" name="main-difficulty" id="mainAscension0" checked><span>通常</span></label>
+           <label><input type="radio" name="main-difficulty" id="mainAscension1" aria-describedby="ascensionHelp" disabled><span>アセンション1</span></label>
+          </div>
+          <small id="ascensionHelp">80F制覇で解放</small>
+         </fieldset>
          <div class="mode-card-actions">
           <button type="button" class="primary" id="mainStartBtn">本編を始める</button>
           <button type="button" class="secondary" id="mainResumeBtn" hidden>本編のつづき</button>
@@ -47,10 +58,6 @@
          <div class="mode-card-header"><img class="pixel-icon" src="./assets/pixel-ui/icons/ui/spark.png?v=v1.1.0" width="28" height="28" alt=""><h3 id="dailyModeTitle">本日の試練</h3><span class="mode-floor">40F</span></div>
          <time id="dailyDate" class="mode-date"></time>
          <p>共通の初期能力と装備で挑む、日替わりの塔。</p>
-         <div class="mode-loadout">
-          <strong id="dailyLoadoutName"></strong>
-          <ul id="dailyLoadout"></ul>
-         </div>
          <p id="dailyBest" class="mode-best" hidden></p>
          <div class="mode-card-actions">
           <button type="button" class="primary" id="dailyStartBtn">本日の試練を始める</button>
@@ -187,9 +194,9 @@
 </div>
 <!-- BEGIN GENERATED GAME SCRIPTS -->
 <script src="./assets/diagnostics.js?v=v1.1.0&r=375cbd511ad2" defer></script>
-<script src="./assets/encounters.js?v=v1.1.0&r=097b9023e1b2" defer></script>
+<script src="./assets/encounters.js?v=v1.1.0&r=44f014b3965e" defer></script>
 <script src="./assets/enemy-motions.js?v=v1.1.0&r=7be9b8caae8d" defer></script>
-<script src="./assets/progression.js?v=v1.1.0&r=349a56dcf86d" defer></script>
+<script src="./assets/progression.js?v=v1.1.0&r=4f28d53c0853" defer></script>
 <script src="./assets/combat-math.js?v=v1.1.0&r=6a2aa740c915" defer></script>
 <script src="./assets/combat-health.js?v=v1.1.0&r=0dbe1a208dda" defer></script>
 <script src="./assets/skills.js?v=v1.1.0&r=187803a99c29" defer></script>
@@ -198,7 +205,7 @@
 <script src="./assets/codex-view.js?v=v1.1.0&r=2cd4f8f07bfa" defer></script>
 <script src="./assets/run-state.js?v=v1.1.0&r=5fa81aa2d010" defer></script>
 <script src="./assets/relics.js?v=v1.1.0&r=ed22aae688c1" defer></script>
-<script src="./assets/rewards-view.js?v=v1.1.0&r=ee332713e7bc" defer></script>
+<script src="./assets/rewards-view.js?v=v1.1.0&r=942930f7bb95" defer></script>
 <script src="./assets/room-view.js?v=v1.1.0&r=b2996ab4e345" defer></script>
 <script src="./assets/routes.js?v=v1.1.0&r=8019627544cf" defer></script>
 <script src="./assets/events.js?v=v1.1.0&r=236b165cd794" defer></script>
@@ -226,12 +233,12 @@
 <script src="./assets/audio-session.js?v=v1.1.0&r=40e923170452" defer></script>
 <script src="./assets/player-settings.js?v=v1.1.0&r=c400b16202db" defer></script>
 <script src="./assets/daily-trial.js?v=v1.1.0&r=fc9aebd62e98" defer></script>
-<script src="./assets/run-checkpoint.js?v=v1.1.0&r=c49d00f37af7" defer></script>
+<script src="./assets/run-checkpoint.js?v=v1.1.0&r=2209f07649a7" defer></script>
 <script src="./assets/save-store.js?v=v1.1.0&r=996d6313adf5" defer></script>
 <script src="./assets/character-renderer.js?v=v1.1.0&r=9f1022ee834c" defer></script>
 <script src="./assets/menu-layout.js?v=v1.1.0&r=b064e9b90511" defer></script>
 <script src="./assets/menu-layout-config.js?v=v1.1.0&r=df151c8bca27" defer></script>
-<script src="./assets/game.js?v=v1.1.0&r=9a32ae353ea1" defer></script>
+<script src="./assets/game.js?v=v1.1.0&r=22dec136c201" defer></script>
 <!-- END GENERATED GAME SCRIPTS -->
 </body>
 </html>
