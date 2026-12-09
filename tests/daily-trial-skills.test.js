@@ -3,7 +3,7 @@
 const assert=require('node:assert/strict'),test=require('node:test');
 const Daily=require('../assets/daily-trial.js');
 const CP=require('../assets/run-checkpoint.js');
-const {SKILLS,MAIN_SKILLS}=require('../assets/skills.js');
+const {SKILLS,LEGACY_DAILY_SKILLS}=require('../assets/skills.js');
 const {makeHarness}=require('./helpers/game-harness.js');
 
 const dayAfter=(day,index)=>new Date(Date.parse(day)+index*86400000).toISOString().slice(0,10);
@@ -49,12 +49,12 @@ test('v2 rotates nine curated kits and hides their gear until combat',()=>{
  }
 });
 
-test('draft eligibility and results separate the main game, v1 and v2',()=>{
+test('main and daily v2 share the expanded draft while daily v1 keeps its original pool',()=>{
  const old=start(null,dayAfter(Daily.FIRST_V2_DAY,-1)),modern=start('trade');
- assert.deepEqual([...old.bloodTest().availableSkillIds()],MAIN_SKILLS.map(s=>s.id));
+ assert.deepEqual([...old.bloodTest().availableSkillIds()],LEGACY_DAILY_SKILLS.map(s=>s.id));
  const main=makeHarness();main.startMain();
- assert.deepEqual([...main.bloodTest().availableSkillIds()],MAIN_SKILLS.map(s=>s.id));
- assert.equal(main.bloodTest().gainSkill('quench'),false);
+ assert.deepEqual([...main.bloodTest().availableSkillIds()],SKILLS.map(s=>s.id));
+ assert.equal(old.bloodTest().gainSkill('quench'),false);
  assert.deepEqual([...modern.bloodTest().availableSkillIds()],SKILLS.map(s=>s.id));
  assert.equal(modern.bloodTest().gainSkill('early_earnings'),true);
  const oldSave=saved(old);
@@ -69,6 +69,62 @@ test('draft eligibility and results separate the main game, v1 and v2',()=>{
  assert.equal(JSON.parse(modern.storage.get(v2Key)).version,2);
  assert.equal(JSON.parse(modern.storage.get(v2Key)).days[day].floors,0);
  assert.equal(modern.storage.get(Daily.RESULT_KEY),source);
+});
+
+test('a pre-expansion main save can resume, draw a new skill and carry it into the next fight',()=>{
+ const original=makeHarness();original.startMain();
+ const legacy=JSON.parse(original.storage.get(CP.KEY));delete legacy.game.trialSkills;
+ const g=makeHarness({[CP.KEY]:JSON.stringify(legacy)});g.press('continueBtn');
+ const h=g.bloodTest();
+ assert.equal(g.state().mode,'combat');
+ assert.equal(h.trialState().openingHits,0);
+ for(const skill of SKILLS)if(skill.id!=='forge_fire')h.setSkill(skill.id,skill.max);
+ h.setEnemyHp(1);h.strike('just');g.frame(g.now+950);
+ if(g.state().mode==='relic')g.press('relicSkipBtn');
+ const reward=JSON.parse(g.storage.get(CP.KEY));
+ assert.deepEqual(reward.choices,['forge_fire']);
+
+ const resumed=makeHarness(Object.fromEntries(g.storage));resumed.press('continueBtn');
+ resumed.clickChoice('rewardCards','forge_fire');resumed.press('rewardConfirmBtn');
+ assert.equal(resumed.state().floor,2);
+ const run=JSON.parse(resumed.storage.get(CP.KEY)).game;
+ assert.equal(run.lv.forge_fire,1);
+ assert.ok(run.enemy.burn>0,'the next opponent starts already burning');
+});
+
+test('main shop unlocks, equips and seals new skills, and the codex lists their effects',()=>{
+ const g=makeHarness({parryTowerPrototype_v1:JSON.stringify({coins:2000})});
+ g.press('upgradeOpenBtn');g.upgradeTab('skills');
+ assert.match(g.el.get('upgradeList').innerHTML,/data-key="spacing_read"/);
+ g.upgradeBuy('skill','spacing_read');
+ g.upgradeBuy('skill','quench');
+ g.upgradeTab('loadout');g.upgradeBuy('slot',0);g.upgradeEquip(0,'spacing_read');
+ g.upgradeTab('seal');g.upgradeBuy('extra','sealSlots');g.upgradeBuy('seal','quench');
+ g.press('upgradeCloseBtn');g.press('practiceBtn');
+ const tabs=g.el.get('codexTabs').querySelectorAll('[data-codex-tab]');
+ g.el.get('codexTabs').listeners.click({target:{closest:()=>tabs[1]}});
+ assert.match(g.el.get('codexList').innerHTML,/間合い読み/);
+ assert.match(g.el.get('codexSummary').textContent,/\/ 36 解放/);
+ g.press('codexCloseBtn');
+
+ const re=makeHarness(Object.fromEntries(g.storage));re.startMain();
+ const h=re.bloodTest();
+ assert.equal(re.state().runSkills.spacing_read,1);
+ assert.ok(!h.availableSkillIds().includes('quench'));
+ assert.equal(h.gainSkill('quench'),false);
+ assert.equal(h.gainSkill('follow_blade'),true);
+ h.jumpFloor(10);h.setEnemyHp(20000);
+ for(let i=0;i<5;i++)h.strike('parry');
+ assert.equal(h.trialState().readReady,true);
+ assert.equal(h.trialState().attackBeats,1);
+ re.press('pauseBtn');re.press('suspendBtn');
+
+ const resumed=makeHarness(Object.fromEntries(re.storage));resumed.press('continueBtn');
+ assert.equal(resumed.state().attackBeat,5);
+ assert.equal(resumed.bloodTest().trialState().readReady,true);
+ resumed.bloodTest().strike('parry');
+ assert.deepEqual(hits(resumed).map(hit=>hit[0]),['反撃','追刃']);
+ assert.equal(resumed.bloodTest().trialState().readReady,false);
 });
 
 test('a strong strike arms spacing, a resumed short strike uses it and follows the final counter',()=>{
@@ -195,7 +251,7 @@ test('merchant confirms payment once, previews upgraded gold and grants the next
 
 
 test('all eleven added skills accept exactly two merchant limit breaks in v2',()=>{
- for(const skill of SKILLS.filter(skill=>skill.dailyOnly)){
+ for(const skill of SKILLS.filter(skill=>skill.addedInDailyV2)){
   const g=start('trade'),h=g.bloodTest();
   h.setSkill(skill.id,skill.max);
   assert.equal(h.gainSkill(skill.id),false);

@@ -239,7 +239,7 @@ function makeHarness(seed={},devMode=false,artMode='',devSearch='?floor=21&enemy
   tutorialInfo:()=>({active:game.tutorial,step:game.tutorialStep,finishing:game.tutorialFinishing}),
   calibrationInfo:()=>calibration?{kind:calibration.kind,targets:calibration.targets?.map(t=>scoreToPerf(t,0)),result:calibration.result,errors:calibration.errors?[...calibration.errors]:[]}:null,
   timingInfo:()=>({windup:!motionFor(game.enemy).noWindup,windupLead:motionFor(game.enemy).cuePrepare,recovery:motionFor(game.enemy).recovery,parryWindow:getParryWindow(),target:inputTargetAt(),telegraphStart:game.telegraphStart,guardAtImpact:game.guardAtImpact,lastDeflectAt:game.lastDeflectAt}),
-  skillCatalog:()=>(Daily.expanded(game.daily)?SKILLS:MAIN_SKILLS).map(s=>({id:s.id,max:s.max,desc:level=>describeSkill(s.id,level)})),
+  skillCatalog:()=>runSkillCatalog().map(s=>({id:s.id,max:s.max,desc:level=>describeSkill(s.id,level)})),
   setBreaks:(id,n)=>{game.skillBreaks[id]=n},
   bloodHealAmount:CombatMath.bloodHealAmount,
   setSkill:(id,level)=>{game.lv[id]=level},

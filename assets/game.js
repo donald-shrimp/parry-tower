@@ -58,7 +58,7 @@ const savePermanent=()=>{saves.writeJson(PERMANENT_KEY,permanent);};
 let book=P.emptyBook();try{book=P.normalizeBook(saves.readJson(BOOK_KEY,{}).value)}catch(e){}
 const saveBook=()=>{saves.writeJson(BOOK_KEY,book);};
 const CombatMath=window.ParryCombatMath,CombatHealth=window.ParryCombatHealth,SkillCatalog=window.ParrySkills;
-const {SKILLS,MAIN_SKILLS,SYNERGIES,PULSE_COMBO_STEP,KING_COMBO_STEP}=SkillCatalog;
+const {SKILLS,LEGACY_DAILY_SKILLS,SYNERGIES,PULSE_COMBO_STEP,KING_COMBO_STEP}=SkillCatalog;
 const DailyValues=CombatMath.dailySkillValues;
 const {ULTIMATE_BASE_MULTIPLIER,heartbeatDamagePercent,tempoReduction}=CombatMath;
 function baseAttackScale(){return CombatMath.baseAttackScale(game?.baseAtk);}
@@ -70,7 +70,7 @@ function describeSkill(id,level){return SkillCatalog.describe(id,level,skillDesc
 let codexTab='monsters';
 const SK=Object.fromEntries(SKILLS.map(s=>[s.id,s]));
 // Keep ownership and equipment in a separate, versioned save; legacy currency and stats remain untouched.
-let permanent=PR.defaults();try{permanent=PR.normalize(saves.readJson(PERMANENT_KEY,{}).value,MAIN_SKILLS)}catch(e){}
+let permanent=PR.defaults();try{permanent=PR.normalize(saves.readJson(PERMANENT_KEY,{}).value,SKILLS)}catch(e){}
 if(!permanent.skinRecords.normal)permanent.skinRecords.normal={bestFloor:meta.bestFloor,bestCombo:meta.bestCombo,runs:meta.runs};
 function visualSkin(){return game?.skin||(DEV_MODE?devPreviewSkin:permanent.equippedSkin)||'normal'}
 function runSkinRules(){return PR.skinRules(game?.skinEffects?game.skin:'normal')}
@@ -428,7 +428,8 @@ function renderBuild(){const active=SKILLS.filter(s=>lvl(s.id));$('buildList').i
 
 // Caps and refinements belong to this challenge, never to permanent progression.
 function skillCap(id){return SkillCatalog.cap(id,game.skillBreaks)}
-function availableSkills(){return (Daily.expanded(game.daily)?SKILLS:MAIN_SKILLS).filter(s=>lvl(s.id)<skillCap(s.id)&&!game.sealedSkillIds?.includes(s.id))}
+function runSkillCatalog(){return game.daily?.version===1?LEGACY_DAILY_SKILLS:SKILLS}
+function availableSkills(){return runSkillCatalog().filter(s=>lvl(s.id)<skillCap(s.id)&&!game.sealedSkillIds?.includes(s.id))}
 function merchantTargets(itemId){
  if(itemId==='polish')return RR.validIds(game.relics).filter(id=>!game.polishedRelics.includes(id));
  if(!['training','breakthrough'].includes(itemId))return [];
@@ -541,12 +542,12 @@ function buyUpgrade(action,key){
   const [slotStr,skillId]=String(key).split(':'),slot=Number(slotStr);
   if(!Number.isInteger(slot)||slot<0||slot>=permanent.slots)return;
   const current=permanent.equipped[slot]===skillId?null:skillId;
-  const next=PR.equip(permanent,slot,current,MAIN_SKILLS);
+  const next=PR.equip(permanent,slot,current,SKILLS);
   if(!next)return;
   permanent=next;savePermanent();renderUpgradeScreen();sound(650,.12,'triangle',.04,140);return;
  }
  if(action==='seal'){
-  const next=PR.seal(permanent,key,!permanent.sealedSkills.includes(key),MAIN_SKILLS);
+  const next=PR.seal(permanent,key,!permanent.sealedSkills.includes(key),SKILLS);
   if(!next)return;
   permanent=next;savePermanent();renderUpgradeScreen();sound(650,.12,'triangle',.04,140);return;
  }
@@ -566,7 +567,7 @@ function buyUpgrade(action,key){
   if(item&&!permanent.unlockedExtras.includes(key)){cost=item.cost;apply=()=>{permanent.unlockedExtras.push(key)};}
  }else if(action==='skill'){
   const skill=SK[key];
-  if(skill&&!skill.dailyOnly&&!permanent.unlockedSkills.includes(skill.id)){
+  if(skill&&!permanent.unlockedSkills.includes(skill.id)){
    cost=PR.skillPrice(skill);apply=()=>{permanent.unlockedSkills.push(skill.id)};
   }
  }else if(action==='legacy'){
@@ -758,8 +759,8 @@ function createGameController(){
   if(DEV_MODE){if(score.active&&(devMusicAudition||score.music!=='crypt'))stopScore();devMusicAudition=false;devMusicTheme=MUSIC?.get(devOptions?.musicId)?devOptions.musicId:'auto';}
   if(practice&&((!book.seen[practiceKey]&&!(DEV_MODE&&devOptions?.allowUnseenPractice))||!P.findByKey(practiceKey)))return;
   if(practice)populatePracticeEnemies(practiceKey,DEV_MODE&&devOptions?.allowUnseenPractice);
-  const initialLevels=kit?Object.fromEntries(kit.skills.map(id=>[id,1])):practice?{}:PR.initialLevels(permanent,MAIN_SKILLS);
-  const sealedSkillIds=practice||daily?[]:PR.activeSeals(permanent,MAIN_SKILLS);
+  const initialLevels=kit?Object.fromEntries(kit.skills.map(id=>[id,1])):practice?{}:PR.initialLevels(permanent,SKILLS);
+  const sealedSkillIds=practice||daily?[]:PR.activeSeals(permanent,SKILLS);
   const bonuses=Object.fromEntries(
    ['soulGain','bossWard','regen','revive','choice4','wardCapacity','wardInheritance','coinGain']
     .map(id=>[id,daily?(Daily.START[id]||0):PR.value(permanent,id)])
@@ -777,9 +778,9 @@ function createGameController(){
    extraRerolls:practice||daily?0:PR.value(permanent,'extraReroll'),
    bonuses,legacyVisual:PR.extraEnabled(permanent,'legacyVisual'),tutorial:!!devOptions?.tutorial
   },t);
+  if(!practice&&daily?.version!==1)game.trialSkills=RunState.createTrialSkills();
   if(daily){
    Object.assign(game,{daily,relics:[kit.relic],rewardDraw:0});
-   if(Daily.expanded(daily))game.trialSkills=RunState.createTrialSkills();
    renderDailyStarter(kit);
   }
   if(devOptions?.ascension>0&&!practice&&!daily&&!game.tutorial)game.ascension=devOptions.ascension;
@@ -1359,8 +1360,9 @@ function prepareEncounterArt(t){
  syncHUD();
 }
 function scheduleEncounterOpening(t){
- // A saved or paused v2 strike keeps its score interval after the new count-in.
- const pending=game.trialSkills?.attackBeats??null;
+ // Preserve the scored interval when a skill depends on the pending strike's length.
+ const keepInterval=Daily.expanded(game.daily)||lvl('spacing_read')>0||lvl('follow_blade')>0;
+ const pending=keepInterval?game.trialSkills?.attackBeats??null:null;
  attackPresentation.opening=pending===null;
  game.attackBeat=4+(pending??0);
  game.attackSpan=(pending??4)*score.beat*1000;
@@ -2058,7 +2060,7 @@ function renderRewards(){
  checkpoint();
 }
 function gainSkillLevel(id){
- if(!Object.hasOwn(SK,id)||(SK[id].dailyOnly&&!Daily.expanded(game.daily))||lvl(id)>=skillCap(id)||game.sealedSkillIds?.includes(id))return false;
+ if(!Object.hasOwn(SK,id)||(SK[id].addedInDailyV2&&game.daily?.version===1)||lvl(id)>=skillCap(id)||game.sealedSkillIds?.includes(id))return false;
  const newSkill=lvl(id)===0,lessonsLevel=lvl('first_lessons'),prevMax=game.maxHp;
  game.lv[id]=(game.lv[id]||0)+1;
  if(id==='thunder'||id==='overcharge')game.relicEmperorDue=false;
@@ -2977,7 +2979,7 @@ $('upgradeList').addEventListener('change',e=>{
  if(option){const next=PR.setExtraOption(permanent,option.dataset.extraOption,option.value,SKILLS);if(next){permanent=next;savePermanent();}renderUpgradeScreen();return;}
  const select=e.target.closest?.('[data-equip]');
  if(!select)return;
- const result=PR.equip(permanent,Number(select.dataset.equip),select.value||null,MAIN_SKILLS);
+ const result=PR.equip(permanent,Number(select.dataset.equip),select.value||null,SKILLS);
  if(result){permanent=result;savePermanent()}
  renderUpgradeScreen();
 });

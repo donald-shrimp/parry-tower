@@ -147,6 +147,8 @@
 
  // Checkpoint validation already owns a deep copy. Prepare that same run in place.
  function prepareRestore(run,now){
+  // Older main checkpoints predate the shared skill state. Keep the serialized key for v2 saves.
+  if(!run.daily)run.trialSkills??=createTrialSkills();
   const baseHp=65+run.lifeBonus,healLevel=run.lv.heal||0;
   const newRawMaxHp=baseHp+progression.lifeVesselBonus(baseHp,healLevel);
   // Raise only the old Life Vessel maximum. Saved HP can only stay or be clamped.

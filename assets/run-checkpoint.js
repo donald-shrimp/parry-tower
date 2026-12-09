@@ -32,8 +32,9 @@
   const daily=dailySlot?dailyRules?.validate(g.daily):null;
   if(dailySlot&&(!daily||g.floor>dailyRules.FLOORS||g.tutorial||g.skinEffects||!Number.isSafeInteger(g.rewardDraw)||g.rewardDraw<0))return null;
   if(!MODES.includes(g.mode)||g.practice||!Number.isInteger(g.floor)||!number(g.floor,1,9999)||!number(g.maxHp,1,1e7)||!number(g.hp,Number.MIN_VALUE,g.maxHp)||!number(g.shield,0,1e7)||!number(g.baseAtk,1,1e7)||!skins.includes(g.skin)||typeof g.skinEffects!=='boolean')return null;
-  if(daily?.version===2&&!trialStateValid(g.trialSkills,g.floor))return null;
-  const ids=new Set(skills.filter(s=>!s.dailyOnly||daily?.version===2).map(s=>s.id));
+  const legacyDaily=daily?.version===1;
+  if(!legacyDaily&&(daily||g.trialSkills!==undefined)&&!trialStateValid(g.trialSkills,g.floor))return null;
+  const ids=new Set(skills.filter(s=>!legacyDaily||!s.addedInDailyV2).map(s=>s.id));
   if(!g.bonuses||typeof g.bonuses!=='object'||['soulGain','bossWard','regen','revive','choice4'].some(id=>!number(g.bonuses[id],0,1000))||!number(g.lifeBonus,0,10000))return null;
   if(g.bonuses.wardCapacity!==undefined&&![0,20,40,60].includes(g.bonuses.wardCapacity))return null;
   if(g.bonuses.wardInheritance!==undefined&&![0,5,8,10,15,20].includes(g.bonuses.wardInheritance))return null;
@@ -68,7 +69,7 @@
   if(g.mode==='routeSkill'&&!g.routeSkillSet.length)return null;
   const safe=JSON.parse(JSON.stringify(raw));for(const key of transient)delete safe.game[key];
   if(dailySlot)safe.game.daily=daily;
-  if(daily?.version!==2)delete safe.game.trialSkills;
+  if(legacyDaily)delete safe.game.trialSkills;
   safe.game.bonuses.wardCapacity??=0;safe.game.bonuses.wardInheritance??=0;safe.game.bonuses.coinGain??=0;safe.game.relicBulwarkUsed??=false;
   safe.game.merchantBought??=[];safe.game.floorPerfects??=0;safe.game.lastEventId??=null;safe.game.routeSkillTitle=typeof g.routeSkillTitle==='string'&&g.routeSkillTitle.length<=80?g.routeSkillTitle:'スキル獲得';
   return safe;

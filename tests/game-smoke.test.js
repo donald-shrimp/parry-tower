@@ -2789,9 +2789,10 @@ function revisitMerchant(g,coins=150){
 }
 function buyTarget(g,item,target){g.roomChoose('buy:'+item);g.roomChoose('target:'+target);}
 
-test('v0.9.8 all 25 skills enforce normal caps and exactly two immediate limit breaks per run',()=>{
- const expected={blade:20,thunder:12,ember:10,precision:10,heal:10,aegis:10,wardcraft:3,blood:8,frost:6,focus:6,stability:6};
- const first=makeCrossroads(),catalog=first.d.skillCatalog();assert.equal(catalog.length,25);
+test('all 36 main skills enforce normal caps and exactly two immediate limit breaks per run',()=>{
+ const expected={blade:20,thunder:12,ember:10,precision:10,heal:10,aegis:10,wardcraft:3,blood:8,frost:6,focus:6,stability:6,
+  spacing_read:5,follow_blade:5,steady_beat:4,clear_strike:5,early_earnings:4,many_forms:3,first_lessons:4,forge_fire:4,quench:4,golden_blade:4,trade_momentum:4};
+ const first=makeCrossroads(),catalog=first.d.skillCatalog();assert.equal(catalog.length,36);
  for(const skill of catalog){
   const {g,d}=makeCrossroads();assert.equal(skill.max,expected[skill.id]||({double:5,tempo:4,fortitude:4,heartbeat:4,overcharge:5,bloodlust:4,king:4}[skill.id]||6),skill.id);
   d.setSkill(skill.id,skill.max);assert.equal(d.gainSkill(skill.id),false);
