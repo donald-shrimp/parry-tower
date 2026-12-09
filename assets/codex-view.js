@@ -4,23 +4,23 @@
  else root.ParryCodexView=factory(root.ParryEncounters,root.ParrySkills,root.ParryPixelUI);
 })(typeof window==='undefined'?globalThis:window,function(P,SkillCatalog,UI){
  'use strict';
- const {SKILLS,SYNERGIES}=SkillCatalog;
+ const {SKILLS,MAIN_SKILLS,SYNERGIES}=SkillCatalog;
  const SK=Object.fromEntries(SKILLS.map(skill=>[skill.id,skill]));
 
  function renderSkills(unlockedSkills,skillContext){
   const describeSkill=(id,level)=>SkillCatalog.describe(id,level,skillContext);
   const view={summary:'',listHtml:''};
-  const unlockedCount=SKILLS.filter(s=>unlockedSkills.includes(s.id)).length;
-  view.summary=unlockedCount+' / '+SKILLS.length+' 解放 · '+SYNERGIES.length+' 共鳴';
+  const unlockedCount=MAIN_SKILLS.filter(s=>unlockedSkills.includes(s.id)).length;
+  view.summary=unlockedCount+' / '+MAIN_SKILLS.length+' 解放 · 本日の試練 '+(SKILLS.length-MAIN_SKILLS.length)+'種 · '+SYNERGIES.length+' 共鳴';
   view.listHtml=SKILLS.map(s=>{
-   if(!unlockedSkills.includes(s.id)){
+   if(!s.dailyOnly&&!unlockedSkills.includes(s.id)){
     return `<div class="codex-card upgrade-row locked"><div class="upgrade-main"><span class="upgrade-symbol">${UI.ui('seal')}</span><div><div class="upgrade-name">未解放</div><div class="upgrade-effect">${s.rarity.toUpperCase()} · ショップで解放後に登録</div></div></div></div>`;
    }
    const syns=SYNERGIES.filter(syn=>syn.a===s.id||syn.b===s.id).map(syn=>{
     const partner=SK[syn.a===s.id?syn.b:syn.a];
     return `<div class="codex-synergy-hint"><b>${UI.synergy(syn)}</b>（+${UI.icon('skill',partner.id)}${partner.name}）：${syn.desc}</div>`;
    }).join('');
-   return `<div class="codex-card upgrade-row ${s.rarity}"><div class="upgrade-main"><span class="upgrade-symbol">${UI.icon('skill',s.id)}</span><div><div class="upgrade-name">${s.name}</div><div class="upgrade-effect">${s.rarity.toUpperCase()} · 最大Lv.${s.max}（限界突破+2） · ${s.hint}</div><div class="upgrade-effect">${describeSkill(s.id,1)}</div>${syns}</div></div></div>`;
+   return `<div class="codex-card upgrade-row ${s.rarity}"><div class="upgrade-main"><span class="upgrade-symbol">${UI.icon('skill',s.id)}</span><div><div class="upgrade-name">${s.name}</div><div class="upgrade-effect">${s.rarity.toUpperCase()} · 最大Lv.${s.max}（限界突破+2） · ${s.dailyOnly?'本日の試練 · ':''}${s.hint}</div><div class="upgrade-effect">${describeSkill(s.id,1)}</div>${syns}</div></div></div>`;
   }).join('');
   return view;
  }

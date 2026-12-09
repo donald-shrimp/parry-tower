@@ -14,9 +14,9 @@
  <span class="route-symbol">${UI.icon('route',room.id)}</span><span class="route-card-body"><span class="route-card-heading"><b>${room.name}</b><span class="route-badge route-badge--${room.id}">${room.tag}</span></span><small>${room.desc}</small></span><span aria-hidden="true">›</span></button>`).join('');
  }
  function merchantActions(items){
-  return items.map(({item,already,available,affordable})=>action('buy:'+item.id,
+  return items.map(({item,already,available,affordable,preview})=>action('buy:'+item.id,
    UI.icon('item',item.id)+' '+item.name+' · '+item.cost+' '+UI.ui('coin'),
-   item.desc+(already?' · 購入済':!available?' · 対象なし':''),already||!affordable||!available)).join('');
+   item.desc+(preview?'<br>'+preview:'')+(already?' · 購入済':!available?' · 対象なし':''),already||!affordable||!available)).join('');
  }
  function targetActions(targets,{merchant=false,breakthrough=false,disabled=false}={}){
   return targets.map(target=>{
@@ -24,6 +24,7 @@
    let detail=target.description+' → '+target.nextDescription;
    if(merchant&&target.kind==='skill')detail+=' / 上限 '+target.cap+' → '+(target.cap+(breakthrough?1:0))+
     (breakthrough?'（限界突破 '+(target.breaks+1)+'/2）':'');
+   if(merchant&&target.preview)detail+='<br>'+target.preview;
    return action('target:'+target.id,label,detail,disabled);
   }).join('');
  }

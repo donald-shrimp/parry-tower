@@ -125,6 +125,19 @@
   run.hp=Math.min(run.maxHp,run.hp);
  }
 
+ function resetTrialPhrase(state){
+  Object.assign(state,{attackBeats:null,readReady:false,previous:null,beforePrevious:null});
+ }
+ function resetTrialEncounter(state){
+  resetTrialPhrase(state);
+  Object.assign(state,{openingHits:0,openingSuccesses:0,firstSuccess:false,beatWardUsed:false});
+ }
+ function createTrialSkills(){
+  const state={lessonBlock:0,lessonUses:0,tradeReady:false};
+  resetTrialEncounter(state);
+  return state;
+ }
+
  function resetParryInput(run){
   run.guardAtImpact=null;
   run.parryReadyAt=0;
@@ -149,5 +162,5 @@
   resetParryInput(run);
  }
 
- return Object.freeze({create,prepareRestore,adjustRelicMaxHp,resetParryInput});
+ return Object.freeze({create,prepareRestore,adjustRelicMaxHp,resetParryInput,createTrialSkills,resetTrialEncounter,resetTrialPhrase});
 });

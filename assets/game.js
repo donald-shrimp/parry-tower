@@ -58,7 +58,8 @@ const savePermanent=()=>{saves.writeJson(PERMANENT_KEY,permanent);};
 let book=P.emptyBook();try{book=P.normalizeBook(saves.readJson(BOOK_KEY,{}).value)}catch(e){}
 const saveBook=()=>{saves.writeJson(BOOK_KEY,book);};
 const CombatMath=window.ParryCombatMath,CombatHealth=window.ParryCombatHealth,SkillCatalog=window.ParrySkills;
-const {SKILLS,SYNERGIES,PULSE_COMBO_STEP,KING_COMBO_STEP}=SkillCatalog;
+const {SKILLS,MAIN_SKILLS,SYNERGIES,PULSE_COMBO_STEP,KING_COMBO_STEP}=SkillCatalog;
+const DailyValues=CombatMath.dailySkillValues;
 const {ULTIMATE_BASE_MULTIPLIER,heartbeatDamagePercent,tempoReduction}=CombatMath;
 function baseAttackScale(){return CombatMath.baseAttackScale(game?.baseAtk);}
 function skillAtkScale(){return CombatMath.skillAtkScale(game?.baseAtk,lvl('blade'));}
@@ -69,7 +70,7 @@ function describeSkill(id,level){return SkillCatalog.describe(id,level,skillDesc
 let codexTab='monsters';
 const SK=Object.fromEntries(SKILLS.map(s=>[s.id,s]));
 // Keep ownership and equipment in a separate, versioned save; legacy currency and stats remain untouched.
-let permanent=PR.defaults();try{permanent=PR.normalize(saves.readJson(PERMANENT_KEY,{}).value,SKILLS)}catch(e){}
+let permanent=PR.defaults();try{permanent=PR.normalize(saves.readJson(PERMANENT_KEY,{}).value,MAIN_SKILLS)}catch(e){}
 if(!permanent.skinRecords.normal)permanent.skinRecords.normal={bestFloor:meta.bestFloor,bestCombo:meta.bestCombo,runs:meta.runs};
 function visualSkin(){return game?.skin||(DEV_MODE?devPreviewSkin:permanent.equippedSkin)||'normal'}
 function runSkinRules(){return PR.skinRules(game?.skinEffects?game.skin:'normal')}
@@ -404,6 +405,12 @@ function syncBeatMeter(now){
 function renderCombatBuffs(){
  const parts=[];
  const add=(kind,id,text)=>parts.push('<span>'+UI.icon(kind,id)+' '+text+'</span>');
+ if(lvl('spacing_read')&&game.trialSkills?.readReady)add('skill','spacing_read','次の反撃 +'+DailyValues.spacingBoost(lvl('spacing_read'))+'%');
+ if((lvl('steady_beat')||lvl('clear_strike'))&&parrySucceeded(game.trialSkills?.previous))
+  add('skill',lvl('steady_beat')?'steady_beat':'clear_strike','次のジャストで発動');
+ if(lvl('trade_momentum')&&game.trialSkills?.tradeReady)add('skill','trade_momentum','商談の余勢 準備');
+ if((lvl('forge_fire')||lvl('quench'))&&game.enemy?.burn>0)
+  add('skill',lvl('quench')?'quench':'forge_fire','炎上 '+formatCompact(game.enemy.burn));
  if(lvl('fortitude')&&game.fortitudeReady)add('skill','fortitude','不屈 準備');
  if(lvl('heartbeat'))add('skill','heartbeat','ジャスト '+(game.justStreak||0)+'/'+(has('heartbeat','focus')?2:3));
  if(lvl('overcharge'))add('skill','overcharge','過充電 '+(game.overchargeCount||0)+'/3');
@@ -421,7 +428,7 @@ function renderBuild(){const active=SKILLS.filter(s=>lvl(s.id));$('buildList').i
 
 // Caps and refinements belong to this challenge, never to permanent progression.
 function skillCap(id){return SkillCatalog.cap(id,game.skillBreaks)}
-function availableSkills(){return SKILLS.filter(s=>lvl(s.id)<skillCap(s.id)&&!game.sealedSkillIds?.includes(s.id))}
+function availableSkills(){return (Daily.expanded(game.daily)?SKILLS:MAIN_SKILLS).filter(s=>lvl(s.id)<skillCap(s.id)&&!game.sealedSkillIds?.includes(s.id))}
 function merchantTargets(itemId){
  if(itemId==='polish')return RR.validIds(game.relics).filter(id=>!game.polishedRelics.includes(id));
  if(!['training','breakthrough'].includes(itemId))return [];
@@ -534,12 +541,12 @@ function buyUpgrade(action,key){
   const [slotStr,skillId]=String(key).split(':'),slot=Number(slotStr);
   if(!Number.isInteger(slot)||slot<0||slot>=permanent.slots)return;
   const current=permanent.equipped[slot]===skillId?null:skillId;
-  const next=PR.equip(permanent,slot,current,SKILLS);
+  const next=PR.equip(permanent,slot,current,MAIN_SKILLS);
   if(!next)return;
   permanent=next;savePermanent();renderUpgradeScreen();sound(650,.12,'triangle',.04,140);return;
  }
  if(action==='seal'){
-  const next=PR.seal(permanent,key,!permanent.sealedSkills.includes(key),SKILLS);
+  const next=PR.seal(permanent,key,!permanent.sealedSkills.includes(key),MAIN_SKILLS);
   if(!next)return;
   permanent=next;savePermanent();renderUpgradeScreen();sound(650,.12,'triangle',.04,140);return;
  }
@@ -559,7 +566,7 @@ function buyUpgrade(action,key){
   if(item&&!permanent.unlockedExtras.includes(key)){cost=item.cost;apply=()=>{permanent.unlockedExtras.push(key)};}
  }else if(action==='skill'){
   const skill=SK[key];
-  if(skill&&!permanent.unlockedSkills.includes(skill.id)){
+  if(skill&&!skill.dailyOnly&&!permanent.unlockedSkills.includes(skill.id)){
    cost=PR.skillPrice(skill);apply=()=>{permanent.unlockedSkills.push(skill.id)};
   }
  }else if(action==='legacy'){
@@ -629,7 +636,7 @@ function renderDailyStarter(kit){
 function renderModeSelect(ascension=0){
  const today=Daily.config(Daily.dayAt());
  const mainSave=!DEV_MODE&&readCheckpoint(),dailySave=!DEV_MODE&&readCheckpoint(true);
- const best=Daily.readResults(saves.readJson(Daily.RESULT_KEY).value)[today.day];
+ const best=Daily.readResults(saves.readJson(Daily.resultKey(today)).value,today.version)[today.day];
  renderOathPicker(ascension);
  $('mainResumeBtn').hidden=!mainSave;
  if(mainSave)$('mainResumeBtn').textContent='つづき · '+mainCheckpointLabel(mainSave.game);
@@ -696,9 +703,8 @@ function createGameController(){
  }
  function retryDaily(){
   if(game.mode!=='dailyResult')return;
-  const now=Daily.config(Daily.dayAt());
-  if(game.daily.day!==now.day||(!DEV_MODE&&readCheckpoint(true))){openModeSelect();return;}
-  requestStart({daily:now});
+  if(game.daily.day!==Daily.dayAt()||(!DEV_MODE&&readCheckpoint(true))){openModeSelect();return;}
+  requestStart({daily:game.daily});
  }
  function restoreCheckpoint(daily=false){
   if(DEV_MODE)return false;
@@ -752,8 +758,8 @@ function createGameController(){
   if(DEV_MODE){if(score.active&&(devMusicAudition||score.music!=='crypt'))stopScore();devMusicAudition=false;devMusicTheme=MUSIC?.get(devOptions?.musicId)?devOptions.musicId:'auto';}
   if(practice&&((!book.seen[practiceKey]&&!(DEV_MODE&&devOptions?.allowUnseenPractice))||!P.findByKey(practiceKey)))return;
   if(practice)populatePracticeEnemies(practiceKey,DEV_MODE&&devOptions?.allowUnseenPractice);
-  const initialLevels=kit?Object.fromEntries(kit.skills.map(id=>[id,1])):practice?{}:PR.initialLevels(permanent,SKILLS);
-  const sealedSkillIds=practice||daily?[]:PR.activeSeals(permanent,SKILLS);
+  const initialLevels=kit?Object.fromEntries(kit.skills.map(id=>[id,1])):practice?{}:PR.initialLevels(permanent,MAIN_SKILLS);
+  const sealedSkillIds=practice||daily?[]:PR.activeSeals(permanent,MAIN_SKILLS);
   const bonuses=Object.fromEntries(
    ['soulGain','bossWard','regen','revive','choice4','wardCapacity','wardInheritance','coinGain']
     .map(id=>[id,daily?(Daily.START[id]||0):PR.value(permanent,id)])
@@ -773,6 +779,7 @@ function createGameController(){
   },t);
   if(daily){
    Object.assign(game,{daily,relics:[kit.relic],rewardDraw:0});
+   if(Daily.expanded(daily))game.trialSkills=RunState.createTrialSkills();
    renderDailyStarter(kit);
   }
   if(devOptions?.ascension>0&&!practice&&!daily&&!game.tutorial)game.ascension=devOptions.ascension;
@@ -824,7 +831,7 @@ function createGameController(){
     beginFinalCountIn();
    }else{
     startScore(game.enemy);
-    attackPresentation.opening=true;game.attackBeat=4;game.attackSpan=4*score.beat*1000;
+    scheduleEncounterOpening(now);
     game.nextFloorHintAt=now;
     syncAttackClock();
     setMode('combat');
@@ -987,6 +994,28 @@ function selectRoute(id){
  if(ev)game.lastEventId=ev.id;
  setMode('room');renderRoom();syncHUD();
 }
+function merchantPreview(cost,upgradeId=null){
+ if(!lvl('golden_blade')&&!lvl('trade_momentum'))return '';
+ const balance=game.towerCoins-cost;
+ if(balance<0)return '';
+ const details=['購入後 '+balance+'枚'];
+ if(lvl('golden_blade')){
+  const l=lvl('golden_blade');
+  details.push('黄金の刃 +'+CombatMath.goldenBoost(l,game.towerCoins)+'% → +'+
+   CombatMath.goldenBoost(l+Number(upgradeId==='golden_blade'),balance)+'%');
+ }
+ if(lvl('trade_momentum')){
+  const level=lvl('trade_momentum')+Number(upgradeId==='trade_momentum');
+  const amount=Math.ceil(DailyValues.tradeShield(level)*(100+CombatMath.wardcraftBonus(lvl('wardcraft')+Number(upgradeId==='wardcraft')))/100);
+  details.push('商談の余勢 次戦の初回障壁 +'+amount+(game.trialSkills?.tradeReady?'（準備済み）':''));
+ }
+ return details.join(' · ');
+}
+function settleMerchantPayment(item){
+ game.towerCoins-=item.cost;
+ game.merchantBought.push(item.id);
+ if(game.trialSkills&&lvl('trade_momentum'))game.trialSkills.tradeReady=true;
+}
 function roomTargetViews(itemId){
  return merchantTargets(itemId).map(id=>{
   if(itemId==='polish'){
@@ -1039,11 +1068,14 @@ function renderRoom(){
  if(id==='merchant'){
   if(game.roomStage!=='result'&&game.roomStage?.startsWith('target:')){
    const itemId=game.roomStage.slice(7);
-   input.targetItem=EV.ITEMS_BY_ID[itemId];input.targets=roomTargetViews(itemId);
+   input.targetItem=EV.ITEMS_BY_ID[itemId];input.targets=roomTargetViews(itemId).map(target=>({...target,
+    preview:merchantPreview(input.targetItem.cost,target.kind==='skill'?target.id:null)}));
   }else if(game.roomStage!=='result'||!game.roomLocked){
    const bought=game.merchantBought||[];
-   input.items=EV.ITEMS.map(item=>({item,already:bought.includes(item.id),
-    available:merchantAvailable(item.id),affordable:game.towerCoins>=item.cost}));
+   input.items=EV.ITEMS.map(item=>{
+    const already=bought.includes(item.id),available=merchantAvailable(item.id),affordable=game.towerCoins>=item.cost;
+    return {item,already,available,affordable,preview:!already&&available&&affordable?merchantPreview(item.cost):''};
+   });
   }
  }else if(id==='event'&&game.roomStage!=='result'){
   if(game.roomStage==='target:sanctuary_train')input.targets=roomTargetViews('training');
@@ -1129,7 +1161,7 @@ function roomAction(action){
    if(!action.startsWith('target:'))return;
    const itemId=game.roomStage.slice(7),item=EV.ITEMS_BY_ID[itemId],target=action.slice(7);
    if(!item||game.merchantBought.includes(itemId)||game.towerCoins<item.cost||!merchantTargets(itemId).includes(target))return;
-   game.towerCoins-=item.cost;game.merchantBought.push(itemId);
+   settleMerchantPayment(item);
    if(itemId==='polish')game.polishedRelics.push(target);
    else{
     if(itemId==='breakthrough')game.skillBreaks[target]=(game.skillBreaks[target]||0)+1;
@@ -1146,7 +1178,7 @@ function roomAction(action){
   if(!item||game.merchantBought.includes(item.id)||game.towerCoins<item.cost)return;
   if(!merchantAvailable(item.id))return;
   if(['training','breakthrough','polish'].includes(item.id)){game.roomStage='target:'+item.id;renderRoom();return}
-  game.towerCoins-=item.cost;game.merchantBought.push(item.id);syncHUD();
+  settleMerchantPayment(item);syncHUD();
   if(item.id==='elixir'){const old=game.charge;game.charge=Math.min(7,old+3);showRoomResult('奥義ゲージ '+old+' → '+game.charge+' / 7。次のパリィで力を解き放て！',true);}
   else if(item.id==='reroll'){game.rerolls++;showRoomResult('運命の札を購入した。引き直し+1。',true);}
   else if(item.id==='barrier'){
@@ -1297,7 +1329,9 @@ function spawnEnemy(t){
  }
  const stats=P.baseStats(archetype,floor,game.practice);
  const maxHp=game.practice?999999:stats.maxHp;
- game.enemy={...archetype,name:archetype.displayName,maxHp,hp:maxHp,atk:stats.atk,burn:0,index:0,phase:1};
+ if(game.trialSkills)RunState.resetTrialEncounter(game.trialSkills);
+ const burn=CombatMath.forgeBurn(lvl('forge_fire'),stats.atk);
+ game.enemy={...archetype,name:archetype.displayName,maxHp,hp:maxHp,atk:stats.atk,burn,index:0,phase:1};
  game.phaseStage=null;game.phaseStartedAt=0;game.phaseCountStartAt=0;
  if(archetype.boss&&!game.practice)game.shield+=runBonus('bossWard');
  if(!game.practice&&!game.tutorial){
@@ -1324,12 +1358,21 @@ function prepareEncounterArt(t){
  }else beginEncounter(t);
  syncHUD();
 }
+function scheduleEncounterOpening(t){
+ // A saved or paused v2 strike keeps its score interval after the new count-in.
+ const pending=game.trialSkills?.attackBeats??null;
+ attackPresentation.opening=pending===null;
+ game.attackBeat=4+(pending??0);
+ game.attackSpan=(pending??4)*score.beat*1000;
+ game.attackAt=t+game.attackBeat*score.beat*1000+170+contactDelay();
+ game.telegraphStart=pending===null?t:game.attackAt-game.attackSpan;
+}
 function beginEncounter(t){
  const archetype=game.enemy,floor=game.floor||1;
  startScore(game.enemy);
  if(runSkinRules().randomTempo)showText(game.skinTempoOffset>0?'時空加速 ＋12':game.skinTempoOffset<0?'時空減速 −12':'時空安定 ±0',w*.5,h*.3,'#d9bcff',18);
  if(archetype.rare&&!game.practice){sound(890,.20,'sine',.08,-180);showText('✦ RARE ENCOUNTER ✦',w*.50,h*.20,'#f6d58b',20)}
- attackPresentation.opening=true;game.attackBeat=4;game.attackSpan=4*score.beat*1000;game.attackAt=t+game.attackSpan+170+contactDelay();game.telegraphStart=t;
+ scheduleEncounterOpening(t);
  game.attackResolved=false;game.guardAtImpact=null;game.cuePlayed=false;game.windupPlayed=false;game.pendingKind=null;game.inputLocked=false;
  game.lastAttemptDelta=null;game.lastStrike=0;game.feedback='';game.feedbackAt=0;
  game.nextFloorHint=game.practice?'PRACTICE':archetype.preview?'UNKNOWN ENCOUNTER':archetype.finalBoss?'FINAL BOSS · '+floor+'F':archetype.rare?'RARE ENCOUNTER':archetype.elite?'ELITE ENCOUNTER':archetype.boss?'BOSS FLOOR':'FLOOR '+floor;
@@ -1341,10 +1384,13 @@ function nextStrike(){
  if(e.finalBoss&&e.phase===1&&e.phaseRhythm&&e.hp>0&&e.hp<=e.maxHp*.5){
   beginFinalPhase();return;
  }
- const beats=e.rhythm[e.index%e.rhythm.length];e.index++;attackPresentation.opening=false;game.attackBeat+=beats;game.attackSpan=beats*score.beat*1000;syncAttackClock();game.attackResolved=false;game.guardAtImpact=null;game.cuePlayed=false;game.windupPlayed=false;game.pendingKind=null;game.inputLocked=false;game.lastAttemptDelta=null}
+ const beats=e.rhythm[e.index%e.rhythm.length];
+ if(game.trialSkills)game.trialSkills.attackBeats=beats;
+ e.index++;attackPresentation.opening=false;game.attackBeat+=beats;game.attackSpan=beats*score.beat*1000;syncAttackClock();game.attackResolved=false;game.guardAtImpact=null;game.cuePlayed=false;game.windupPlayed=false;game.pendingKind=null;game.inputLocked=false;game.lastAttemptDelta=null}
 function beginFinalPhase(){
  const e=game.enemy;
  e.phase=2;e.rhythm=[...e.phaseRhythm];e.index=0;
+ if(game.trialSkills)RunState.resetTrialPhrase(game.trialSkills);
  clearGuardInput();
  game.phaseStage='rumble';game.phaseStartedAt=performance.now();
  game.phaseCountStartAt=0;
@@ -1417,10 +1463,13 @@ function finishParryRecovery(){
   pactOwned:hasRelic('blood_pact_chalice'),pactAmount:Math.round(relicPower('blood_pact_chalice')*hpSkillScale())
  },heal);
 }
+function enemyDamageFloor(e){
+ return e.finalBoss&&e.phase===1&&e.phaseRhythm?Math.max(1,Math.floor(e.maxHp*.5)):(game.tutorial&&!game.tutorialFinishing?1:0);
+}
 function damageEnemy(n,color='#fff',label){
  const e=game.enemy;if(!e||e.hp<=0)return;
  if(hasRelic('emperor_conduit')&&['⚡','雷鳴','雷霆','過充電','雷導','雷帝'].includes(label))n*=1+relicPower('emperor_conduit');
- const phaseFloor=e.finalBoss&&e.phase===1&&e.phaseRhythm?Math.max(1,Math.floor(e.maxHp*.5)):(game.tutorial&&!game.tutorialFinishing?1:0);
+ const phaseFloor=enemyDamageFloor(e);
  const damage=Math.max(1,Math.round(n)),dealt=Math.min(Math.max(0,e.hp-phaseFloor),damage);
  e.hp-=dealt;game.damage+=damage;
  // Guard reflection is outside the successful-parry scope; burn ticks bypass damageEnemy.
@@ -1449,6 +1498,33 @@ function getAttackMultiplier(){
   combo:game.combo,hp:game.hp,maxHp:game.maxHp,enemyHp:game.enemy?.hp,enemyMaxHp:game.enemy?.maxHp
  });
 }
+const parrySucceeded=kind=>kind==='parry'||kind==='just';
+function trialStrike(kind,e){
+ const state=game.trialSkills;
+ if(!state)return null;
+ const success=parrySucceeded(kind),previousSuccess=parrySucceeded(state.previous),perfect=kind==='just';
+ const prepared=state.readReady;
+ const beats=state.attackBeats;
+ const strong=CombatMath.strongAttack(e,beats===null,beats);
+ const rhythm=perfect&&previousSuccess;
+ const rhythmWard=rhythm&&state.previous==='just'&&parrySucceeded(state.beforePrevious)&&!state.beatWardUsed&&has('steady_beat','clear_strike');
+ state.beforePrevious=state.previous;state.previous=kind;
+ state.readReady=success&&strong&&lvl('spacing_read')>0;
+ if(state.openingHits<3){state.openingHits++;if(success)state.openingSuccesses++;}
+ if(!success)return null;
+ if(rhythm&&lvl('steady_beat'))addShield(DailyValues.steadyShield(lvl('steady_beat')),true);
+ if(rhythmWard){state.beatWardUsed=true;addShield(4,true);}
+ if(!state.firstSuccess){
+  state.firstSuccess=true;
+  if(state.tradeReady){state.tradeReady=false;addShield(DailyValues.tradeShield(lvl('trade_momentum')),true);}
+  if(has('many_forms','first_lessons')&&CombatMath.formsCount(game.lv)>=6)addShield(8,true);
+ }
+ const readBoost=prepared?DailyValues.spacingBoost(lvl('spacing_read')):0;
+ const formsBoost=lvl('many_forms')?3*Math.min(DailyValues.formsCap(lvl('many_forms')),CombatMath.formsCount(game.lv)):0;
+ const goldenBoost=lvl('golden_blade')?CombatMath.goldenBoost(lvl('golden_blade'),game.towerCoins):0;
+ const followRate=beats!==null&&beats<=1.5?DailyValues.followRatio(lvl('follow_blade'))*(readBoost?1.5:1):0;
+ return {boost:(readBoost+formsBoost+goldenBoost)/100,followRate,clearRate:rhythm?DailyValues.clearRatio(lvl('clear_strike')):0};
+}
 // Resolve each phase synchronously; every damaging follow-up can end combat immediately.
 function strikeResult(kind,at,effectAt=at){
  tutorialResult(kind);
@@ -1462,8 +1538,9 @@ function strikeResult(kind,at,effectAt=at){
   game.lastDamageAt=effectAt;game.hp=0;game.shield=0;
   feedback('一撃で決着！','#ff9292');die();syncHUD();return;
  }
+ const trial=trialStrike(kind,e);
  const completed=kind==='guard'?resolveGuardStrike(e):
-  kind==='miss'?resolveMissStrike(e,effectAt):resolveParryStrike(e,perfect,at,effectAt);
+  kind==='miss'?resolveMissStrike(e,effectAt):resolveParryStrike(e,perfect,at,effectAt,trial);
  if(!completed)return;
  if(game.mode==='combat')nextStrike();
  syncHUD();
@@ -1522,7 +1599,7 @@ function resolveMissStrike(e,effectAt){
 }
 function prepareParryTriggers(e,perfect,at,effectAt){
  game.parryReadyAt=Math.min(game.parryReadyAt||0,at);
- const heavyJust=perfect&&!attackPresentation.opening&&(e.boss||e.elite)&&(game.attackSpan/(score.beat*1000))>=2.99;
+ const heavyJust=perfect&&CombatMath.strongAttack(e,attackPresentation.opening,game.attackSpan/(score.beat*1000));
  game.lastDeflectAt=effectAt;
  game.combo++;
  game.peakCombo=Math.max(game.peakCombo,game.combo);
@@ -1574,7 +1651,7 @@ function prepareParryTriggers(e,perfect,at,effectAt){
  }
  return {heavyJust,heartbeatProc,relicMaskSlash};
 }
-function applyBaseCounterattack(e,perfect,heavyJust){
+function applyBaseCounterattack(e,perfect,heavyJust,boost=0){
  let val=game.baseAtk*getAttackMultiplier()*(perfect?(1.6+lvl('precision')*.35):1)*(heavyJust?1.25:1);
  if(lvl('double')&&runRandom('follow-up:'+game.parries)()<(.14+lvl('double')*.09)){
   val*=2;
@@ -1587,19 +1664,29 @@ function applyBaseCounterattack(e,perfect,heavyJust){
   showText('不屈!',w*.54,h*.27,'#e6e9a7',17);
  }
  // Spend last parry's stored healing before newly earned recovery can be calculated.
+ let bloodlust=0;
  if(lvl('bloodlust')&&game.bloodlustPending>0){
-  val+=game.bloodlustPending;
+  bloodlust=game.bloodlustPending;
+  val+=bloodlust;
   showText('渇望 +'+Math.round(game.bloodlustPending),w*.53,h*.36,'#e9a3cb',15);
   game.bloodlustPending=0;
  }
  if(hasRelic('stardust_whetstone')&&!game.relicStardustUsed){
   game.relicStardustUsed=true;
-  val*=1+relicPower('stardust_whetstone');
+  const multiplier=1+relicPower('stardust_whetstone');
+  val*=multiplier;bloodlust*=multiplier;
  }
- if(hasRelic('reaper_pact'))val*=1+relicPower('reaper_pact');
- if(hasRelic('golden_festival_bell')&&e.boss)val*=1+relicPower('golden_festival_bell');
- damageEnemy(val,perfect?'#93eafa':'#fff5cb');
- return val;
+ if(hasRelic('reaper_pact')){
+  const multiplier=1+relicPower('reaper_pact');
+  val*=multiplier;bloodlust*=multiplier;
+ }
+ if(hasRelic('golden_festival_bell')&&e.boss){
+  const multiplier=1+relicPower('golden_festival_bell');
+  val*=multiplier;bloodlust*=multiplier;
+ }
+ const counter=val+(val-bloodlust)*boost;
+ damageEnemy(counter,perfect?'#93eafa':'#fff5cb');
+ return {legacy:val,displayed:Math.max(1,Math.round(counter))};
 }
 function applyRelicAndThunderFollowups(val,{relicMaskSlash,heartbeatProc}){
  if(relicMaskSlash){
@@ -1705,11 +1792,16 @@ function presentParryFeedback(perfect,ultFired){
   flash=Math.max(flash,.18);flashColor='#9accff';
  }
 }
-function resolveParryStrike(e,perfect,at,effectAt){
+function resolveParryStrike(e,perfect,at,effectAt,trial){
  const triggers=prepareParryTriggers(e,perfect,at,effectAt);
- const val=applyBaseCounterattack(e,perfect,triggers.heavyJust);
+ const {legacy,displayed}=applyBaseCounterattack(e,perfect,triggers.heavyJust,trial?.boost);
  if(game.mode!=='combat')return false;
- if(!applyRelicAndThunderFollowups(val,triggers))return false;
+ if(trial?.followRate&&e.hp>enemyDamageFloor(e))damageEnemy(displayed*trial.followRate/100,'#c4c4f5','追刃');
+ if(game.mode!=='combat')return false;
+ if(trial?.clearRate&&e.hp>enemyDamageFloor(e)){
+  damageEnemy(game.baseAtk*(1+lvl('blade')*.25)*trial.clearRate/100,'#9cece7','澄み打ち');
+ }
+ if(game.mode!=='combat'||!applyRelicAndThunderFollowups(legacy,triggers))return false;
  if(!applyElementAndBarrierFollowups(e,perfect))return false;
  const finishers=applyComboFinishers(effectAt);
  if(!finishers)return false;
@@ -1722,6 +1814,7 @@ function clearFloor(){
  if(game.tutorial&&!game.tutorialFinishing){game.enemy.hp=1;return;}
  if(game.tutorial){game.tutorial=false;game.hp=game.maxHp;$('tutorialGuide').hidden=true;}
  const defeated=game.enemy;
+ if(game.trialSkills)game.trialSkills.tradeReady=false;
  if(!game.practice&&!game.daily){
   let firstKill=false;
   if(!defeated.preview){firstKill=P.recordDefeat(book,defeated,game.floor);saveBook();}
@@ -1733,9 +1826,10 @@ function clearFloor(){
  if(!game.practice){
   const floorPerfects=game.floorPerfects||0;game.floorPerfects=0;
   const techCoins=Math.min(4,Math.floor(floorPerfects/2));
-  const rawCoins=RT.towerCoins(defeated,game.routeTrial)+techCoins;
+  const earlyCoins=game.trialSkills?.openingSuccesses>=2?DailyValues.earlyCoins(lvl('early_earnings')):0;
+  const rawCoins=RT.towerCoins(defeated,game.routeTrial)+techCoins+earlyCoins;
   const gained=awardTowerCoins(rawCoins);
-  showText('塔貨 +'+gained+(techCoins?' (技量+'+techCoins+')':''),w*.52,h*.25,'#f8cd79',16);
+  showText('塔貨 +'+gained+(techCoins?' (技量+'+techCoins+')':'')+(earlyCoins?' (先取り+'+earlyCoins+')':''),w*.52,h*.25,'#f8cd79',16);
   game.relicRewardKind=game.daily&&(game.floor===3||game.floor===Daily.FLOORS)
    ?null:RR.rewardType(game.floor,defeated,runRandom('relic-reward'));
   const recovery=runBonus('regen');
@@ -1757,7 +1851,7 @@ function clearFloor(){
 }
 function applyDamage(n,tag){
  const rules={
-  frostLevel:lvl('frost'),frostMirror:has('frost','thorns'),
+  frostLevel:lvl('frost'),frostMirror:has('frost','thorns'),quenchLevel:lvl('quench'),
   sigilRatio:hasRelic('unbroken_sigil')?relicPower('unbroken_sigil'):null,
   silver:hasRelic('silver_mirror')?{
    cap:Math.round(relicPower('silver_mirror',true)*hpSkillScale()),ratio:relicPower('silver_mirror')
@@ -1769,6 +1863,7 @@ function applyDamage(n,tag){
  CombatHealth.applyDamage(game,n,tag,rules,{
   frost:prevented=>showText('氷結 -'+prevented,w*.31,h*.36,'#baeaff',17),
   sigil:blocked=>showText('紋章 -'+blocked,w*.31,h*.39,'#c4b4ff',16),
+  quench:(blocked,burn)=>showText('焼き入れ '+blocked+'軽減 · 炎上−'+burn,w*.33,h*.40,'#f2b297',15),
   hit:damage=>{
    showText(damage?'−'+damage:'BLOCK!',w*.27,h*.49,damage?'#ff818f':'#c4b4ff',21);
    puff(w*.28,h*.64,damage?'#ff879c':'#c5b0fa',12,1);
@@ -1807,9 +1902,10 @@ function die(){
 }
 function finishDaily(cleared){
  stopScore();
- const {day}=game.daily,result=Daily.result(game,cleared),kit=Daily.kit(game.daily);
- const record=Daily.saveResult(saves.readJson(Daily.RESULT_KEY).value,day,result);
- const saved=saves.writeJson(Daily.RESULT_KEY,record.data);
+ const {day,version}=game.daily,result=Daily.result(game,cleared),kit=Daily.kit(game.daily);
+ const key=Daily.resultKey(game.daily);
+ const record=Daily.saveResult(saves.readJson(key).value,day,result,version);
+ const saved=saves.writeJson(key,record.data);
  if(saved.ok||!cleared)removeCheckpoint(true);
  $('dailyResultDay').textContent=day.replaceAll('-','.')+' JST';
  $('dailyResultHeading').textContent=cleared?'試練の塔 制覇':'本日の試練 終了';
@@ -1962,13 +2058,18 @@ function renderRewards(){
  checkpoint();
 }
 function gainSkillLevel(id){
- if(!Object.hasOwn(SK,id)||lvl(id)>=skillCap(id)||game.sealedSkillIds?.includes(id))return false;
- const prevMax=game.maxHp;
+ if(!Object.hasOwn(SK,id)||(SK[id].dailyOnly&&!Daily.expanded(game.daily))||lvl(id)>=skillCap(id)||game.sealedSkillIds?.includes(id))return false;
+ const newSkill=lvl(id)===0,lessonsLevel=lvl('first_lessons'),prevMax=game.maxHp;
  game.lv[id]=(game.lv[id]||0)+1;
  if(id==='thunder'||id==='overcharge')game.relicEmperorDue=false;
  if(id==='heal'){
   game.rawMaxHp=runBaseHp()+PR.lifeVesselBonus(runBaseHp(),lvl('heal'));adjustRelicMaxHp();
   game.hp=Math.min(game.maxHp,game.hp+game.maxHp-prevMax+12);
+ }
+ if(newSkill&&lessonsLevel&&game.trialSkills){
+  const state=game.trialSkills,block=Math.floor((game.floor-1)/10);
+  if(state.lessonBlock!==block){state.lessonBlock=block;state.lessonUses=0;}
+  if(state.lessonUses<2&&heal(Math.ceil(game.maxHp*DailyValues.lessonsHeal(lessonsLevel)/100))>0)state.lessonUses++;
  }
  return true;
 }
@@ -2369,7 +2470,7 @@ function enemy(now){
  const shownResult=attackPresentation.contact?.result;
  const presentedKind=splitContact()?(['just','parry'].includes(shownResult)?shownResult:'contact'):(awaitingInput?'':game.lastStrikeKind);
  const d=attackAt-now;
- const isHeavy=game.mode==='combat'&&(e.boss||e.elite)&&!opening&&(span/(score.beat*1000))>=2.99;
+ const isHeavy=game.mode==='combat'&&CombatMath.strongAttack(e,opening,span/(score.beat*1000));
  if(characterRenderer.enemyWorld(ctx,
   {illustrated:useIllustratedArt()&&!game.artFallback,legacy:legacyVisualEnabled(),heavy:isHeavy},
   {e,m,now,width:w,height:h,attackAt,attackSpan:span,lastImpactAt,lastDeflectAt:game.lastDeflectAt,lastStrikeKind:presentedKind},
@@ -2876,7 +2977,7 @@ $('upgradeList').addEventListener('change',e=>{
  if(option){const next=PR.setExtraOption(permanent,option.dataset.extraOption,option.value,SKILLS);if(next){permanent=next;savePermanent();}renderUpgradeScreen();return;}
  const select=e.target.closest?.('[data-equip]');
  if(!select)return;
- const result=PR.equip(permanent,Number(select.dataset.equip),select.value||null,SKILLS);
+ const result=PR.equip(permanent,Number(select.dataset.equip),select.value||null,MAIN_SKILLS);
  if(result){permanent=result;savePermanent()}
  renderUpgradeScreen();
 });

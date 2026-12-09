@@ -4,7 +4,7 @@
  else root.ParryShopView=factory(root.ParryProgression,root.ParrySkills,root.ParryPixelUI);
 })(typeof window==='undefined'?globalThis:window,function(PR,SkillCatalog,UI){
  'use strict';
- const {SKILLS}=SkillCatalog;
+ const {MAIN_SKILLS:SKILLS}=SkillCatalog;
  const LEGACY_OFFERS=PR.BASE_UPGRADES;
  const upgradeIcons={life:'heart',attack:'sword',ward:'shield',regen:'heart',bossWard:'guard',
   wardCapacity:'shield',wardInheritance:'guard',soulGain:'soul',extraReroll:'reroll',choice4:'chest',

@@ -86,6 +86,14 @@
    state.relicRustyUsed=true;
    damage=Math.max(0,damage-rules.rustyReduction);
   }
+  if(rules.quenchLevel&&state.enemy?.burn>0&&damage>0&&(tag==='GUARD'||tag==='MISS')){
+   const absorbed=math.quenchAbsorption(rules.quenchLevel,damage,state.enemy.burn);
+   if(absorbed>0){
+    state.enemy.burn-=absorbed*2;
+    damage-=absorbed;
+    effects.quench?.(absorbed,absorbed*2);
+   }
+  }
   if(damage>0)state.hp=Math.max(0,state.hp-damage);
   if(state.hp<previousHp&&rules.pactOwned&&!state.relicPactConsumed){
    state.relicPactConsumed=true;
