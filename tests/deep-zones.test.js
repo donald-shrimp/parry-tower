@@ -63,7 +63,7 @@ test('new enemy ids preserve old bestiary records and extend practice unlocks',(
 test('source keeps fight timing unchanged, while deep atmosphere is decorative',()=>{
  const source=fs.readFileSync('assets/game.js','utf8');
  assert.match(source,/VARIANT_MOTIONS\?\.draw\(e\.sprite\|\|e\.id,ctx/);
- assert.match(source,/paintDeepZone\(now,P\.zoneForFloor\(game\.floor\|\|1\)\.scene\)/);
+ assert.match(source,/paintDeepZone\(now,zone\.scene\)/);
  assert.match(source,/ctx\.filter='hue-rotate\('/);
  assert.match(source,/const PARRY_STARTUP=100/);
  assert.match(source,/getPerfectWindow\(\)\{return \(11\+lvl\('focus'\)\*2\)\*runSkinRules\(\)\.just\}/);

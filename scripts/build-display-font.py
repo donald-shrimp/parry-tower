@@ -20,10 +20,12 @@ TEXT_FILES = (
     'assets/relics.js', 'assets/routes.js', 'assets/events.js', 'assets/stage-music.js',
     'assets/skills.js', 'assets/room-view.js', 'assets/rewards-view.js',
     'assets/shop-view.js', 'assets/codex-view.js',
-    'assets/final-boss-music.js',
+    'assets/final-boss-music.js', 'assets/ascension.js',
     'ending-preview.html', 'assets/ending-scene.js', 'assets/ending-preview.js',
 )
 FONT_PATH = ROOT / 'assets/fonts/cp-period-display.woff2'
+# Keep these glyphs from the shipped subset even if current UI copy does not use them.
+RETAINED_SYMBOLS = 'Ⅱ◆♛'
 
 
 def ui_characters():
@@ -57,6 +59,7 @@ def build(source, output=FONT_PATH):
     selected = subset.Subsetter(options=options)
     codepoints = set(range(0x20, 0x7f)) | set(range(0x3000, 0x3100)) | set(range(0xff00, 0xfff0))
     codepoints.update(map(ord, ui_characters()))
+    codepoints.update(map(ord, RETAINED_SYMBOLS))
     selected.populate(unicodes=codepoints)
     selected.subset(font)
     font.flavor = 'woff2'

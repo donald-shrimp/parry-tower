@@ -49,7 +49,29 @@
   return multiplier;
  }
 
+ const dailySkillValues=Object.freeze({
+  spacingBoost:l=>l?40+10*l:0,
+  followRatio:l=>l?14+4*l:0,
+  steadyShield:l=>l?3+l:0,
+  clearRatio:l=>l?15+3*l:0,
+  earlyCoins:l=>l?2+l:0,
+  formsCap:l=>l?4+l:0,
+  lessonsHeal:l=>l?3+l:0,
+  forgeMinimum:l=>l?20+4*l:0,
+  forgeRatio:l=>l?60+20*l:0,
+  quenchRatio:l=>l?20+5*l:0,
+  goldenRatio:l=>l?4+l:0,
+  tradeShield:l=>l?12+4*l:0
+ });
+ const GOLDEN_STEPS=Object.freeze([12,30,60,100,150]);
+ const goldenBoost=(level,coins)=>dailySkillValues.goldenRatio(level)*GOLDEN_STEPS.filter(step=>coins>=step).length;
+ const forgeBurn=(level,attack)=>Math.max(dailySkillValues.forgeMinimum(level),Math.round(attack*dailySkillValues.forgeRatio(level)/100));
+ const quenchAbsorption=(level,damage,burn)=>Math.min(Math.floor(damage*dailySkillValues.quenchRatio(level)/100),Math.floor(burn/2));
+ const strongAttack=(enemy,opening,beats)=>!opening&&!!(enemy.boss||enemy.elite)&&beats>=2.99;
+ const formsCount=levels=>Object.values(levels).filter(level=>level>0).length;
+
  return {
+  dailySkillValues,GOLDEN_STEPS,goldenBoost,forgeBurn,quenchAbsorption,strongAttack,formsCount,
   ULTIMATE_BASE_MULTIPLIER,heartbeatDamagePercent,baseAttackScale,skillAtkScale,
   scaleSkillDmg,runBaseHp,hpSkillScale,tempoReduction,frostReduction,wardcraftBonus,
   shieldCap,bloodHealAmount,attackMultiplier

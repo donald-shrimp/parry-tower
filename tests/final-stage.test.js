@@ -95,7 +95,7 @@ test('new backgrounds are cosmetic, and the finale count-in restarts its shared 
  assert.match(music,/dustFilter\.type='lowpass';dustFilter\.frequency\.value=380/);
  assert.match(js,/game\.mode==='phase'&&game\.phaseStage==='countin'/);
  assert.match(js,/game\.attackBeat=FINAL_PHASE_COUNT_BEATS\*2/);
- assert.match(js,/game\.finalClear=!game\.practice&&game\.floor===80&&defeated\.id==='endking'/);
+ assert.match(js,/game\.finalClear=!game\.practice&&!game\.daily&&game\.floor===80&&defeated\.id==='endking'/);
 });
 
 test('only the 80F Endking has 35% extra HP; the 75F foe and other 80F enemies are unchanged',()=>{

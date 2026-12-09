@@ -125,6 +125,19 @@
   run.hp=Math.min(run.maxHp,run.hp);
  }
 
+ function resetTrialPhrase(state){
+  Object.assign(state,{attackBeats:null,readReady:false,previous:null,beforePrevious:null});
+ }
+ function resetTrialEncounter(state){
+  resetTrialPhrase(state);
+  Object.assign(state,{openingHits:0,openingSuccesses:0,firstSuccess:false,beatWardUsed:false});
+ }
+ function createTrialSkills(){
+  const state={lessonBlock:0,lessonUses:0,tradeReady:false};
+  resetTrialEncounter(state);
+  return state;
+ }
+
  function resetParryInput(run){
   run.guardAtImpact=null;
   run.parryReadyAt=0;
@@ -134,6 +147,8 @@
 
  // Checkpoint validation already owns a deep copy. Prepare that same run in place.
  function prepareRestore(run,now){
+  // Older main checkpoints predate the shared skill state. Keep the serialized key for v2 saves.
+  if(!run.daily)run.trialSkills??=createTrialSkills();
   const baseHp=65+run.lifeBonus,healLevel=run.lv.heal||0;
   const newRawMaxHp=baseHp+progression.lifeVesselBonus(baseHp,healLevel);
   // Raise only the old Life Vessel maximum. Saved HP can only stay or be clamped.
@@ -149,5 +164,5 @@
   resetParryInput(run);
  }
 
- return Object.freeze({create,prepareRestore,adjustRelicMaxHp,resetParryInput});
+ return Object.freeze({create,prepareRestore,adjustRelicMaxHp,resetParryInput,createTrialSkills,resetTrialEncounter,resetTrialPhrase});
 });

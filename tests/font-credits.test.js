@@ -48,7 +48,8 @@ test('visual headlines and all RUN STATUS counters use pixel face, explanatory c
  assert.match(css, /#titleCover h2\.title-logo[^{]*\{[^}]*font-size:clamp\(46px,14vw,82px\)/);
  assert.match(css, /#titleCover h2 \.title-no[^{]*\{[^}]*font-size:\.7em;[^}]*vertical-align:baseline/);
  assert.match(css, /\.brand h1 \.title-no[^{]*\{[^}]*font-size:\.7em;[^}]*vertical-align:baseline/);
- assert.match(css, /url\("\.\/fonts\/cp-period-display\.woff2\?v=9"\)/);
+ assert.match(css, /url\("\.\/fonts\/cp-period-display\.woff2\?v=\d+"\)/);
+ assert.match(read('assets/pixel-theme.css'), /\.mode-card-header h3\s*\{[^}]*"Checkpoint Period Display"/);
 });
 
 test('canvas battle text uses display font without changing combat effects', () => {

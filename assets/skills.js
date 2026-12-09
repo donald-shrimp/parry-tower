@@ -6,6 +6,7 @@
  'use strict';
  const PULSE_COMBO_STEP=6;
  const KING_COMBO_STEP=8;
+ const D=math.dailySkillValues;
 
  const definitions=[
   {id:'blade',icon:'🗡️',name:'剛剣',rarity:'common',max:20,
@@ -82,7 +83,40 @@
    hint:'被ダメージ軽減'},
   {id:'king',icon:'👑',name:'王の一撃',rarity:'epic',max:4,startCost:300,
    desc:l=>`${KING_COMBO_STEP}コンボごとに基礎攻撃 ${2+l}倍 の追撃`,
-   hint:'コンボ特化'}
+   hint:'コンボ特化'},
+  {id:'spacing_read',name:'間合い読み',rarity:'rare',max:5,addedInDailyV2:true,
+   desc:l=>`強撃をパリィすると、次の攻撃へのパリィ反撃 +${D.spacingBoost(l)}%`,
+   hint:'強撃からの反撃'},
+  {id:'follow_blade',name:'追刃',rarity:'common',max:5,addedInDailyV2:true,
+   desc:l=>`1.5拍以内の攻撃をパリィすると、反撃本体の${D.followRatio(l)}%で追撃`,
+   hint:'短い攻撃の反撃'},
+  {id:'steady_beat',name:'整拍',rarity:'common',max:4,addedInDailyV2:true,
+   desc:l=>`パリィ直後のジャストで障壁 +${D.steadyShield(l)}`,
+   hint:'連続パリィ'},
+  {id:'clear_strike',name:'澄み打ち',rarity:'rare',max:5,addedInDailyV2:true,
+   desc:l=>`パリィ直後のジャストで基礎反撃の${D.clearRatio(l)}%を追撃`,
+   hint:'ジャストへのつなぎ'},
+  {id:'early_earnings',name:'先取り',rarity:'common',max:4,addedInDailyV2:true,
+   desc:l=>`最初の3攻撃を2回以上パリィして勝つと塔貨 +${D.earlyCoins(l)}`,
+   hint:'塔貨の獲得'},
+  {id:'many_forms',name:'百技の型',rarity:'rare',max:3,addedInDailyV2:true,
+   desc:l=>`所持スキル1種ごとに反撃 +3%（自身を含む・上限${D.formsCap(l)}種）`,
+   hint:'スキルの種類'},
+  {id:'first_lessons',name:'初伝',rarity:'common',max:4,addedInDailyV2:true,
+   desc:l=>`未所持スキルを取ると最大HPの${D.lessonsHeal(l)}%を回復（10階ごとに2回まで）`,
+   hint:'新規取得で回復'},
+  {id:'forge_fire',name:'炉口の火',rarity:'common',max:4,addedInDailyV2:true,
+   desc:l=>`開幕に敵の攻撃力の${D.forgeRatio(l)}%の炎上を付与（最低${D.forgeMinimum(l)}）`,
+   hint:'開幕着火'},
+  {id:'quench',name:'焼き入れ',rarity:'epic',max:4,addedInDailyV2:true,
+   desc:l=>`敵の攻撃で受けるHPダメージを最大${D.quenchRatio(l)}%肩代わり（1軽減につき炎上2消費）`,
+   hint:'炎上で被害軽減'},
+  {id:'golden_blade',name:'黄金の刃',rarity:'rare',max:4,addedInDailyV2:true,
+   desc:l=>`塔貨${math.GOLDEN_STEPS.join('／')}枚の各段階で反撃 +${D.goldenRatio(l)}%`,
+   hint:'貯蓄で反撃強化'},
+  {id:'trade_momentum',name:'商談の余勢',rarity:'common',max:4,addedInDailyV2:true,
+   desc:l=>`行商人で買うと、次戦の初回パリィで障壁 +${D.tradeShield(l)}`,
+   hint:'購入で次戦を守る'}
  ];
 
  const SYNERGIES=[
@@ -96,11 +130,16 @@
   {a:'overcharge',b:'thunder',name:'⚡ 雷霆循環',desc:'過充電時に落雷の基礎ダメージ50%を追加'},
   {a:'bloodlust',b:'blood',name:'🦇 鮮血連鎖',desc:'回復からの蓄積ダメージ×1.5（上限は維持）'},
   {a:'frost',b:'thorns',name:'❄️ 氷鏡',desc:'氷結で軽減したダメージの50%を反射'},
-  {a:'king',b:'pulse',name:'👑 王の共鳴',desc:`王の一撃が${PULSE_COMBO_STEP}コンボごとに発動`}
+  {a:'king',b:'pulse',name:'👑 王の共鳴',desc:`王の一撃が${PULSE_COMBO_STEP}コンボごとに発動`},
+  {a:'spacing_read',b:'follow_blade',name:'⚔️ 二拍切り',desc:'間合い読みの構えを使うと追刃の追撃が1.5倍'},
+  {a:'steady_beat',b:'clear_strike',name:'🎵 拍の復帰',desc:'3連続パリィの最後の2回がジャストなら障壁+4（各戦闘1回）'},
+  {a:'many_forms',b:'first_lessons',name:'📜 技の目録',desc:'スキル6種以上で各戦闘の初回パリィに障壁+8'}
  ];
 
  const byId=Object.fromEntries(definitions.map(skill=>[skill.id,skill]));
  const SKILLS=definitions.map(({desc,...metadata})=>metadata);
+ // Keep v1 draws stable for daily runs already in progress.
+ const LEGACY_DAILY_SKILLS=SKILLS.filter(s=>!s.addedInDailyV2);
 
  // context: {baseAtk, bladeLevel, baseHp}, selected by the current screen/run.
  function describe(id,level,context){
@@ -109,5 +148,5 @@
 
  function cap(id,breaks){return Object.hasOwn(byId,id)?byId[id].max+(breaks?.[id]||0):0;}
 
- return {SKILLS,SYNERGIES,PULSE_COMBO_STEP,KING_COMBO_STEP,describe,cap};
+ return {SKILLS,LEGACY_DAILY_SKILLS,SYNERGIES,PULSE_COMBO_STEP,KING_COMBO_STEP,describe,cap};
 });
