@@ -1,6 +1,8 @@
 # v1.2.0 本日の試練と誓約
 
-2026-12-10。デイリーラン・誓約1・新スキル11種をv1.2.0にまとめた。[変更内容](./V120.md)。公開候補は `codex/release-v1.2.0`。
+2026-12-10。デイリーラン・誓約1・新スキル11種をv1.2.0として本番公開済み。配信コミット `f77c3a7ac6b50389d68a63f3e6d1d404cc0aa1d6`、タグ `v1.2.0`。[本番](https://donald-shrimp.github.io/parry-tower/)、[変更内容](./V120.md)、[PR #49](https://github.com/donald-shrimp/parry-tower/pull/49)。
+
+公開候補のNode 567件・画像8件・フォント2件、構文、生成ファイル、ボス戦試算を確認。PR CI、main CI、Pages配信が成功。本番の両HTML、52 JS/CSS、126 PNGとフォントが配信コミットに一致。Chromeの390／1280pxで出撃後の初期装備、本編・試練のセーブ分離、旧制覇記録からの誓約解放、「炉口の火」の発動、中断・再読込を確認。Devの診断と保存分離も確認。[PR CI](https://github.com/donald-shrimp/parry-tower/actions/runs/48333176114)、[main CI](https://github.com/donald-shrimp/parry-tower/actions/runs/48333649734)、[Pages](https://github.com/donald-shrimp/parry-tower/actions/runs/48333647659)。
 
 - 追加セットは「溜めと追撃」「拍の継ぎ目」「技の幅」「熾火の鍛造」「塔貨の投資」。既存4セットと合わせて9日で一巡。新スキル11件は本編とデイリーv2の戦利品・巻物・奇遇に出現し、「先取り」も単体で抽選される。本編ではショップで初期装備用に解放でき、運命の封印・図鑑・行商人の強化にも対応。デイリーv1の抽選候補は既存25件。
 - 間合い読みは強撃を弾いた次の反撃に補正し、追刃は反撃本体の表示ダメージを参照。炉口の火は開幕着火、焼き入れはHP被害を炎上で肩代わりする。行商人は黄金の刃の購入前後の補正と商談の余勢を表示する。新規アイコンは20px透過PNG。
