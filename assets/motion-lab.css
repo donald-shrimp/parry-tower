@@ -1,4 +1,4 @@
-@font-face{font-family:Tower;src:url(fonts/cp-period-display.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Tower;src:url(fonts/cp-period-display.woff2?v=12) format("woff2");font-display:swap}
 :root{color-scheme:dark;--gold:#efc17c;--muted:#a3b1c7;--edge:#303c51;--panel:#121b2b;--blue:#9de1ed}
 *{box-sizing:border-box}
 body{margin:0;background:#0a101b;color:#e9e7de;font:14px/1.45 system-ui,sans-serif;accent-color:var(--gold)}
