@@ -2,14 +2,27 @@
 (function(root,S,M,art,H){
  'use strict';
  const tune=S.adopted,contact=M.shieldAnchor(tune);
- function layout(width,height){
-  const ground=height*.80,scale=Math.min((width-10)/M.W,(ground-8)/M.Y);
-  const x=(width-scale*M.W)/2,y=ground-scale*M.Y;
+ // Rightmost extent of the silhouette, weapon and heavy tell in pose coordinates.
+ // Reserve it for the entire encounter so a windup never moves the camera.
+ const rightEdge={knight:472,duelist:465,ironwarden:495,clockwork:540,
+  guardian:560,timewarden:560,gem_slime:566};
+ function layout(width,height,enemy){
+  const ground=height*.80,base=Math.min((width-10)/M.W,(ground-8)/M.Y);
+  const right=enemy.kind==='slime'&&!enemy.rare?(enemy.elite?554:526)
+   :rightEdge[enemy.sprite||enemy.id]??526;
+  const room=Math.max(0,(width/2-4)/base-(right-M.W/2));
+  // Zoom about the pair's resting midpoint, anchored at floor level.
+  // Share spare space with the pan on narrow screens. Keep the desktop scale.
+  const pivot=240,mobile=(root.innerWidth??width)<=760;
+  const zoom=mobile?Math.min(.14,room*.5/(right-pivot),(ground-8)/(M.Y*base)-1):0;
+  const pan=Math.min(36,room-zoom*(right-pivot));
+  const scale=base*(1+zoom);
+  const x=(width-base*M.W)/2+base*(pan-pivot*zoom),y=ground-scale*M.Y;
   const world=p=>({x:x+p.x*scale,y:y+p.y*scale});
   return {x,y,scale,ground,world,heroX:x+M.X*scale,heroScale:M.heroScale*scale};
  }
- function clash(width,height){
-  const l=layout(width,height);
+ function clash(width,height,enemy){
+  const l=layout(width,height,enemy);
   return {...l.world(contact),scale:l.heroScale};
  }
  function frame(data){
@@ -17,7 +30,7 @@
   const s=S.live(data);
   if(!s||!H.skinReady(skin))return null;
   art.prepare(enemy,skin);
-  const q=M.sample(s,now,tune,'B',true),l=layout(width,height);
+  const q=M.sample(s,now,tune,'B',true),l=layout(width,height,enemy);
   const target=M.between(q.enemy.waist,q.enemy.head,.58);
   return {s,q,l,target,now,skin};
  }
