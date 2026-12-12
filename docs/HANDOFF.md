@@ -1,8 +1,10 @@
 # 2026-12-12　戦闘モーション研究所（採用判断待ち）
 
-`codex/motion-lab` の [PR #50](https://github.com/donald-shrimp/parry-tower/pull/50) で開発中。[研究所](../motion-lab.html)で守護者はA〜D、鉄血の監督官・弔鐘の司祭・時の監視者は現行AとキーポーズBを選べる。[制作方針](MOTION_GUIDE.md) ・ [3体の動画](motion/boss-comparison.mp4) ・ [検証記録](MOTION_RENEWAL_RESEARCH.md)。本編、判定、保存、工房と採用済み原画は無変更。統合と公開は未承認。
+`codex/motion-lab` の [ドラフトPR #50](https://github.com/donald-shrimp/parry-tower/pull/50) で開発中。[研究所](../motion-lab.html)で鐘楼の守護者はA〜D、ほか6体は現行AとキーポーズBを選べる。本編・判定・保存・工房・採用済み原画は無変更。統合と公開は未承認。
 
-司祭と監視者のBに、同じ絵を保持しながら全身を水平移動する処理を追加。「B 前後スライド」は既定オン、オフで踏み込みのみ。[前版との比較動画](motion/horizontal.mp4)で通常の移動幅（司祭32px、監視者42px）と短い追撃（18px、26px）の見え方を確認してもらう。守護者・監督官は変更なし。Node 584件、生成一致、Chromeで切替、320・390・1280px幅、原譜全8着弾の盾との重なり、動画の通し再生を確認。スマホ実機未検証。守護者C・Dの腕の折り返しは比較用に残している。
+次に[比較動画](motion/roster-comparison.mp4)と[連続画像](motion/roster-keys.png)で、影の暗殺者の突き、紅刃の剣士の奥腕の切り返し、残響スライムの伸びを確認してもらう。暗殺者は司祭・監視者と同様に「B 前後スライド」で全身移動を比較可能。[制作方針と計測](MOTION_GUIDE.md) ・ [前回のスライド比較](motion/horizontal.mp4) ・ [研究記録](MOTION_RENEWAL_RESEARCH.md)。
+
+Node 588件、Python画像8件、生成一致。Chromeで原譜全12着弾の接触、既存4体の前版との1,280枚一致、320・390・1280px幅、等速とスロー、比較動画の再生を確認。スマホ実機は未検証。守護者C・Dの腕の折り返しは比較用に残している。
 
 # v1.2.0 本日の試練と誓約
 

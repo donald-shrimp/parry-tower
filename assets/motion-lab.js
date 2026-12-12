@@ -184,11 +184,13 @@
   const id={Space:'play',ArrowLeft:'prev',ArrowRight:'next'}[e.code];
   if(id){e.preventDefault();$(id).click();}
  });
- let loading=0;
+ let loading=0,manualTempo=false;
+ $('bpm').addEventListener('input',()=>{manualTempo=true;});
  async function selectEnemy(){
   const ticket=++loading;
   cancel();playing=false;ready=false;
   $('play').disabled=true;$('play').textContent='▶ 再生';
+  if(!manualTempo)$('bpm').value=S.score({id:opponent.value}).effective;
   const full=opponent.value==='guardian';
   $('tuneTitle').textContent=full?'モーション調整　B〜D':'モーション調整　B';
   tabs.C.hidden=tabs.D.hidden=!full;

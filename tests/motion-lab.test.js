@@ -36,10 +36,11 @@ test('actual guardian judgement, target and hit grid agree with lab scenarios',(
 const bossCharts={
  ironwarden:[2,1,2],dirgekeeper:[3,1.5,1.5],timewarden:[1,2,1]
 };
-test('boss selection follows each production score, including the 1.5 beat boundary',()=>{
- assert.deepEqual(S.ids,['guardian',...Object.keys(bossCharts)]);
+const charts={...bossCharts,rogue:[1.5,1.5,2],duelist:[2,1.5,1.5],slime:[4,4,4]};
+test('roster selection follows each production score, including the 1.5 beat boundary',()=>{
+ assert.deepEqual(S.ids,['guardian',...Object.keys(charts)]);
  assert.throws(()=>S.score({id:'unknown'}));
- for(const [id,gaps] of Object.entries(bossCharts))for(const result of results){
+ for(const [id,gaps] of Object.entries(charts))for(const result of results){
   const g=makeHarness({},true);
   g.dev().launch(5,id+':normal',true,'normal',false,0,'onehalf',0);
   const s=S.score({id,result,sequence:'chart'}),start=g.state().attackAt;
@@ -67,6 +68,69 @@ test('boss selection follows each production score, including the 1.5 beat bound
   }
  }
 });
+test('the same painted forearm connects elbow, fist and tip without reversing the elbow bend',()=>{
+ for(const id of ['rogue','duelist'])for(const result of results){
+  const s=S.score({id,result,sequence:'chart'}),g=E.specs[id];
+  for(let t=s.start;t<s.end;t+=4){
+   const e=M.sample(s,t,v,'B').enemy;
+   for(const [i,a] of g.arms.entries()){
+    const bone=e.arms[i],upper=e.layers[a.upper],fore=e.layers[a.fore];
+    close(distance(M.map(upper,a.elbow),fore.at),0);
+    close(distance(M.map(fore,a.hand),e.grips[i]),0);
+    close(distance(M.map(fore,a.tip),bone.tip),0);
+    const x=M.dir(M.sub(bone.start,bone.elbow)),y=M.dir(M.sub(bone.hand,bone.elbow));
+    const angle=Math.atan2(Math.sin(x-y),Math.cos(x-y))*(i?-1:1);
+    assert.ok(angle>.35&&angle<Math.PI-.05,id+' elbow '+i+' at '+t);
+   }
+  }
+ }
+});
+test('alternating blades pass through one shared guard and never draw a trail across hands',()=>{
+ const s=S.score({id:'duelist',sequence:'rapid',bpm:200});
+ for(const [i,h] of s.hits.entries()){
+  const k=S.keys(s,v,i,'B'),at=t=>M.sample(s,t+h,v,'B').enemy;
+  for(const t of [-33,-12,0,k.recoil])assert.equal(at(t).active,i%2);
+  if(i===2)continue;
+  const before=at(k.finish-.001),after=at(k.finish+.001);
+  for(let arm=0;arm<2;arm++)close(distance(before.arms[arm].tip,after.arms[arm].tip),0,.01);
+  for(const f of M.trace(s,h+k.finish+10,v,'B')){
+   const blade=M.sample(s,f.time,v,'B').enemy.arms[(i+1)%2];
+   close(distance(f.enemy.tip,blade.tip),0);close(distance(f.enemy.hand,blade.hand),0);
+  }
+ }
+});
+test('slime compresses against the floor, rises and releases its attached lobe',()=>{
+ const s=S.score({id:'slime'}),g=E.specs.slime,at=t=>M.sample(s,t,v,'B').enemy;
+ assert.ok(at(-150).layers.body.sy<.7&&at(-33).layers.body.sy>1.15);
+ assert.ok(at(-33).layers.lobe.sx<1&&at(0).layers.lobe.sx>1.3);
+ for(let t=s.start;t<s.end;t+=5){
+  const e=at(t);
+  for(const foot of e.feet)close(foot.y,M.Y);
+  close(distance(M.map(e.layers.body,g.lobe.pivot),e.layers.lobe.at),0);
+  close(distance(e.tip,M.map(e.layers.lobe,g.lobe.tip)),0);
+ }
+});
+test('each new attack keeps a passing pose and reverses its strike after the shield hold',()=>{
+ for(const id of Object.keys(M.fighters))for(const result of ['just','parry']){
+  for(const sequence of ['single','chart','rapid'])for(const bpm of [86,200]){
+   const s=S.score({id,sequence,bpm,result});
+   for(const [i,h] of s.hits.entries()){
+    const k=S.keys(s,v,i,'B'),at=t=>M.sample(s,h+t,v,'B').enemy;
+    const pass=at(-k.swing*.33);
+    assert.ok(distance(pass.tip,at(-k.swing*.13).tip)>10);
+    for(const progress of [.12,.35,.65,.88]){
+     const a=at(-k.swing*progress),b=at(k.stop+progress*(k.recoil-k.stop));
+     for(const key of ['tip','grip','waist','head'])close(distance(a[key],b[key]),0);
+    }
+    for(const extreme of [1,2]){
+     const tune=Object.fromEntries(Object.entries(S.schema).map(([key,data])=>[key,data[extreme]]));
+     const q=M.sample(s,h,tune,'B');
+     close(distance(q.enemy.tip,q.hero.contact),0);
+    }
+   }
+  }
+ }
+});
 test('three readable attacks descend, rise and thrust into the same shield',()=>{
  for(const id of Object.keys(bossCharts)){
   const s=S.score({id}),at=t=>M.sample(s,t,v,'B').enemy;
@@ -86,7 +150,7 @@ test('three readable attacks descend, rise and thrust into the same shield',()=>
  }
 });
 test('new B poses at 30, 60 and 120 Hz keep the contact grid and suppress early results',()=>{
- for(const id of Object.keys(bossCharts)){
+ for(const id of Object.keys(charts)){
   const scenarios=results.map(result=>S.score({id,sequence:'chart',result,bpm:180,offset:100}));
   const s=scenarios[0];
   for(const fps of [30,60,120]){
@@ -106,10 +170,10 @@ test('new B poses at 30, 60 and 120 Hz keep the contact grid and suppress early 
   }
  }
 });
-test('the two thrusts carry both feet through the cut, with the old poses available unchanged',()=>{
+test('the three thrusts carry both feet through the cut, with the old poses available unchanged',()=>{
  for(const id of S.ids)for(const result of results){
   const options={id,result,sequence:'chart'},on=S.score(options),off=S.score({...options,slide:false});
-  const distances={dirgekeeper:[32,18],timewarden:[42,26]}[id]||[0,0];
+  const distances={dirgekeeper:[32,18],timewarden:[42,26],rogue:[57,32]}[id]||[0,0];
   assert.deepEqual(on.hits,off.hits);
   const back=M.sample(off,off.start,v,'B').enemy.feet[1];
   for(const [index,hit] of on.hits.entries()){
@@ -121,7 +185,7 @@ test('the two thrusts carry both feet through the cut, with the old poses availa
     assert.deepEqual(a.hero,b.hero);
     if(!added)assert.deepEqual(a.enemy,b.enemy);
     const dx=a.enemy.waist.x-b.enemy.waist.x;
-    close(distance(b.enemy.feet[1],back),0);
+    if(id!=='slime')close(distance(b.enemy.feet[1],back),0);
     const points=e=>[e.tip,e.head,e.grip,...e.feet];
     const before=points(b.enemy);
     for(const [i,p] of points(a.enemy).entries()){
@@ -137,7 +201,7 @@ test('the two thrusts carry both feet through the cut, with the old poses availa
  }
 });
 test('stage motion carries a held drawing horizontally between keys and back without drifting',()=>{
- for(const id of ['dirgekeeper','timewarden']){
+ for(const id of ['dirgekeeper','timewarden','rogue']){
   const s=S.score({id,sequence:'chart'}),at=t=>M.sample(s,t,v,'B');
   close(at(s.start).offsetX,0);
   for(const hit of s.hits){
@@ -150,7 +214,8 @@ test('stage motion carries a held drawing horizontally between keys and back wit
    for(const [i,p] of points(b.enemy).entries()){
     close(p.x-before[i].x,dx);close(p.y,before[i].y);
    }
-   close(a.enemy.hem,b.enemy.hem);
+   if(id==='rogue')close(a.enemy.layers.cape.at.x+dx,b.enemy.layers.cape.at.x);
+   else close(a.enemy.hem,b.enemy.hem);
    close(at(hit).offsetX,0);close(at(hit+33).offsetX,0);
   }
   close(at(s.end).offsetX,0);

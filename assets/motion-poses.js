@@ -12,7 +12,7 @@
  const rot=({x,y},a)=>pt(x*Math.cos(a)-y*Math.sin(a),x*Math.sin(a)+y*Math.cos(a));
  const len=p=>Math.hypot(p.x,p.y),dir=p=>Math.atan2(p.y,p.x);
  const part=(at,pivot,angle=0,scale=1)=>({at,pivot,angle,scale});
- const map=(p,xy)=>add(p.at,rot(mul(sub(pt(...xy),pt(...p.pivot)),p.scale),p.angle));
+ const map=(p,xy)=>add(p.at,rot(mul(pt((xy[0]-p.pivot[0])*(p.sx??1),(xy[1]-p.pivot[1])*(p.sy??1)),p.scale),p.angle));
  const W=574,Y=293,HEIGHT=322,X=130,heroScale=.77;
  const spec=E.specs.guardian,U=E.unit(spec),P=H.PIVOTS,hu=H.SCALE*heroScale;
  const arms=spec.arms.map(a=>E.armGeometry(spec,a));
@@ -206,22 +206,111 @@
   return {layers,waist:world(waist),restHip,feet,restFeet,arms:bones,tip:world(tip),grip:bones[0].hand,
    grips:bones.map(a=>a.hand),head:world(head),scale:U,footLift:lift};
  }
+ // These originals have no dedicated contact drawing. Keep each painted
+ // forearm, glove and blade rigid. Angles are offsets from the original PNG.
+ const fighters={
+  rogue:{scale:.142,feet:[[409,998],[1156,1047]],stance:306,shoulder:[668,315],
+   // Stroke, sleeve, dagger, free arm. Pull the open hand beneath the thrust.
+   keys:[[0,-.23,-.09,.14],[.13,0,0,0],[.19,-.14,.12,.08],[.34,.24,.21,-.32],
+    [.57,1.13,.23,-.83],[.79,1.96,-.04,-1.12],[1,2.22,0,-1.24]]},
+  duelist:{scale:.15,feet:[[460,1040],[1089,1058]],stance:341,
+   // Both swords enter and leave through the same guard. Alternate which
+   // shoulder leads, leaving the supporting blade clear of the striking hand.
+   keys:[[0,-.48,.92,-.32,-.62],[.13,0,0,0,0],[.19,-.12,.22,.04,-.14],[.34,-.28,.62,-.74,-.92]],
+   near:[[.57,.08,.42,-.34,-.48],[.79,.13,-.14,-.18,-.24],[1,-.19,0,-.26,-.12]],
+   far:[[.57,-.45,.8,-1.96,-1.67],[.79,-.54,.72,-3.05,-2.23],[1,-.38,.57,2.46-2*Math.PI,0]]},
+  slime:{scale:.134,feet:[[622,960],[1150,960]]}
+ };
+ function fighterPose(id,c,lag,v,contact,vibration){
+  const g=E.specs[id],b=fighters[id],u=b.scale;
+  const [travel,drop,hip,spine,stroke,step,lift]=c.body;
+  // Keep the same sword through impact and its reverse. Change lead only
+  // when both hands are back in guard, or the next cut has begun.
+  const active=id==='duelist'?c.lead:0;
+  const lean=(hip*v.hip+spine*v.lean)/100;
+  const base=Y-(g.origin[1]-g.waist[1])*u;
+  const shoulder=i=>b.shoulder||g.arms[i].shoulder;
+  const arm=g.arms[active],joint=shoulder(active);
+  const rows=id==='rogue'?b.keys:b.keys.concat(active?b.far:b.near);
+  const endUpper=rows.at(-1)[1+2*active];
+  // Register the contact drawing at the shield by solving only for the
+  // final forearm angle and the waist's horizontal position.
+  const endBody=part(pt(0,base+6),g.waist,-(.085*v.hip+.14*v.lean)/100,u);
+  const endElbow=map(part(map(endBody,joint),joint,endUpper,u),arm.elbow);
+  const ray=mul(sub(pt(...arm.tip),pt(...arm.elbow)),u),dy=contact.y-endElbow.y;
+  const reach=Math.sqrt(len(ray)**2-dy**2);
+  const endAngle=Math.atan2(-dy,reach)-dir(mul(ray,-1));
+  const target=contact.x+reach-endElbow.x;
+  const restHip=pt(b.stance+c.offsetX,base);
+  // Use one waist position for both guards, even when the next arm has
+  // a different reach. Only the last three drawings commit to that arm.
+  const advance=mix(30*v.transfer/100,b.stance-target,smooth((stroke-.34)/.66));
+  const waist=pt(restHip.x-travel*advance,base+drop);
+  const body=part(waist,g.waist,lean,u),layers={body};
+  const angles=track(stroke,rows);
+  angles[2*active+1]+=smooth((stroke-.79)/.21)*endAngle+vibration;
+  const bones=g.arms.map((a,i)=>{
+   const pivot=shoulder(i),start=map(body,pivot);
+   const upper=layers[a.upper]=part(start,pivot,angles[2*i],u);
+   const elbow=map(upper,a.elbow),fore=layers[a.fore]=part(elbow,a.elbow,angles[2*i+1],u);
+   return {start,elbow,hand:map(fore,a.hand),tip:map(fore,a.tip)};
+  });
+  const cape=g.parts.cape.pivot,drag=(lag.body[0]-travel)*.18+(lag.offsetX-c.offsetX)*.002;
+  layers.cape=part(map(body,cape),cape,lean+drag*v.cloth/100,u);
+  if(g.parts.offhand){
+   const free=g.parts.offhand.pivot;
+   layers.offhand=part(map(body,free),free,lean+angles[2],u);
+  }
+  const restFeet=b.feet.map(([x])=>pt(restHip.x+(x-g.waist[0])*u,Y));
+  const feet=[add(restFeet[0],pt(-step*v.step,-lift*8)),restFeet[1]];
+  return {waist,restHip,layers,arms:bones,active,head:map(body,g.face),tip:bones[active].tip,
+   grip:bones[active].hand,grips:bones.map(a=>a.hand),feet,restFeet,footLift:lift,scale:u,
+   soles:b.feet,legPivot:g.waist};
+ }
+ // The base stays planted. Compression pushes mass sideways, then the
+ // socket lifts and the leading lobe uncoils from that moving attachment.
+ function slimePose(c,v,contact){
+  const g=E.specs.slime,b=fighters.slime,u=b.scale;
+  const [travel,drop,,,stroke]=c.body;
+  const heightAtHit=.92,lengthAtHit=1.37;
+  const width=h=>1+(1-h)*.46,thickness=x=>1+(1-x)*(x<1?.16:.6);
+  const [height,stretch,turn]=track(stroke,[[0,.66,.61,.01],[.13,1,1,0],[.19,.81,.87,-.17],
+   [.34,.78,.68,-.065],[.57,1.21,.87,.36],[.79,1.09,1.14,.34],[1,heightAtHit,lengthAtHit,0],[1.025,.84,1.4,0]]);
+  const sy=height-(drop-6*travel)*.002,sx=width(sy);
+  const {pivot,tip}=g.lobe,vector=sub(pt(...tip),pt(...pivot));
+  const dy=contact.y-Y-(pivot[1]-g.origin[1])*u*heightAtHit;
+  const edge=pt(vector.x*lengthAtHit,vector.y*thickness(lengthAtHit));
+  const radius=len(edge)*u,reach=Math.sqrt(radius**2-dy**2);
+  const endAngle=Math.atan2(-dy,reach)-dir(mul(edge,-1));
+  const x=contact.x+reach+(g.origin[0]-pivot[0])*u*width(heightAtHit);
+  const root=pt(x+(1-travel)*(12+v.step)*v.transfer/100,Y);
+  const body={...part(root,g.origin,0,u),sx,sy};
+  const grip=map(body,pivot);
+  const lobe={...part(grip,pivot,turn+smooth((stroke-.79)/.21)*endAngle,u),sx:stretch,sy:thickness(stretch)};
+  const feet=b.feet.map(p=>map(body,p));
+  return {layers:{body,lobe},waist:map(body,g.waist),head:map(body,g.face),feet,restFeet:feet,
+   grip,grips:[],arms:[],tip:map(lobe,tip),scale:u,footLift:0};
+ }
  function sample(s,t,v,mode,fx=false){
   const c=S.channels(s,t,v,mode),lag=S.channels(s,t-64,v,mode);
   const hero=heroPose(c.hero,lag.hero,v,mode,c.follow);
   const anchor=heroPose([3,3,-.04,-.13,0,0],lag.hero,v,mode).contact;
   const r=c.age-s.delay;
   const vibrate=fx&&r>0&&r<95?.012*Math.sin(r*.48)*Math.sin(Math.PI*r/95):0;
-  const enemy=bosses[s.enemy.id]?bossPose(s.enemy.id,c.body,lag.body,v,anchor,vibrate,c.offsetX)
+  const enemy=s.enemy.id==='slime'?slimePose(c,v,anchor)
+   :fighters[s.enemy.id]?fighterPose(s.enemy.id,c,lag,v,anchor,vibrate)
+   :bosses[s.enemy.id]?bossPose(s.enemy.id,c.body,lag.body,v,anchor,vibrate,c.offsetX)
    :mode==='B'?guardianKeys(c.body,lag.body,v,anchor,vibrate):guardianPose(c.body,lag.body,v,mode,anchor,c.paint,vibrate);
   return {...c,hero,enemy,anchor};
  }
  function trace(s,t,v,mode,fx=false){
   const segments=16;
+  const arm=s.enemy.id==='duelist'?S.channels(s,t,v,mode).lead:null;
   return Array.from({length:segments+1},(_,i)=>{
    const time=t-v.trail*(segments-i)/segments,q=sample(s,time,v,mode,fx);
-   return {time,enemy:{tip:q.enemy.tip,hand:q.enemy.grip},hero:{tip:q.hero.tip,hand:q.hero.grip}};
+   const blade=q.enemy.arms[arm];
+   return {time,enemy:{tip:blade?.tip||q.enemy.tip,hand:blade?.hand||q.enemy.grip},hero:{tip:q.hero.tip,hand:q.hero.grip}};
   });
  }
- return {bosses,sample,trace,pt,add,sub,rot,len,dir,map,part,between,W,HEIGHT,Y,X,heroScale};
+ return {bosses,fighters,sample,trace,pt,add,sub,rot,len,dir,map,part,between,W,HEIGHT,Y,X,heroScale};
 });

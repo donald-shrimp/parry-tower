@@ -26,9 +26,11 @@
  const clamp=x=>Math.min(1,Math.max(0,x));
  const smooth=x=>clamp(x)**2*(3-2*clamp(x));
  const mix=(x,y,t)=>x+(y-x)*t;
- function score({id='guardian',slide=true,bpm=136,elite=false,space=0,tempo=0,sequence='single',result='just',offset=0}={}){
+ function score({id='guardian',slide=true,bpm,elite=false,space=0,tempo=0,sequence='single',result='just',offset=0}={}){
   const enemy=encounters.all.find(e=>e.id===id);
   if(!enemy||!Object.hasOwn(styles,id))throw Error('Unknown motion: '+id);
+  // Match game.encounterBpm until a reviewer sets an explicit comparison tempo.
+  bpm??=enemy.boss?136:enemy.kind==='rogue'?124:112;
   const effective=bpm+(elite?6:0)+space-math.tempoReduction(tempo),beat=60000/effective;
   const hits=[0];
   for(let i=1;i<=(sequence==='chart'?3:sequence==='rapid'?2:0);i++)
@@ -111,7 +113,13 @@
   dirgekeeper:{slide:{full:32,short:18},hold:1.85,high:[-.54,8,.015,-.01,0,0,0],link:[.08,8,.01,.005,.34,1,0],land:.61,
    step:[.06,9,.015,-.005,.34,.4,.46],pass:[.31,7,.025,.04,.38,1,0],drive:[.55,4,.055,.09,.49,1,0]},
   timewarden:{slide:{full:42,short:26},hold:1.55,high:[-.52,8,.015,-.19,0,0,0],link:[-.15,7,.01,-.19,.34,1,0],land:.57,
-   step:[-.32,9,-.04,-.17,.16,.65,.8],pass:[.09,8,-.065,-.17,.38,1,0],drive:[.48,7,-.08,-.15,.49,1,0]}
+   step:[-.32,9,-.04,-.17,.16,.65,.8],pass:[.09,8,-.065,-.17,.38,1,0],drive:[.48,7,-.08,-.15,.49,1,0]},
+  rogue:{slide:{full:57,short:32},hold:1.65,high:[-.36,14,.035,-.08,0,0,0],link:[.09,10,.01,-.12,.34,1,0],land:.53,
+   step:[.12,13,-.05,-.16,.34,.48,.68],pass:[.42,10,-.07,-.21,.57,1,0],drive:[.78,7,-.08,-.17,.79,1,0]},
+  duelist:{hold:1.2,high:[-.38,-6,.08,.12,0,0,0],link:[.18,2,.02,.01,.34,1,0],land:.54,
+   step:[.04,-4,.02,.04,.34,.5,.86],pass:[.52,1,-.06,-.11,.57,1,0],drive:[.82,4,-.08,-.14,.79,1,0]},
+  slime:{hold:1.8,high:[-.34,17,0,0,0,0,0],link:[.04,12,0,0,.34,0,0],land:.51,
+   step:[-.12,8,0,0,.34,0,0],pass:[.32,-8,0,0,.57,0,0],drive:[.68,-2,0,0,.79,0,0]}
  };
  const contact=[1,6,-.085,-.14,1,1,0];
  // Exposure times are relative to the scheduled strike. The curve moves
@@ -245,7 +253,9 @@
    }
   }
   const offsetX=B&&s.slide&&s.style.slide?stageOffset(s.style.slide,f,prev,next):0;
-  return {body,hero,phase,paint,follow,counter,offsetX,...f};
+  const recovering=prev&&age<prev.finish&&(!next||until>next.swing);
+  const lead=(recovering?i-1:i)%2;
+  return {body,hero,phase,paint,follow,counter,offsetX,lead,...f};
  }
  return {ids:Object.keys(styles),score,timing,keys,marks,channels,defaults,read,schema,clamp,smooth,mix,track};
 });

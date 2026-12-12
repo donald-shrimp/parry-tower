@@ -40,15 +40,20 @@
   const g=points(e.id,q.placements,E.pose(spec).placements,q.editTime,E.unit(spec),enemyRoot,1);
   const p=points('hero',H.placements(h),H.placements(H.pose()),h.action?h.phase*240:0,H.SCALE,heroRoot,hs);
   const strike=q.keyFrame==='contact',part=strike?'strikePose':'body',src=strike?k:spec;
-  const arms=spec.arms.map((a,i)=>strike?{start:g(part,k.shoulders[i]),elbow:g(part,k.elbows[i]),hand:g(part,k.wrists[i])}
-   :{start:g(a.upper,a.shoulder),elbow:g(a.fore,a.elbow),hand:g('weapon',a.hand)});
-  const enemy={waist:g(part,src.waist),arms,grips:arms.map(a=>a.hand),grip:arms[0].hand,head:g(part,src.face),
-   tip:strike?g(part,k.tip):g('weapon',spec.grip.tip),feet:(M.bosses[e.id]?.solesReady||[[150,1037],[960,1037]]).map(xy=>g('legs',xy))};
+  const arms=(spec.arms||[]).map((a,i)=>strike?{start:g(part,k.shoulders[i]),elbow:g(part,k.elbows[i]),hand:g(part,k.wrists[i])}
+   :{start:g(a.upper,a.shoulder),elbow:g(a.fore,a.elbow),hand:g(spec.grip?'weapon':a.fore,a.hand)});
+  const active=q.active||0,blade=spec.arms?.[active];
+  const grip=spec.lobe?g('lobe',spec.lobe.pivot):arms[active].hand;
+  const tip=strike?g(part,k.tip):spec.grip?g('weapon',spec.grip.tip)
+   :spec.lobe?g('lobe',spec.lobe.tip):g(blade.fore,blade.tip);
+  const soles=M.fighters[e.id]?.feet||M.bosses[e.id]?.solesReady||[[150,1037],[960,1037]];
+  const enemy={waist:g(part,src.waist),arms,grips:arms.map(a=>a.hand),grip,head:g(part,src.face),tip,
+   feet:soles.map(xy=>g(spec.lobe?'body':'legs',xy))};
   const hero={waist:p('body',P.waist),head:p('body',[913,319]),tip:p('weapon',P.tip),grip:p('weapon',P.grip),
    grips:[p('weapon',P.grip)],contact:p('shield',P.shieldContact),feet:[p('legs',P.rearFoot),p('legs',P.frontFoot)],
    arms:[{start:p('upperArm',P.shoulder),elbow:p('forearm',P.elbow),hand:p('weapon',P.wrist)},
     {start:p('shield',P.shieldShoulder),hand:p('shield',P.shieldContact)}]};
-  const phase=age<s.delay?'判定待ち':age<38?'接触':strike?'打ち込み':clock.rec?'復帰':clock.p?'振り下ろし':clock.prep?'振りかぶり':'待機';
+  const phase=age<s.delay?'判定待ち':age<38?'接触':strike?'打ち込み':clock.rec?'復帰':clock.p?(k?'振り下ろし':'攻撃'):clock.prep?'振りかぶり':'待機';
   function draw(ctx,fx,only){
    ctx.save();ctx.translate(X,Y);ctx.scale(1/scale,1/scale);ctx.translate(-l.heroX,-l.ground);
    if(fx){if(only!=='enemy')K.drawHero(ctx,data);if(only!=='hero')K.drawEnemy(ctx,data);}

@@ -31,6 +31,30 @@
   model.parts.legs=clip(strike,hit.map(([x,y])=>[x,Math.max(x<690?606:563,y-20)]),strike.height);
  }
  let models,revision;
+ // The studio cuts away cloth hidden by a folded arm. Restore only the
+ // covered region, sampling the same scarf, leather and trailing folds.
+ function lining(model){
+  const rogue=model.id==='rogue',body=model.parts.body;
+  const fabric=document.createElement('canvas');
+  fabric.width=model.width;fabric.height=model.height;
+  const c=fabric.getContext('2d');
+  const patch=(outline,source,dest)=>{
+   c.save();c.beginPath();for(const p of outline)c.lineTo(...p);c.closePath();c.clip();
+   c.drawImage(model.source,...source,...dest);c.restore();
+  };
+  if(rogue){
+   patch([[650,305],[770,317],[784,384],[871,399],[975,461],[883,458],[911,525],[813,498],[847,552],[700,512]], [934,401,228,211],[650,305,325,249]);
+   patch([[401,393],[568,336],[729,308],[777,396],[712,520],[547,508],[440,443]], [548,444,155,64],[400,305,380,217]);
+   patch([[381,408],[452,339],[610,284],[715,312],[550,401],[441,445]], [450,288,163,106],[380,282,340,168]);
+   c.beginPath();c.moveTo(0,0);c.lineTo(764,0);c.lineTo(757,351);c.lineTo(719,472);c.lineTo(1445,570);
+   c.lineTo(1445,1088);c.lineTo(0,1088);c.closePath();c.clip();
+  }else{
+   patch([[697,355],[832,365],[856,398],[947,435],[1018,425],[956,478],[1054,536],[958,515],[997,575],[866,525],[897,572],[769,492],[701,429]], [987,407,280,268],[691,352,367,235]);
+   patch([[548,371],[672,337],[721,447],[692,545],[588,501],[541,438]], [658,456,68,75],[540,335,185,214]);
+  }
+  c.drawImage(body.image,...body.crop.slice(0,2));
+  model.parts.body={image:fabric,crop:[0,0]};
+ }
  function prepare(enemy){
   if(revision===ParryArtEdits.revision&&models?.enemy.id===enemy.id)return;
   models={hero:H.editModel(),enemy:E.editModel(enemy)};
@@ -51,6 +75,21 @@
   trimBody(models.hero,[[682,135],[1070,135],[1070,660],[680,660],[602,510],[602,344],[682,330]]);
   revision=ParryArtEdits.revision;
   if(belts[enemy.id])return plates(models.enemy);
+  if(M.fighters[enemy.id]){
+   // Reveal the sleeve concealed behind the dagger. The studio's foreground
+   // mask owns most of these pixels when the arm is folded.
+   const model=models.enemy;
+   if(!E.specs[model.id].lobe)lining(model);
+   if(model.id==='rogue'){
+    const c=document.createElement('canvas');c.width=280;c.height=160;
+    const ctx=c.getContext('2d');ctx.translate(-605,-240);
+    ctx.beginPath();
+    for(const [x,y] of [[628,303],[668,259],[795,252],[865,284],[869,344],[758,379],[661,365]])ctx.lineTo(x,y);
+    ctx.closePath();ctx.clip();ctx.drawImage(model.source,0,0);
+    model.parts.upper={image:c,crop:[605,240]};
+   }
+   return;
+  }
   trimBody(models.enemy,[[400,255],[591,255],[580,402],[688,479],[679,611],[380,622],[352,447],[400,390]]);
   const strike=models.enemy.parts.strikePose;
   models.enemy.parts.impactBody=strike;
@@ -106,7 +145,7 @@
  }
  const background=backdrop();
  function place(c,layer,p){
-  c.save();c.translate(p.at.x,p.at.y);c.rotate(p.angle);c.scale(p.scale,p.scale);
+  c.save();c.translate(p.at.x,p.at.y);c.rotate(p.angle);c.scale(p.scale*(p.sx??1),p.scale*(p.sy??1));
   c.drawImage(layer.image,layer.crop[0]-p.pivot[0],layer.crop[1]-p.pivot[1]);c.restore();
  }
  // Two bands meet at a shared knee line. Only the leading boot leaves its anchor.
@@ -126,7 +165,7 @@
   for(let i=0;i<2;i++){
    const foot=sub(q.feet[i],q.restFeet[i]),left=i===0?0:hip.x;
    if(i===0&&model.id==='guardian')foot.y+=8;
-   if(q.soles)foot.y+=Y-base.y-q.soles[i][1]*u;
+   if(q.soles)foot.y+=Y-base.y-(q.soles[i][1]-layer.crop[1])*u;
    const right=i===0?hip.x:W;
    if(q.soles){
     const ankle=Y-14;
@@ -137,6 +176,13 @@
  }
  function character(c,which,q){
   const model=models[which],layers=q.layers;
+  if(M.fighters[model.id]){
+   for(const id of model.order){
+    if(id==='legs')legs(c,model,q);
+    else place(c,model.parts[id],layers[id]);
+   }
+   return;
+  }
   if(q.legPivot){
    legs(c,model,q);
    const id=layers.readyBody?'readyBody':'impactBody',p=layers[id];
@@ -240,7 +286,7 @@
   for(const name of ['hero','enemy']){
    const a=q[name],color=name==='hero'?'#7df0ff':'#ffc874';
    if(flags.bounds){c.strokeStyle=color;c.lineWidth=1;c.strokeRect(...bounds(q,name));}
-   if(flags.path)line(c,history.map(r=>r[name].tip),color,1.6);
+   if(flags.path)line(c,history.map(r=>r[name].arms[a.active]?.tip||r[name].tip),color,1.6);
    if(flags.bones)line(c,[a.head,a.waist],color,1.5);
    for(const arm of a.arms){
     const pts=[arm.start,arm.elbow,arm.hand].filter(Boolean);
@@ -279,7 +325,7 @@
   if(fx&&!A){
    c.save();
    if(mode==='B')c.globalAlpha=.42;
-   if(q.until<165||q.age<70||q.phase==='弾き返し')ribbon(c,M.trace(s,t,v,mode,true),'enemy',mode==='D',mode==='B');
+   if(!q.enemy.layers.lobe&&(q.until<165||q.age<70||q.phase==='弾き返し'))ribbon(c,M.trace(s,t,v,mode,true),'enemy',mode==='D',mode==='B');
    if(q.counter>0&&q.counter<.53)ribbon(c,M.trace(s,t,v,mode,true),'hero',mode==='D');
    c.restore();
   }
