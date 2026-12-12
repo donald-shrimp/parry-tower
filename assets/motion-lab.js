@@ -25,7 +25,7 @@
  for(const [key,label] of Object.entries({all:'4方式',...modes})){
   const option=tabs[key]=button('modes',key==='all'?label:key,()=>{
    mode=key;
-   $('slideOption').hidden=mode==='A'||!MotionPoses.bosses[opponent.value]?.slide;
+   $('slideOption').hidden=mode==='A'||!s.style.slide;
    for(const b of $('modes').children)b.setAttribute('aria-pressed',b===option);
    $('stage').classList.toggle('single',mode!=='all');
    for(const [k,p] of Object.entries(panels))p.fig.hidden=tabs[k].hidden||(mode!=='all'&&mode!==k);

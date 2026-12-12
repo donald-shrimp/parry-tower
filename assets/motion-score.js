@@ -108,9 +108,9 @@
    step:[.18,0,-.04,-.09,.08,.58,.96],drive:[.95,4,-.06,-.09,.68,1,0]},
   ironwarden:{hold:1,high:[-.42,-5,.08,.16,0,0,0],link:[.33,2,.04,.07,.34,1,0],land:.52,
    step:[.12,0,.06,.13,.16,.55,.92],pass:[.64,4,-.03,-.065,.38,1,0],drive:[.89,6,-.09,-.17,.49,1,0]},
-  dirgekeeper:{hold:1.85,high:[-.54,8,.015,-.01,0,0,0],link:[.08,8,.01,.005,.34,1,0],land:.61,
+  dirgekeeper:{slide:{full:32,short:18},hold:1.85,high:[-.54,8,.015,-.01,0,0,0],link:[.08,8,.01,.005,.34,1,0],land:.61,
    step:[.06,9,.015,-.005,.34,.4,.46],pass:[.31,7,.025,.04,.38,1,0],drive:[.55,4,.055,.09,.49,1,0]},
-  timewarden:{hold:1.55,high:[-.52,8,.015,-.19,0,0,0],link:[-.15,7,.01,-.19,.34,1,0],land:.57,
+  timewarden:{slide:{full:42,short:26},hold:1.55,high:[-.52,8,.015,-.19,0,0,0],link:[-.15,7,.01,-.19,.34,1,0],land:.57,
    step:[-.32,9,-.04,-.17,.16,.65,.8],pass:[.09,8,-.065,-.17,.38,1,0],drive:[.48,7,-.08,-.15,.49,1,0]}
  };
  const contact=[1,6,-.085,-.14,1,1,0];
@@ -137,6 +137,26 @@
   const pose=drive.map((r,j)=>mix(start[j],contact[j],r));
   pose.push(short?0:Math.sin(Math.PI*drive[5]));
   return pose;
+ }
+ // Horizontal stage position is sampled on the clock, independent of the
+ // held drawings. Like CombatArt.timeline, ease back and accelerate in.
+ function stageOffset(profile,f,prev,next){
+  const distance=k=>k.short?profile.short:profile.full;
+  const approach=(k,u)=>distance(k)*(1-clamp(u)**3);
+  const {until,age,span}=f;
+  let target=0;
+  if(next){
+   if(until<=next.swing)return approach(next,1-until/next.swing);
+   target=next.short?profile.short:profile.full*smooth((next.cue-until)/(next.cue-next.swing));
+  }
+  if(!prev)return target;
+  const finish=next?Math.min(prev.finish,span-next.swing):prev.finish;
+  if(age>=finish)return target;
+  if(age<=prev.stop)return 0;
+  // A blocked or unconfirmed strike stays braced through follow-through.
+  if(!prev.reverse)return target*smooth((age-prev.recoil)/(finish-prev.recoil));
+  if(age<prev.recoil)return approach(prev,1-(age-prev.stop)/(prev.recoil-prev.stop));
+  return mix(distance(prev),target,smooth((age-prev.recoil)/(finish-prev.recoil)));
  }
  function channels(s,t,v,mode){
   const f=timing(s,t),{i,age,kind,until}=f;
@@ -224,7 +244,8 @@
     hero[4]-=coil*(D?.09:.04);
    }
   }
-  return {body,hero,phase,paint,follow,counter,...f};
+  const offsetX=B&&s.slide&&s.style.slide?stageOffset(s.style.slide,f,prev,next):0;
+  return {body,hero,phase,paint,follow,counter,offsetX,...f};
  }
  return {ids:Object.keys(styles),score,timing,keys,marks,channels,defaults,read,schema,clamp,smooth,mix,track};
 });

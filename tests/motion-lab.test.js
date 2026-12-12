@@ -71,7 +71,9 @@ test('three readable attacks descend, rise and thrust into the same shield',()=>
  for(const id of Object.keys(bossCharts)){
   const s=S.score({id}),at=t=>M.sample(s,t,v,'B').enemy;
   const hit=at(0),hold=at(-120),pass=at(-33),drive=at(-12);
-  assert.deepEqual(hold.arms,at(-99).arms);
+  const localArms=e=>e.arms.map(a=>[a.start,a.elbow,a.hand].map(p=>M.sub(p,e.waist)));
+  const held=localArms(hold),later=localArms(at(-99));
+  for(let i=0;i<2;i++)for(let j=0;j<3;j++)close(distance(held[i][j],later[i][j]),0);
   assert.deepEqual(hit.arms,at(32).arms);
   assert.ok(drive.layers.readyBody&&hit.layers.impactBody);
   assert.ok(distance(drive.tip,hit.tip)>15);
@@ -107,12 +109,13 @@ test('new B poses at 30, 60 and 120 Hz keep the contact grid and suppress early 
 test('the two thrusts carry both feet through the cut, with the old poses available unchanged',()=>{
  for(const id of S.ids)for(const result of results){
   const options={id,result,sequence:'chart'},on=S.score(options),off=S.score({...options,slide:false});
-  const added={dirgekeeper:18,timewarden:26}[id]||0;
+  const distances={dirgekeeper:[32,18],timewarden:[42,26]}[id]||[0,0];
   assert.deepEqual(on.hits,off.hits);
   const back=M.sample(off,off.start,v,'B').enemy.feet[1];
-  for(const hit of on.hits){
+  for(const [index,hit] of on.hits.entries()){
+   const k=S.keys(on,v,index,'B'),added=distances[Number(k.short)];
    let last=added;
-   for(const dt of [-95,-55,-33,-12,-.01,0,32,55,98,230]){
+   for(const dt of [-95,-55,-33,-12,-.01,0,32,55,k.recoil,230]){
     const a=M.sample(on,hit+dt,v,'B'),b=M.sample(off,hit+dt,v,'B');
     assert.equal(a.kind,b.kind);
     assert.deepEqual(a.hero,b.hero);
@@ -128,9 +131,29 @@ test('the two thrusts carry both feet through the cut, with the old poses availa
     if(dt<=0){assert.ok(dx<=last+1e-6&&dx>=0);last=dx;}
     if(dt===0||dt===32)close(dx,0);
     if(dt===0)close(distance(a.enemy.tip,a.hero.contact),0);
-    if(dt===98&&['just','parry'].includes(result))close(dx,added);
+    if(dt===k.recoil&&k.reverse)close(dx,added);
    }
   }
+ }
+});
+test('stage motion carries a held drawing horizontally between keys and back without drifting',()=>{
+ for(const id of ['dirgekeeper','timewarden']){
+  const s=S.score({id,sequence:'chart'}),at=t=>M.sample(s,t,v,'B');
+  close(at(s.start).offsetX,0);
+  for(const hit of s.hits){
+   const a=at(hit-17),b=at(hit-5);
+   assert.deepEqual(a.body,b.body);
+   const dx=b.offsetX-a.offsetX;
+   assert.ok(dx<-4);
+   const points=e=>[e.waist,e.head,e.tip,...e.feet,...e.arms.flatMap(x=>[x.start,x.elbow,x.hand])];
+   const before=points(a.enemy);
+   for(const [i,p] of points(b.enemy).entries()){
+    close(p.x-before[i].x,dx);close(p.y,before[i].y);
+   }
+   close(a.enemy.hem,b.enemy.hem);
+   close(at(hit).offsetX,0);close(at(hit+33).offsetX,0);
+  }
+  close(at(s.end).offsetX,0);
  }
 });
 test('new B poses preserve painted grips, grounded feet and mirrored recoil at different tempos',()=>{
