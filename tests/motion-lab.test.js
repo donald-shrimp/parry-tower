@@ -577,6 +577,40 @@ test('B holds the loaded, upright and shield-push poses on the audio timeline',(
  assert.equal(at(50).phase,'弾き返し');
  assert.ok(at(50).enemy.tip.y<40);
 });
+test('B starts the blade with the shield and crosses the front within two frames of the push',()=>{
+ for(const result of ['just','parry'])for(const offset of [0,70,180])for(const bpm of [90,200]){
+  const s=S.score({sequence:'rapid',result,offset,bpm});
+  for(const tune of [v,{...v,stop:0,recover:620},{...v,stop:65,recover:300}]){
+   for(const [i,hit] of s.hits.entries()){
+    const k=S.keys(s,tune,i,'B'),at=t=>M.sample(s,hit+t,tune,'B');
+    const marks=S.marks(s,tune,i,'B'),strike=marks.find(m=>m.name==='反撃');
+    assert.ok(marks.every((m,j)=>!j||m.t>=marks[j-1].t));
+    if(!k.reverse){
+     assert.ok(!strike);
+     assert.equal(at(k.stop+50).counter,0);
+     continue;
+    }
+    const held=at(k.stop),dt=strike.t-hit-k.stop;
+    const push=at(k.stop+dt/3),pass=at(k.stop+dt*2/3),cut=at(k.stop+dt);
+    assert.ok(dt>0&&dt<=50.00001);
+    assert.equal(held.counter,0);
+    close(distance(held.hero.tip,at(0).hero.tip),0);
+    assert.ok(push.hero.contact.y<held.hero.contact.y-10);
+    assert.ok(push.hero.tip.y<held.hero.tip.y-25);
+    assert.ok(pass.hero.tip.x>push.hero.tip.x+50);
+    assert.ok(pass.hero.tip.y<pass.hero.head.y);
+    assert.ok(cut.hero.tip.x>cut.hero.contact.x+10);
+    assert.ok(cut.counter>0&&cut.counter<1);
+    assert.equal(cut.phase,'反撃');
+   }
+  }
+ }
+ for(const result of ['guard','miss']){
+  const s=S.score({result});
+  assert.ok(!S.marks(s,v,0,'B').some(m=>m.name==='反撃'));
+  for(let t=0;t<450;t+=4)assert.equal(M.sample(s,t,v,'B').counter,0);
+ }
+});
 test('B exposes only authored drawings, lands on the beat and skips the windup step on links',()=>{
  for(const curve of [80,150,230]){
   const s=S.score({sequence:'rapid'}),tune={...v,curve};

@@ -64,6 +64,8 @@
   const recoil=reverse?stop+Math.min(swing/Math.max(1.2,rate),(finish-stop)*.36):mix(stop,finish,.29);
   return {hit,short,cue,lift,hold,swing,stop,finish,recoil,reverse};
  }
+ // Keep the sword within two 60 Hz frames of the shield push, even on a long recovery.
+ const counterStrike=duration=>Math.min(50,duration*.32);
  function marks(s,v,index,mode){
   const {hit,short,cue,lift,hold,swing,stop,finish,recoil,reverse}=keys(s,v,index,mode);
   if(mode==='A'){
@@ -78,9 +80,9 @@
    [short?'追撃':'攻撃開始',-swing],
    ...passing,['接触',0],
    ...(reverse?[['弾き返し',mix(stop,recoil,-atFrame(.68)/swing)],['反動',recoil]]:[['振り抜き',stop+1],['反動',recoil]]),
-   ...(['just','parry'].includes(s.result)&&stop>=s.delay?[['反撃',mix(stop,finish,mode==='B'?.45:.51)]]:[]),
+   ...(['just','parry'].includes(s.result)&&stop>=s.delay?[['反撃',reverse?stop+counterStrike(finish-stop):mix(stop,finish,.51)]]:[]),
    ['復帰',mix(recoil,finish,.56)]
-  ].map(([name,dt])=>({name,t:hit+dt}));
+  ].map(([name,dt])=>({name,t:hit+dt})).sort((a,b)=>a.t-b.t);
  }
  // Interpolate channels, never time on the gameplay clock.
  function track(x,rows){
@@ -192,6 +194,28 @@
   if(age<prev.recoil)return approach(prev,1-(age-prev.stop)/(prev.recoil-prev.stop));
   return mix(distance(prev),target,smooth((age-prev.recoil)/(finish-prev.recoil)));
  }
+ // Shield, passing drawing and horizontal cut share one forward step.
+ // Only the release and recovery stretch to fill the remaining phrase.
+ function heroCounter(ms,duration,force,brace,restShield){
+  const strike=counterStrike(duration),through=Math.min(96,duration*.55);
+  const push=[5+force*6,-3*force,.08*force];
+  const poses=[
+   [0,...brace],
+   [strike/3,...push,-.16-.66*force,.34,0],
+   [strike*2/3,...push,-.13-.52*force,.54,.4],
+   [strike,...push,.04,.76,1],
+   [through,8+force*4,6,.16*force,.48,1,1],
+   [mix(through,duration,.38),6,6,.10,.47,.77,.7],
+   [mix(through,duration,.6),3,5,.04,.42,.32,.3],
+   [mix(through,duration,.8),1,2,0,.45,.1,0],
+   [duration,0,0,0,restShield,0,0]
+  ];
+  const u=heldTime(ms,poses.map(row=>row[0]));
+  const hero=track(u,poses);
+  const follow=smooth((u-through)/(duration-through));
+  const counter=clamp((ms-strike*.84)/Math.min(155,duration-strike));
+  return {hero,follow,counter};
+ }
  function channels(s,t,v,mode){
   const f=timing(s,t),{i,age,kind,until}=f;
   const prev=i&&keys(s,v,i-1,mode),next=i<s.hits.length&&keys(s,v,i,mode);
@@ -215,9 +239,7 @@
    const force=(just?1:deflect?.62:guard?.18:0)*v.kick/100*(.6+cadence*.4);
    // Recovery passes through a different, low elbow guard. Chain directly into a short cut.
    const chain=next?.short,back=chain?followUp:rest;
-   // Push the shield out on the first recoil drawing, before the hilt is overhead.
-   const heroTime=B&&deflect&&elapsed<.13?Math.min(.13,elapsed*3.2):elapsed;
-   const u=B?heldTime(heroTime,deflect?[0,.13,.29,.37,.45,.63,.81,.93,1]:[0,.26,.52,.79,1]):elapsed;
+   const u=B?heldTime(elapsed,[0,.26,.52,.79,1]):elapsed;
    const bounce=deflect?1-(D?.55:.45)*force:guard?.975:1.065;
    if(neutral)body=track(u,[[0,...contact],[1,...back]]);
    else if(prev.reverse){
@@ -239,18 +261,23 @@
     [.56,chain?.34:.42,3,.045,-.05,chain?.56:.61,1,0],
     [.79,chain?.39:.07,chain?4:6,.04,.045,chain?.50:.24,chain?1:.48,chain?0:1],[1,...back]]);
    if(D)paint=smooth((body[4]-.86)/.14);
-   if(deflect){
+   if(prev.reverse&&deflect){
+    ({hero,follow,counter}=heroCounter(age-prev.stop,prev.finish-prev.stop,force,brace,restShield));
+   }else if(deflect){
     follow=smooth((u-.63)/.37);
-    counter=clamp((u-(B?.43:.49))/.39);
+    counter=clamp((u-.49)/.39);
+    hero=track(u,[[0,...brace],[D?.20:.17,5+force*(D?9:6),-3*force,.08*force,-.16-.52*force,D?-.13:-.07,0],
+     [.29,1,D?7:4,D?-.18:-.13,.02,.04,0],[.51,7+force*6,2,.16*force,.46,.76,1],
+     [.63,10,7,.18,.55,1,1],[.81,3,5,.04,.42,.41,.3],[1,0,0,0,restShield,0,0]]);
+   }else{
+    hero=neutral?track(u,[[0,...brace],[1,0,0,0,restShield,0,0]])
+     :track(u,[[0,...brace],[.26,guard?-6:-14,guard?9:5,guard?-.13:-.32,guard?-.05:.58,guard?0:-.16,0],
+       [.52,guard?-4:-8,9,-.09,guard?.04:.67,.08,0],[1,0,0,0,restShield,0,0]]);
    }
-   // Shield impulse precedes sword. Shoulder arc and wrist release are independent.
-   hero=neutral?track(u,[[0,...brace],[1,0,0,0,restShield,0,0]]):deflect?track(u,[[0,...brace],[B?.13:D?.20:.17,5+force*(D?9:6),-3*force,.08*force,-.16-(B?.66:.52)*force,D?-.13:-.07,0],
-    [.29,1,D?7:4,D?-.18:-.13,.02,.04,0],...(B?[[.37,3,6,-.1,.17,.28,.4]]:[]),[B?.45:.51,7+force*6,2,.16*force,.46,.76,1],
-    [.63,10,7,.18,.55,1,1],[.81,3,5,.04,.42,.41,.3],[1,0,0,0,restShield,0,0]])
-    :track(u,[[0,...brace],[.26,guard?-6:-14,guard?9:5,guard?-.13:-.32,guard?-.05:.58,guard?0:-.16,0],
-      [.52,guard?-4:-8,9,-.09,guard?.04:.67,.08,0],[1,0,0,0,restShield,0,0]]);
-   phase=age<s.delay?'判定待ち':age<=prev.stop?'接触':prev.reverse&&age<prev.recoil?'弾き返し':
-    !prev.reverse&&u<.14?'振り抜き':elapsed<.38?'反動':deflect&&u<.68?'反撃':'復帰';
+   if(age<s.delay)phase='判定待ち';
+   else if(age<=prev.stop)phase='接触';
+   else if(prev.reverse)phase=age<prev.recoil&&counter===0?'弾き返し':counter<1?'反撃':'復帰';
+   else phase=u<.14?'振り抜き':elapsed<.38?'反動':deflect&&u<.68?'反撃':'復帰';
   }else if(next?.short){
    body=followUp;phase='追撃構え';
   }
