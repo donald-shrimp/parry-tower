@@ -212,14 +212,15 @@
  const kp=K.PIVOTS;
  const knightRig={origin:K.ORIGIN,waist:kp.waist,face:[520,340],parts:{},
   arms:[{upper:'swordUpper',fore:'weapon',shoulder:kp.swordShoulder,elbow:kp.swordElbow,hand:kp.grip,tip:kp.tip}]};
+ const sentinelPose={scale:.152,stance:326,feet:[[479,1009],[1090,1009]],rig:E.specs.sentinel,
+   keys:[[0,-1.16,-.87,.36],[.13,0,0,0],[.19,-.52,-.25,.26],[.34,-.32,.06,.29],
+    [.57,.51,1.04,.22],[.79,1.22,2.13,.18],[1,1.54,0,.12]]};
  const fighters={
   knight:{scale:.176,stance:342,feet:[kp.frontFoot,kp.rearFoot],rig:knightRig,
    // The far arm passes behind the helm. Keep all turns on the same arc.
    keys:[[0,-.5,.23,.21],[.13,0,0,0],[.19,.12,.18,.055],[.34,-.91,-.45,.12],
     [.57,-1.52,-1.34,0],[.79,-2.16,-2.24,-.16],[1,-2.61,0,-.28]]},
-  molten_sentinel:{scale:.152,stance:326,feet:[[479,1009],[1090,1009]],rig:E.specs.sentinel,
-   keys:[[0,-1.16,-.87,.36],[.13,0,0,0],[.19,-.52,-.25,.26],[.34,-.32,.06,.29],
-    [.57,.51,1.04,.22],[.79,1.22,2.13,.18],[1,1.54,0,.12]]},
+  molten_sentinel:sentinelPose,
   rogue:{scale:.142,feet:[[409,998],[1156,1047]],stance:306,shoulder:[668,315],
    // Stroke, sleeve, dagger, free arm. Pull the open hand beneath the thrust.
    keys:[[0,-.23,-.09,.14],[.13,0,0,0],[.19,-.14,.12,.08],[.34,.24,.21,-.32],
@@ -236,9 +237,7 @@
   wraith:{scale:.14,hover:20,stance:333,
    keys:[[0,.28,1.12,-.54],[.13,0,0,0],[.19,-.32,.22,.08],[.34,.1,.92,-.41],
     [.57,-.12,.63,-.58],[.79,-.55,.14,-.28],[1,-.93,0,.04]]},
-  sentinel:{scale:.145,stance:322,feet:[[479,1009],[1090,1009]],
-   keys:[[0,-.64,-.5,-.12],[.13,0,0,0],[.19,-.08,.21,.04],[.34,.16,.5,.055],
-    [.57,.68,1.24,.13],[.79,1.11,1.97,.21],[1,1.4,0,.28]]},
+  sentinel:sentinelPose,
   cantor:{scale:.135,hover:14,stance:318,
    // Raise the palm outside the hood. The hanging cuff must clear the chest
    // until the elbow opens into the thrust, including the short follow-up.

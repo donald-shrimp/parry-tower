@@ -133,7 +133,7 @@ test('cantor folds the palm towards the hood without crossing the chest or reset
 });
 test('sentinel lifts its shield and clears the floor through the rising cut and recovery',()=>{
  for(const result of results){
-  const s=S.score({id:'sentinel',result});
+  const s=S.score({id:'sentinel',result,slide:false});
   const at=t=>M.sample(s,t,v,'B').enemy;
   assert.ok(at(-33).tip.y-at(0).tip.y>45);
   for(let t=-160;t<500;t+=2){
@@ -252,6 +252,18 @@ test('ember slime springs off the floor, hangs once and lands with the whole bod
   close(distance(M.map(e.layers.body,E.specs.slime.lobe.pivot),e.grip),0);
  }
 });
+test('both sentinels share the entire cut and recoil but keep their own fourth beat',()=>{
+ const score=(id,opts)=>S.score({id,...opts});
+ for(const sequence of ['single','rapid'])for(const result of results){
+  const a=score('sentinel',{sequence,result}),b=score('molten_sentinel',{sequence,result});
+  for(let t=a.start;t<a.end;t+=16){
+   assert.deepEqual(M.sample(a,t,v,'B').enemy,M.sample(b,t,v,'B').enemy);
+  }
+ }
+ const iron=score('sentinel',{sequence:'chart'}),molten=score('molten_sentinel',{sequence:'chart'});
+ assert.equal(S.keys(iron,v,3,'B').short,false);
+ assert.equal(S.keys(molten,v,3,'B').short,true);
+});
 test('molten sentinel raises the shield and shortens the last windup without flipping the arm',()=>{
  const s=S.score({id:'molten_sentinel',sequence:'chart'}),hit=s.hits[3];
  const at=t=>M.sample(s,t,v,'B').enemy;
@@ -330,7 +342,7 @@ test('horizontal travel translates the entire figure without changing the hit or
  for(const id of S.ids)for(const result of results){
   const options={id,result,sequence:'chart'},on=S.score(options),off=S.score({...options,slide:false});
   const distances={dirgekeeper:[55,33],timewarden:[72,45],rogue:[92,55],slime:[109,74],
-   wraith:[74,40],cantor:[84,44],clockwork:[71,42],ember_slime:[116,69],molten_sentinel:[42,28]}[id]||[0,0];
+   wraith:[74,40],sentinel:[42,28],cantor:[84,44],clockwork:[71,42],ember_slime:[116,69],molten_sentinel:[42,28]}[id]||[0,0];
   assert.deepEqual(on.hits,off.hits);
   const back=M.sample(off,off.start,v,'B').enemy.feet[1];
   for(const [index,hit] of on.hits.entries()){

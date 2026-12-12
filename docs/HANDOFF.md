@@ -2,9 +2,9 @@
 
 `codex/motion-lab` の [ドラフトPR #50](https://github.com/donald-shrimp/parry-tower/pull/50) で開発中。[研究所](../motion-lab.html)で鐘楼の守護者はA〜D、ほか13体は現行AとキーポーズBを選べる。本編・判定・保存・工房・採用済み原画は無変更。統合と公開は未承認。
 
-錆びた騎士の振り下ろし、灼熱スライムの跳躍、熔鉄の番兵の1.5拍追撃を追加。[比較動画](motion/rust-and-embers.mp4) ・ [連続画像](motion/rust-and-embers.png) ・ [制作方針と計測](MOTION_GUIDE.md) ・ [詠み手の修正前後](motion/cantor-fold.mp4) ・ [研究記録](MOTION_RENEWAL_RESEARCH.md)。
+鉄壁の番兵Bに熔鉄の番兵の構え・斬り上げ・水平移動・反動を適用。[変更前後の連続画像](motion/sentinel-keys.png)。4撃目は原譜通り鉄壁が3拍、熔鉄が1.5拍。錆びた騎士・灼熱スライム・熔鉄の番兵の[比較動画](motion/rust-and-embers.mp4) ・ [連続画像](motion/rust-and-embers.png) ・ [制作方針と計測](MOTION_GUIDE.md) ・ [詠み手の修正前後](motion/cantor-fold.mp4) ・ [研究記録](MOTION_RENEWAL_RESEARCH.md)。
 
-Node 596件、画像8件、生成一致。Chromeで3体の原譜全12撃の接触、320・390・1280px幅、等速と0.25倍、動画再生を確認。既存11体はソフトウェア描画でe5f58c2と3,072枚一致。スマホ実機は未検証。守護者C・Dの腕の折り返しは比較用に残している。
+Node 597件、生成一致。Chromeで両番兵の原譜全8撃の接触、320・390・1280px幅、等速と0.25倍を確認。鉄壁B以外はソフトウェア描画で2069019と3,712枚一致。スマホ実機は未検証。守護者C・Dの腕の折り返しは比較用に残している。
 
 次の候補は氷霞の亡霊・白銀の双剣士・星屑の詠み手。各原譜に合わせて通常種と異なる溜めと追撃を決める。専用配色は `enemy.id`、原画の関節と工房の調整は `enemy.sprite` を基準にする。研究所の手動調整は再読み込み前にJSONで書き出す。
 

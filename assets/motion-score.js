@@ -105,6 +105,8 @@
  // Each row is an exposure. Travel, hip height, pelvis and chest turn,
  // blade progress, step fraction, foot lift. Times are normalized.
  // A short phrase borrows only the last two drawings and keeps both feet down.
+ const sentinelStyle={slide:{full:42,short:28},hold:1.74,high:[-.52,11,.05,.13,0,0,0],link:[.16,3,.01,.02,.34,1,0],land:.56,
+   step:[.08,4,.01,.04,.34,.52,.88],pass:[.55,-7,-.05,-.1,.57,1,0],drive:[.86,-4,-.09,-.16,.79,1,0]};
  const styles={
   guardian:{hold:1.35,high:highB,link:linkB,land:.56,pass:uprightB,
    step:[.18,0,-.04,-.09,.08,.58,.96],drive:[.95,4,-.06,-.09,.68,1,0]},
@@ -122,8 +124,7 @@
    step:[-.12,8,0,0,.34,0,0],pass:[.32,-8,0,0,.57,0,0],drive:[.68,-2,0,0,.79,0,0]},
   wraith:{slide:{full:74,short:40},hold:1.75,high:[-.44,-31,.04,.18,0,0,0],link:[.07,-17,.01,.04,.34,0,0],land:.51,
    step:[.04,-23,.02,.06,.34,0,0],pass:[.38,-13,-.03,-.14,.57,0,0],drive:[.79,-4,-.06,-.2,.79,0,0]},
-  sentinel:{hold:1.52,high:[-.34,6,.05,.09,0,0,0],link:[.04,-3,.02,.03,.34,1,0],land:.5,
-   step:[.08,-4,-.01,-.02,.34,.66,.87],pass:[.45,-14,-.04,-.11,.57,1,0],drive:[.79,1,-.09,-.18,.79,1,0]},
+  sentinel:sentinelStyle,
   cantor:{slide:{full:84,short:44},liftStroke:.07,hold:1.95,high:[-.4,-4,.02,.13,0,0,0],link:[.1,-4,0,.03,.34,0,0],land:.59,
    step:[.09,-6,.02,.05,.34,0,0],pass:[.48,0,-.02,-.11,.57,0,0],drive:[.8,4,-.07,-.18,.79,0,0]},
   clockwork:{slide:{full:71,short:42},hold:1.32,high:[-.37,6,.03,.085,0,0,0],link:[.08,5,.01,-.04,.34,1,0],land:.55,
@@ -132,8 +133,7 @@
    step:[.08,-6,.01,.05,.34,.52,1],pass:[.58,-5,-.07,-.08,.57,1,0],drive:[.86,3,-.08,-.14,.79,1,0]},
   ember_slime:{jump:true,slide:{rest:38,full:116,short:69},hold:1.15,high:[-.21,-73,0,0,0,0,0],link:[.04,-47,0,0,.34,0,0],land:.5,
    step:[.16,-66,0,0,.34,0,0],pass:[.48,-43,0,0,.57,0,0],drive:[.62,-15,0,0,.79,0,0]},
-  molten_sentinel:{slide:{full:42,short:28},hold:1.74,high:[-.52,11,.05,.13,0,0,0],link:[.16,3,.01,.02,.34,1,0],land:.56,
-   step:[.08,4,.01,.04,.34,.52,.88],pass:[.55,-7,-.05,-.1,.57,1,0],drive:[.86,-4,-.09,-.16,.79,1,0]}
+  molten_sentinel:sentinelStyle
  };
  const contact=[1,6,-.085,-.14,1,1,0];
  // Exposure times are relative to the scheduled strike. The curve moves
