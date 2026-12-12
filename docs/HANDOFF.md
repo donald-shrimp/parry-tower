@@ -2,7 +2,7 @@
 
 `codex/motion-lab` は v1.2.0 から分けた試作。守護者と主人公の A〜D を [motion-lab.html](../motion-lab.html) で比較できる。[調査・手順・比較表・証跡](MOTION_RENEWAL_RESEARCH.md)を参照。本編入口、戦闘時計、判定、保存、工房と採用済み原画は無変更。main への統合・公開は未承認。
 
-[PR #50](https://github.com/donald-shrimp/parry-tower/pull/50) の推奨は B。守護者の攻撃を4姿勢から一体の接触画へ切り替え、成功時は同じ姿勢を逆再生する。通常1.6倍、ジャスト2倍。[旧Bとの同時再生](motion/key-poses.mp4) と [腕の拡大比較](motion/key-arms.png)。Node 577件、Python 10件、生成一致、Chromeの研究所・工房・原譜の盾接触を確認。次は等速と原譜3→4撃で、縦の中割りから接触画への両手の見え方を評価する。C・D の腕の折り返しは比較用に残している。実機負荷は未計測。
+[PR #50](https://github.com/donald-shrimp/parry-tower/pull/50) の推奨は B。原譜3→4撃などの短い追撃で両手を上げた構えを維持し、既定34.2msだけ単発と同じ縦の中割りを挟む。[等速・スロー動画](motion/fourth-cut.mp4) と [4コマ比較](motion/fourth-cut.png)。単発は前版と3,744時点で一致。Node 578件、生成一致、Chromeの4撃目のジャンプ・再生を確認。次は等速の4撃目の間を評価する。C・D の腕の折り返しは比較用に残している。実機負荷は未計測。
 
 # v1.2.0 本日の試練と誓約
 

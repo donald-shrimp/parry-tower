@@ -129,7 +129,7 @@ test('B holds the loaded, upright and shield-push poses on the audio timeline',(
  assert.equal(at(50).phase,'弾き返し');
  assert.ok(at(50).enemy.tip.y<40);
 });
-test('B exposes only authored drawings, lands on the beat and omits overhead on links',()=>{
+test('B exposes only authored drawings, lands on the beat and skips the windup step on links',()=>{
  for(const curve of [80,150,230]){
   const s=S.score({sequence:'rapid'}),tune={...v,curve};
   for(const [i,hit] of s.hits.entries()){
@@ -137,11 +137,33 @@ test('B exposes only authored drawings, lands on the beat and omits overhead on 
    for(let j=0;j<240;j++){
     const q=M.sample(s,hit-k.swing*(1-j/240),tune,'B');
     drawings.add(JSON.stringify(q.enemy.arms));
-    if(i)assert.ok(q.enemy.layers.impactBody);
+    if(i){
+     assert.ok(q.enemy.high||q.enemy.layers.impactBody);
+     assert.equal(q.enemy.footLift,0);
+     assert.equal(q.body[5],1);
+    }
     assert.ok(q.enemy.tip.y<q.anchor.y-20);
    }
    assert.equal(drawings.size,i?3:4);
    close(distance(M.sample(s,hit,tune,'B').enemy.tip,M.sample(s,hit,tune,'B').hero.contact),0);
+  }
+ }
+});
+test('B chart 3 to 4 keeps the raised grip until a brief upright drawing, then strikes',()=>{
+ for(const result of results){
+  const s=S.score({sequence:'chart',result}),hit=s.hits[3];
+  const at=dt=>M.sample(s,hit+dt,v,'B').enemy;
+  const link=at(-95),passing=at(-33);
+  assert.ok(link.high&&passing.high);
+  assert.ok(link.tip.x>passing.tip.x+50);
+  assert.deepEqual(passing.arms,M.sample(s,-33,v,'B').enemy.arms);
+  for(let dt=-160;dt<-52.25;dt++)assert.deepEqual(at(dt).arms,link.arms);
+  for(let dt=-52;dt<=-19;dt++)assert.deepEqual(at(dt).arms,passing.arms);
+  assert.ok(at(-18).layers.impactBody);
+  assert.ok(at(-18).tip.y<at(0).tip.y-60);
+  if(result==='just'||result==='parry'){
+   // Returning from the third parry must not flash the rotated impact art.
+   for(let dt=-220;dt<-160;dt++)assert.ok(at(dt).high);
   }
  }
 });

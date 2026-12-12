@@ -94,6 +94,9 @@
   return keys.at(-1);
  }
  const high=[-.47,-3,.10,.11,0,0,0],highB=[-.66,-5,.13,.16,0,0,0],link=[.48,3,.02,-.02,.53,1,0];
+ // Keep the hands raised through the link. The short cut skips the step
+ // and goes straight through the same upright drawing as the full cut.
+ const linkB=[.48,3,.04,.04,.38,1,0],uprightB=[.81,4,-.115,-.165,.38,1,0];
  const contact=[1,6,-.085,-.14,1,1,0];
  // Exposure times are relative to the scheduled strike. The curve moves
  // the cuts in time without ever synthesizing a pose between the drawings.
@@ -101,13 +104,12 @@
   // Keep mirrored samples on the same side of a cut despite beat rounding.
   const frame=clamp(x)**(v.curve/150)+1e-10;
   if(short){
-   if(frame<.52)return link;
-   if(frame<.81)return [.74,1,-.02,-.06,.59,1,0];
+   if(frame<.45)return linkB;
   }else{
    if(frame<.29)return highB;
    if(frame<.56)return [.18,0,-.04,-.09,.08,.58,.96];
-   if(frame<.81)return [.81,4,-.115,-.165,.38,1,0];
   }
+  if(frame<.81)return uprightB;
   return [.95,4,-.06,-.09,.68,1,0];
  }
  function cut(x,short,mode,v){
@@ -125,6 +127,7 @@
   const prev=i&&keys(s,v,i-1,mode),next=i<s.hits.length&&keys(s,v,i,mode);
   const B=mode==='B',D=mode==='D';
   // Pelvis travel, compression, hip, spine, blade progress, front step, foot lift.
+  const followUp=B?linkB:link;
   const rest=[0,0,0,0,B?.13:.095,0,0];
   const breath=Math.sin(B?Math.floor(t/100)*.4:t*(D?.005:.006))*smooth((prev?age-prev.finish:200)/160);
   let body=[0,breath*1.4,0,.018*breath,rest[4]+.009*breath,0,0];
@@ -139,23 +142,22 @@
    const cadence=clamp((prev.finish-prev.stop)/320);
    const force=(just?1:deflect?.62:guard?.18:0)*v.kick/100*(.6+cadence*.4);
    // Recovery passes through a different, low elbow guard. Chain directly into a short cut.
-   const chain=next?.short,back=chain?link:rest;
+   const chain=next?.short,back=chain?followUp:rest;
    // Push the shield out on the first recoil drawing, before the hilt is overhead.
    const heroTime=B&&deflect&&elapsed<.13?Math.min(.13,elapsed*3.2):elapsed;
    const u=B?heldTime(heroTime,deflect?[0,.13,.29,.37,.45,.63,.81,.93,1]:[0,.26,.52,.79,1]):elapsed;
    const bounce=deflect?1-(D?.55:.45)*force:guard?.975:1.065;
    if(neutral)body=track(u,[[0,...contact],[1,...back]]);
    else if(prev.reverse){
-    // Reuse the exact cut, including the step and both grips. A follow-up
-    // rewinds only to its low guard and never inserts an overhead windup.
+    // Reuse the exact cut. A follow-up rewinds to its planted stance.
     const rewind=clamp((age-prev.stop)/(prev.recoil-prev.stop));
     if(rewind<1)body=cut(1-rewind,prev.short,mode,v);
     else{
      const settle=clamp((age-prev.recoil)/(prev.finish-prev.recoil));
      const pause=just?.27:0;
      const r=heldTime(clamp((settle-pause)/(1-pause)),[0,.13,.57,.82,1],.28);
-     const start=prev.short?link:highB;
-     body=track(r,[[0,...start],[.57,.05,5,.04,.03,chain?(prev.short?.55:.38):.18,chain?1:0,0],[1,...back]]);
+     const start=prev.short?linkB:highB;
+     body=track(r,[[0,...start],[.57,.05,5,.04,.03,chain?linkB[4]:.18,chain?1:0,0],[1,...back]]);
     }
    }else body=track(u,[[0,...contact],[.095,1.11,8,-.10,-.16,guard?1.008:1.025,1,0],
     [.29,.94-force*1.28,guard?11:6-force*11,-.07+force*.22,-.16+force*.37,bounce,1,0],
@@ -175,7 +177,7 @@
    phase=age<s.delay?'判定待ち':age<=prev.stop?'接触':prev.reverse&&age<prev.recoil?'弾き返し':
     !prev.reverse&&u<.14?'振り抜き':elapsed<.38?'反動':deflect&&u<.68?'反撃':'復帰';
   }else if(next?.short){
-   body=link;phase='追撃構え';
+   body=followUp;phase='追撃構え';
   }
   if(next&&until<=next.cue){
    const {cue,lift,hold,swing,short}=next;
