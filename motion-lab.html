@@ -18,7 +18,10 @@
 <section class="player">
  <div class="bar">
   <h2><select id="enemy" aria-label="対戦相手"></select> <span>×</span> 主人公</h2>
-  <nav id="modes" aria-label="表示方式"></nav>
+  <div class="buttons">
+   <span id="slideOption" hidden><label><input type="checkbox" id="slide" checked>B 前後スライド</label></span>
+   <nav id="modes" aria-label="表示方式"></nav>
+  </div>
  </div>
  <div id="stage"></div>
  <div class="deck">

@@ -104,11 +104,40 @@ test('new B poses at 30, 60 and 120 Hz keep the contact grid and suppress early 
   }
  }
 });
-test('new B poses preserve painted grips, rear boot and mirrored recoil at different tempos',()=>{
+test('the two thrusts carry both feet through the cut, with the old poses available unchanged',()=>{
+ for(const id of S.ids)for(const result of results){
+  const options={id,result,sequence:'chart'},on=S.score(options),off=S.score({...options,slide:false});
+  const added={dirgekeeper:18,timewarden:26}[id]||0;
+  assert.deepEqual(on.hits,off.hits);
+  const back=M.sample(off,off.start,v,'B').enemy.feet[1];
+  for(const hit of on.hits){
+   let last=added;
+   for(const dt of [-95,-55,-33,-12,-.01,0,32,55,98,230]){
+    const a=M.sample(on,hit+dt,v,'B'),b=M.sample(off,hit+dt,v,'B');
+    assert.equal(a.kind,b.kind);
+    assert.deepEqual(a.hero,b.hero);
+    if(!added)assert.deepEqual(a.enemy,b.enemy);
+    const dx=a.enemy.waist.x-b.enemy.waist.x;
+    close(distance(b.enemy.feet[1],back),0);
+    const points=e=>[e.tip,e.head,e.grip,...e.feet];
+    const before=points(b.enemy);
+    for(const [i,p] of points(a.enemy).entries()){
+     close(p.x-before[i].x,dx);close(p.y,before[i].y);
+    }
+    if(dt===-95)close(dx,added);
+    if(dt<=0){assert.ok(dx<=last+1e-6&&dx>=0);last=dx;}
+    if(dt===0||dt===32)close(dx,0);
+    if(dt===0)close(distance(a.enemy.tip,a.hero.contact),0);
+    if(dt===98&&['just','parry'].includes(result))close(dx,added);
+   }
+  }
+ }
+});
+test('new B poses preserve painted grips, grounded feet and mirrored recoil at different tempos',()=>{
  for(const [id,art] of Object.entries(M.bosses))for(const result of ['just','parry']){
   for(const bpm of [86,136,200]){
    const s=S.score({id,result,bpm,sequence:'chart',elite:true,offset:55});
-   const actor=t=>M.sample(s,t,v,'B').enemy,back=actor(s.start).feet[1];
+   const actor=t=>M.sample(s,t,v,'B').enemy;
    for(const [i,hit] of s.hits.entries()){
     const k=S.keys(s,v,i,'B');
     if(!k.reverse){
@@ -125,7 +154,8 @@ test('new B poses preserve painted grips, rear boot and mirrored recoil at diffe
       close(distance(M.map(layer,(a.layers.readyBody?art.ready:art.strike)[n]),a.arms[n].hand),0);
       close(distance(a.arms[n].hand,b.arms[n].hand),0);
      }
-     close(distance(a.tip,b.tip),0);close(distance(a.feet[1],back),0);
+     close(distance(a.tip,b.tip),0);close(a.feet[1].y,M.Y);
+     for(let n=0;n<2;n++)close(distance(a.feet[n],b.feet[n]),0);
      assert.ok(a.tip.y>0&&a.tip.y<M.Y);
      if(k.short)assert.equal(a.footLift,0);
     }

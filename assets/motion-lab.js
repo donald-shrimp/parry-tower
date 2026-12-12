@@ -25,6 +25,7 @@
  for(const [key,label] of Object.entries({all:'4方式',...modes})){
   const option=tabs[key]=button('modes',key==='all'?label:key,()=>{
    mode=key;
+   $('slideOption').hidden=mode==='A'||!MotionPoses.bosses[opponent.value]?.slide;
    for(const b of $('modes').children)b.setAttribute('aria-pressed',b===option);
    $('stage').classList.toggle('single',mode!=='all');
    for(const [k,p] of Object.entries(panels))p.fig.hidden=tabs[k].hidden||(mode!=='all'&&mode!==k);
@@ -79,7 +80,7 @@
   $('file').value='';
  };
  function configure(){
-  const options={id:opponent.value,sequence:$('sequence').value,result:$('result').value,elite:$('elite').checked,space:+$('space').value};
+  const options={id:opponent.value,slide:$('slide').checked,sequence:$('sequence').value,result:$('result').value,elite:$('elite').checked,space:+$('space').value};
   for(const k of ['bpm','tempo','offset']){
    const el=$(k);el.value=Math.max(+el.min,Math.min(+el.max,Math.round(+el.value)));
    options[k]=+el.value;
@@ -176,6 +177,7 @@
  $('hit').onclick=()=>seek(s.hits[index]);
  $('seek').oninput=()=>seek(+$('seek').value);
  for(const id of ['sequence','bpm','result','offset','tempo','elite','space'])$(id).onchange=configure;
+ $('slide').onchange=()=>{s.slide=$('slide').checked;render();};
  $('speed').onchange=$('click').onchange=restart;
  document.addEventListener('keydown',e=>{
   if(!ready||e.target.matches('input,select,summary')||e.altKey||e.ctrlKey||e.metaKey)return;

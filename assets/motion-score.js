@@ -26,7 +26,7 @@
  const clamp=x=>Math.min(1,Math.max(0,x));
  const smooth=x=>clamp(x)**2*(3-2*clamp(x));
  const mix=(x,y,t)=>x+(y-x)*t;
- function score({id='guardian',bpm=136,elite=false,space=0,tempo=0,sequence='single',result='just',offset=0}={}){
+ function score({id='guardian',slide=true,bpm=136,elite=false,space=0,tempo=0,sequence='single',result='just',offset=0}={}){
   const enemy=encounters.all.find(e=>e.id===id);
   if(!enemy||!Object.hasOwn(styles,id))throw Error('Unknown motion: '+id);
   const effective=bpm+(elite?6:0)+space-math.tempoReduction(tempo),beat=60000/effective;
@@ -36,7 +36,7 @@
   // Simulated inputs, using the default unskilled windows. No result before settlement.
   const input=offset+(result==='parry'?-20:0);
   const delay=Math.max(0,['just','parry'].includes(result)?input:offset+31);
-  return {enemy:{...enemy,elite},style:styles[id],effective,beat,hits,start:-1.5*beat-300,end:hits.at(-1)+920,delay,result,input};
+  return {enemy:{...enemy,elite},style:styles[id],slide,effective,beat,hits,start:-1.5*beat-300,end:hits.at(-1)+920,delay,result,input};
  }
  // Subtracting two accumulated hit times can put a 1.5 beat gap just above the cue.
  const isLink=(gap,beat)=>gap<=1.5*beat+1e-7;

@@ -102,11 +102,13 @@
   ironwarden:{solesReady:[[394,1052],[1178,1067]],feet:[[508,1012],[1251,1031]],step:1.05,scale:.176,
    ready:[[480,392],[586,450]],strike:[[696,562],[810,559]],edge:[50,562]},
   dirgekeeper:{solesReady:[[524,1005],[1247,1037]],feet:[[521,1005],[1254,1043]],step:.82,scale:.157,
+   slide:[[.08,18],[.31,13],[.55,6],[1,0]],
    ready:[[798,603],[890,593]],strike:[[798,534],[930,531]],edge:[38,539]},
   timewarden:{solesReady:[[480,998],[1220,1025]],feet:[[528,1005],[1222,1031]],step:.98,scale:.16,
+   slide:[[.05,26],[.09,21],[.48,10],[1,0]],
    ready:[[807,552],[935,579]],strike:[[771,533],[889,532]],edge:[26,536]}
  };
- function bossPose(id,ch,lag,v,contact,vibration){
+ function bossPose(id,ch,lag,v,contact,vibration,slide){
   const g=E.specs[id],k=g.keyPose,b=bosses[id],u=b.scale;
   const [travel,drop,hip,spine,stroke,step,lift]=ch;
   const baseY=Y-(b.feet[1][1]-k.waist[1])*u;
@@ -114,7 +116,11 @@
   const dy=contact.y-baseY-6,reach=Math.sqrt(len(blade)**2-dy**2);
   // Even with the step disabled the resting blade needs room to clear the shield.
   const advance=(id==='ironwarden'?6:21)+b.step*v.step*v.transfer/100;
-  const restHip=pt(contact.x+reach+advance,baseY);
+  // Move the entire stance in the same exposures as the cut. The last
+  // offset is zero so the registered shield contact is unchanged.
+  const shift=t=>slide&&b.slide?track(t,b.slide)[0]:0;
+  const offset=shift(travel);
+  const restHip=pt(contact.x+reach+advance+offset,baseY);
   const waist=add(restHip,pt(-travel*advance,drop));
   const struck=stroke>=.6;
   let angle=(hip*v.hip+spine*v.lean)/100;
@@ -135,7 +141,7 @@
   }));
   const restFeet=b.feet.map(([x],i)=>pt(restHip.x+(x-k.waist[0])*u-(i?advance*.5:0),Y));
   const feet=[add(restFeet[0],pt(-step*v.step,-lift*7)),restFeet[1]];
-  const drag=(lag[0]-travel)*9+(lag[2]+lag[3]-hip-spine)*24;
+  const drag=(lag[0]-travel)*9+(lag[2]+lag[3]-hip-spine)*24+(offset-shift(lag[0]))*.2;
   return {layers:{[struck?'impactBody':'readyBody']:torso},waist,restHip,feet,restFeet,
    arms:bones,grip:bones[0].hand,grips:bones.map(a=>a.hand),head:map(torso,source.face),
    tip:map(torso,struck?b.edge:g.grip.tip),scale:u,footLift:lift,hem:drag*v.cloth/100,
@@ -210,7 +216,7 @@
   const anchor=heroPose([3,3,-.04,-.13,0,0],lag.hero,v,mode).contact;
   const r=c.age-s.delay;
   const vibrate=fx&&r>0&&r<95?.012*Math.sin(r*.48)*Math.sin(Math.PI*r/95):0;
-  const enemy=bosses[s.enemy.id]?bossPose(s.enemy.id,c.body,lag.body,v,anchor,vibrate)
+  const enemy=bosses[s.enemy.id]?bossPose(s.enemy.id,c.body,lag.body,v,anchor,vibrate,s.slide)
    :mode==='B'?guardianKeys(c.body,lag.body,v,anchor,vibrate):guardianPose(c.body,lag.body,v,mode,anchor,c.paint,vibrate);
   return {...c,hero,enemy,anchor};
  }
