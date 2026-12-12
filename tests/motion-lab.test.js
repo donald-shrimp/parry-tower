@@ -243,15 +243,31 @@ test('slime covers the gap with its body and bunches up against the shield',()=>
   close(distance(e.tip,M.map(e.layers.lobe,g.lobe.tip)),0);
  }
 });
+test('knight matches the hero in height and closes the distance without stretching the rear leg',()=>{
+ const s=S.score({id:'knight',sequence:'rapid'}),at=t=>M.sample(s,t,S.adopted,'B');
+ const {hero,enemy}=at(s.start);
+ close(enemy.waist.x,342);
+ assert.ok(Math.abs(enemy.head.y-hero.head.y)<5);
+ for(const [i,hit] of s.hits.entries()){
+  const {swing}=S.keys(s,S.adopted,i,'B');
+  const ready=at(hit-swing).enemy,impact=at(hit);
+  close(ready.feet[1].x-impact.enemy.feet[1].x,i?28:54);
+  close(distance(impact.enemy.tip,impact.hero.contact),0);
+  assert.ok(impact.enemy.feet[0].x<impact.enemy.waist.x);
+  assert.ok(impact.enemy.restHip.x-impact.enemy.waist.x<=S.adopted.step);
+ }
+});
 test('knight clears the helm with a rigid grip and keeps the near shield on the arm',()=>{
  const k=require('../assets/character-knight-puppet').PIVOTS;
  for(const result of results){
   const s=S.score({id:'knight',sequence:'rapid',bpm:180,result});
   const at=t=>M.sample(s,t,v,'B').enemy;
   const ready=at(-155),pass=at(-33),hit=at(0);
-  assert.ok(ready.tip.x>ready.head.x+130 && pass.tip.y<pass.head.y-65);
-  assert.ok(hit.tip.y-pass.tip.y>160);
-  assert.ok(ready.arms[1].hand.y<hit.arms[1].hand.y-20);
+  // Check clearance relative to the knight's height, independent of camera scale.
+  const height=M.Y-ready.head.y;
+  assert.ok(ready.tip.x>ready.head.x+height && pass.tip.y<pass.head.y-.8*height);
+  assert.ok(hit.tip.y-pass.tip.y>1.3*height);
+  assert.ok(ready.arms[1].hand.y<hit.arms[1].hand.y-.2*height);
   for(let t=s.start;t<s.end;t+=4){
    const e=at(t),[far,near]=e.arms,l=e.layers;
    close(distance(M.map(l.swordUpper,k.swordElbow),l.weapon.at),0);
@@ -261,7 +277,7 @@ test('knight clears the helm with a rigid grip and keeps the near shield on the 
    close(distance(M.map(l.shieldUpper,k.shieldElbow),M.map(l.shieldFore,k.shieldElbow)),0);
    close(distance(M.map(l.shieldFore,k.shieldHand),M.map(l.shield,k.shieldHand)),0);
    close(distance(M.map(l.body,l.plumeTail.pivot),l.plumeTail.at),0);
-   close(distance(e.feet[1],ready.feet[1]),0);
+   close(distance(e.feet[1],e.restFeet[1]),0);
    const a=M.sub(far.start,far.elbow),b=M.sub(far.hand,far.elbow);
    assert.ok(a.x*b.y-a.y*b.x>0);
   }
@@ -382,7 +398,7 @@ test('horizontal travel translates the entire figure without changing the hit or
  for(const id of S.ids)for(const result of results){
   const options={id,result,sequence:'chart'},on=S.score(options),off=S.score({...options,slide:false});
   const distances={dirgekeeper:[55,33],timewarden:[72,45],rogue:[92,55],slime:[109,74],
-   wraith:[74,40],sentinel:[42,28],cantor:[84,44],clockwork:[71,42],ember_slime:[116,69],molten_sentinel:[42,28],
+   knight:[54,28],wraith:[74,40],sentinel:[42,28],cantor:[84,44],clockwork:[71,42],ember_slime:[116,69],molten_sentinel:[42,28],
    golden_tone:[81,46],gem_slime:[105,70]}[id]||[0,0];
   assert.deepEqual(on.hits,off.hits);
   const back=M.sample(off,off.start,v,'B').enemy.feet[1];

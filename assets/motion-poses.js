@@ -249,10 +249,11 @@
    keys:[[0,-1.16,-.87,.36],[.13,0,0,0],[.19,-.52,-.25,.26],[.34,-.32,.06,.29],
     [.57,.51,1.04,.22],[.79,1.22,2.13,.18],[1,1.54,0,.12]]};
  const fighters={
-  knight:{scale:.176,stance:342,feet:[kp.frontFoot,kp.rearFoot],rig:knightRig,
+  // Match the old knight-to-hero ratio (K.SCALE * .76 / .85) at this camera scale.
+  knight:{scale:.124,stance:288,feet:[kp.frontFoot,kp.rearFoot],rig:knightRig,
    // The far arm passes behind the helm. Keep all turns on the same arc.
    keys:[[0,-.5,.23,.21],[.13,0,0,0],[.19,.12,.18,.055],[.34,-.91,-.45,.12],
-    [.57,-1.52,-1.34,0],[.79,-2.16,-2.24,-.16],[1,-2.61,0,-.28]]},
+    [.57,-1.52,-1.34,0],[.79,-2.16,-2.24,-.16],[1,-2.61,0,-.14]]},
   molten_sentinel:sentinelPose,
   rogue:{scale:.142,feet:[[409,998],[1156,1047]],stance:306,shoulder:[668,315],
    // Stroke, sleeve, dagger, free arm. Pull the open hand beneath the thrust.
