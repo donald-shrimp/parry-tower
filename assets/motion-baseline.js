@@ -45,10 +45,10 @@
   const active=q.active||0,blade=spec.arms?.[active];
   const grip=spec.lobe?g('lobe',spec.lobe.pivot):arms[active].hand;
   const tip=strike?g(part,k.tip):spec.grip?g('weapon',spec.grip.tip)
-   :spec.lobe?g('lobe',spec.lobe.tip):g(blade.fore,blade.tip);
+   :spec.lobe?g('lobe',spec.lobe.tip):spec.lance?g(spec.lance.part,spec.lance.tip):g(blade.fore,blade.tip);
   const soles=M.fighters[e.id]?.feet||M.bosses[e.id]?.solesReady||[[150,1037],[960,1037]];
   const enemy={waist:g(part,src.waist),arms,grips:arms.map(a=>a.hand),grip,head:g(part,src.face),tip,
-   feet:soles.map(xy=>g(spec.lobe?'body':'legs',xy))};
+   feet:spec.float?[]:soles.map(xy=>g(spec.lobe?'body':'legs',xy))};
   const hero={waist:p('body',P.waist),head:p('body',[913,319]),tip:p('weapon',P.tip),grip:p('weapon',P.grip),
    grips:[p('weapon',P.grip)],contact:p('shield',P.shieldContact),feet:[p('legs',P.rearFoot),p('legs',P.frontFoot)],
    arms:[{start:p('upperArm',P.shoulder),elbow:p('forearm',P.elbow),hand:p('weapon',P.wrist)},

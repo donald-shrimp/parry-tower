@@ -36,7 +36,8 @@ test('actual guardian judgement, target and hit grid agree with lab scenarios',(
 const bossCharts={
  ironwarden:[2,1,2],dirgekeeper:[3,1.5,1.5],timewarden:[1,2,1]
 };
-const charts={...bossCharts,rogue:[1.5,1.5,2],duelist:[2,1.5,1.5],slime:[4,4,4]};
+const charts={...bossCharts,rogue:[1.5,1.5,2],duelist:[2,1.5,1.5],slime:[4,4,4],
+ wraith:[3,2,2],sentinel:[3,2,3],cantor:[3,1.5,2.5],clockwork:[2,1,3]};
 test('roster selection follows each production score, including the 1.5 beat boundary',()=>{
  assert.deepEqual(S.ids,['guardian',...Object.keys(charts)]);
  assert.throws(()=>S.score({id:'unknown'}));
@@ -69,7 +70,7 @@ test('roster selection follows each production score, including the 1.5 beat bou
  }
 });
 test('the same painted forearm connects elbow, fist and tip without reversing the elbow bend',()=>{
- for(const id of ['rogue','duelist'])for(const result of results){
+ for(const id of ['rogue','duelist','wraith','sentinel','cantor','clockwork'])for(const result of results){
   const s=S.score({id,result,sequence:'chart'}),g=E.specs[id];
   for(let t=s.start;t<s.end;t+=4){
    const e=M.sample(s,t,v,'B').enemy;
@@ -77,12 +78,61 @@ test('the same painted forearm connects elbow, fist and tip without reversing th
     const bone=e.arms[i],upper=e.layers[a.upper],fore=e.layers[a.fore];
     close(distance(M.map(upper,a.elbow),fore.at),0);
     close(distance(M.map(fore,a.hand),e.grips[i]),0);
-    close(distance(M.map(fore,a.tip),bone.tip),0);
+    close(distance(M.map(e.layers.lance||fore,a.tip),bone.tip),0);
     const x=M.dir(M.sub(bone.start,bone.elbow)),y=M.dir(M.sub(bone.hand,bone.elbow));
     const angle=Math.atan2(Math.sin(x-y),Math.cos(x-y))*(i?-1:1);
     assert.ok(angle>.35&&angle<Math.PI-.05,id+' elbow '+i+' at '+t);
    }
   }
+ }
+});
+test('a diving claw and a palm thrust stay airborne with cloth attached to the body',()=>{
+ for(const id of ['wraith','cantor']){
+  const s=S.score({id,sequence:'chart'}),g=E.specs[id],at=t=>M.sample(s,t,v,'B').enemy;
+  const high=at(-155),hit=at(0);
+  assert.ok(high.waist.x-hit.waist.x>120);
+  if(id==='wraith')assert.ok(hit.tip.y-high.tip.y>110);
+  else assert.ok(hit.tip.y-high.tip.y<50);
+  for(const t of [-155,-60,-33,-12,0,59,120,320]){
+   const q=at(t);
+   assert.deepEqual(q.feet,[]);
+   for(const key of ['tail','cape','backArm','offhand']){
+    if(g.parts[key])close(distance(M.map(q.layers.body,g.parts[key].pivot),q.layers[key].at),0);
+   }
+  }
+ }
+});
+test('sentinel lifts its shield and clears the floor through the rising cut and recovery',()=>{
+ for(const result of results){
+  const s=S.score({id:'sentinel',result});
+  const at=t=>M.sample(s,t,v,'B').enemy;
+  assert.ok(at(-33).tip.y-at(0).tip.y>45);
+  for(let t=-160;t<500;t+=2){
+   const q=at(t);
+   assert.ok(q.tip.y<=M.Y-7);
+   assert.ok(M.map(q.layers.guard,[221,967]).y<=M.Y-3);
+   close(distance(q.feet[1],at(-160).feet[1]),0);
+  }
+ }
+});
+test('piston slides inside its housing, including the one-beat third attack',()=>{
+ const s=S.score({id:'clockwork',sequence:'chart'});
+ close(s.hits[2]-s.hits[1],s.beat);
+ const at=t=>M.sample(s,t,v,'B').enemy;
+ for(const hit of s.hits){
+  const ready=at(hit-95),contact=at(hit);
+  assert.ok(ready.waist.x-contact.waist.x>70);
+  assert.ok(Math.abs(ready.layers.gear.angle-contact.layers.gear.angle)>1);
+  let previous=Infinity;
+  for(const dt of [-95,-55,-33,-12,0]){
+   const e=at(hit+dt),shaft=e.layers.lance;
+   close(shaft.angle,e.layers.weapon.angle);
+   const pull=M.sub(shaft.at,e.grip),axis=M.sub(e.tip,shaft.at);
+   close(pull.x*axis.y-pull.y*axis.x,0);
+   assert.ok(M.len(pull)<=previous+1e-6);
+   previous=M.len(pull);
+  }
+  close(previous,0);
  }
 });
 test('alternating blades pass through one shared guard and never draw a trail across hands',()=>{
@@ -187,7 +237,8 @@ test('new B poses at 30, 60 and 120 Hz keep the contact grid and suppress early 
 test('horizontal travel translates the entire figure without changing the hit or the other actors',()=>{
  for(const id of S.ids)for(const result of results){
   const options={id,result,sequence:'chart'},on=S.score(options),off=S.score({...options,slide:false});
-  const distances={dirgekeeper:[55,33],timewarden:[72,45],rogue:[92,55],slime:[109,74]}[id]||[0,0];
+  const distances={dirgekeeper:[55,33],timewarden:[72,45],rogue:[92,55],slime:[109,74],
+   wraith:[74,40],cantor:[84,44],clockwork:[71,42]}[id]||[0,0];
   assert.deepEqual(on.hits,off.hits);
   const back=M.sample(off,off.start,v,'B').enemy.feet[1];
   for(const [index,hit] of on.hits.entries()){
@@ -199,7 +250,7 @@ test('horizontal travel translates the entire figure without changing the hit or
     assert.deepEqual(a.hero,b.hero);
     if(!added)assert.deepEqual(a.enemy,b.enemy);
     const dx=a.enemy.waist.x-b.enemy.waist.x;
-    if(id!=='slime')close(distance(b.enemy.feet[1],back),0);
+    if(back&&id!=='slime')close(distance(b.enemy.feet[1],back),0);
     const points=e=>[e.tip,e.head,e.grip,...e.feet];
     const before=points(b.enemy);
     for(const [i,p] of points(a.enemy).entries()){

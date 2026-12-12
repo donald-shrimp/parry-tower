@@ -48,9 +48,27 @@
    patch([[381,408],[452,339],[610,284],[715,312],[550,401],[441,445]], [450,288,163,106],[380,282,340,168]);
    c.beginPath();c.moveTo(0,0);c.lineTo(764,0);c.lineTo(757,351);c.lineTo(719,472);c.lineTo(1445,570);
    c.lineTo(1445,1088);c.lineTo(0,1088);c.closePath();c.clip();
-  }else{
+  }else if(model.id==='duelist'){
    patch([[697,355],[832,365],[856,398],[947,435],[1018,425],[956,478],[1054,536],[958,515],[997,575],[866,525],[897,572],[769,492],[701,429]], [987,407,280,268],[691,352,367,235]);
    patch([[548,371],[672,337],[721,447],[692,545],[588,501],[541,438]], [658,456,68,75],[540,335,185,214]);
+  }else{
+   // Use the same hidden shoulder repairs as the production puppet.
+   for(const {source,mask} of E.specs[model.id].repairs||[]){
+    const xs=mask.map(p=>p[0]),ys=mask.map(p=>p[1]);
+    const x=Math.min(...xs),y=Math.min(...ys);
+    patch(mask,source,[x,y,Math.max(...xs)-x,Math.max(...ys)-y]);
+   }
+   if(model.id==='cantor'){
+    patch([[464,247],[603,272],[727,252],[821,345],[835,445],[730,443],[635,386],[525,439]],
+     [897,471,112,91],[457,244,385,210]);
+   }else if(model.id==='clockwork'){
+    patch([[915,314],[1114,288],[1155,318],[1150,424],[1030,493],[927,455]],
+     [917,318,217,144],[911,280,253,217]);
+   }else if(model.id==='sentinel'){
+    patch([[495,300],[594,351],[592,544],[470,589]], [589,383,72,91],[464,291,141,311]);
+    patch([[523,532],[720,488],[831,580],[722,586],[602,581],[507,590]],
+     [507,488,324,102],[507,488,324,102]);
+   }
   }
   c.drawImage(body.image,...body.crop.slice(0,2));
   model.parts.body={image:fabric,crop:[0,0]};
@@ -79,6 +97,32 @@
    // Reveal the sleeve concealed behind the dagger. The studio's foreground
    // mask owns most of these pixels when the arm is folded.
    const model=models.enemy;
+   if(model.id==='clockwork'){
+    // The sliding shaft disappears into the cylinder.
+    model.order=['legs','offhand','body','gear','upper','lance','weapon'];
+   }
+   if(model.id==='sentinel'){
+    // Drop the one-pixel traces of the shield left outside its studio mask.
+    const legs=model.parts.legs;
+    const c=document.createElement('canvas');c.width=legs.image.width;c.height=legs.image.height;
+    const ctx=c.getContext('2d');ctx.translate(-legs.crop[0],-legs.crop[1]);
+    ctx.beginPath();
+    for(const [x,y] of [[549,547],[1445,547],[1445,1088],[0,1088],[0,996],[456,889],[500,786]])ctx.lineTo(x,y);
+    ctx.closePath();ctx.clip();
+    // Continue the front greave underneath the raised shield.
+    ctx.drawImage(model.source,524,696,63,130,456,669,110,206);
+    ctx.drawImage(legs.image,...legs.crop.slice(0,2));
+    model.parts.legs={...legs,image:c};
+    // Join the waist strip to the existing floating end of the sash.
+    const sash=model.parts.cape,cloth=document.createElement('canvas');
+    cloth.width=model.width;cloth.height=model.height;
+    const ink=cloth.getContext('2d');ink.drawImage(sash.image,...sash.crop.slice(0,2));
+    ink.beginPath();
+    for(const [x,y] of [[787,544],[935,613],[1065,675],[1151,702],[1104,733],[982,690],[885,631]])ink.lineTo(x,y);
+    ink.closePath();ink.clip();ink.drawImage(model.source,0,0);
+    model.parts.cape={image:cloth,crop:[0,0]};
+    trimBody(model,[[383,78],[611,78],[719,233],[827,282],[854,550],[863,560],[390,560]]);
+   }
    if(!E.specs[model.id].lobe)lining(model);
    if(model.id==='rogue'){
     const c=document.createElement('canvas');c.width=280;c.height=160;
@@ -206,8 +250,9 @@
   for(const name of ['hero','enemy'])if(!only||only===name)character(c,name,q[name]);
  }
  function shadow(c,a){
-  const p=between(...a.feet,.5);
-  c.fillStyle='#04091a99';c.beginPath();c.ellipse(p.x,Y+1,len(sub(...a.feet))*.59,4,0,0,7);c.fill();
+  const planted=a.feet.length===2;
+  const p=planted?between(...a.feet,.5):a.waist;
+  c.fillStyle='#04091a99';c.beginPath();c.ellipse(p.x,Y+1,planted?len(sub(...a.feet))*.59:34,4,0,0,7);c.fill();
  }
  // Join successive *drawn* keys along the change in blade direction.
  // This arc only paints the smear. No intermediate limbs are rendered.
@@ -266,7 +311,7 @@
    }
    c.restore();
   }
-  if(t<1&&q.enemy.layers){
+  if(t<1&&q.enemy.layers&&q.enemy.feet.length){
    const foot=q.enemy.feet[0];
    for(let i=0;i<7;i++)circle(c,add(foot,pt((i-4)*10*t,-(i%3+1)*5*Math.sin(t*3))),2*(1-t),'#bfb6a782',true);
   }
@@ -325,7 +370,7 @@
   if(fx&&!A){
    c.save();
    if(mode==='B')c.globalAlpha=.42;
-   if(!q.enemy.layers.lobe&&(q.until<165||q.age<70||q.phase==='弾き返し'))ribbon(c,M.trace(s,t,v,mode,true),'enemy',mode==='D',mode==='B');
+   if(!q.enemy.layers.lobe&&!q.enemy.layers.tail&&(q.until<165||q.age<70||q.phase==='弾き返し'))ribbon(c,M.trace(s,t,v,mode,true),'enemy',mode==='D',mode==='B');
    if(q.counter>0&&q.counter<.53)ribbon(c,M.trace(s,t,v,mode,true),'hero',mode==='D');
    c.restore();
   }

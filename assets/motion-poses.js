@@ -220,7 +220,22 @@
    keys:[[0,-.48,.92,-.32,-.62],[.13,0,0,0,0],[.19,-.12,.22,.04,-.14],[.34,-.28,.62,-.74,-.92]],
    near:[[.57,.08,.42,-.34,-.48],[.79,.13,-.14,-.18,-.24],[1,-.19,0,-.26,-.12]],
    far:[[.57,-.45,.8,-1.96,-1.67],[.79,-.54,.72,-3.05,-2.23],[1,-.38,.57,2.46-2*Math.PI,0]]},
-  slime:{scale:.134,feet:[[622,960],[1150,960]]}
+  slime:{scale:.134,feet:[[622,960],[1150,960]]},
+  // Stroke, upper arm, forearm, secondary arm or shield. The final
+  // forearm angle is solved against the shield at the selected scale.
+  wraith:{scale:.14,hover:20,stance:333,
+   keys:[[0,.28,1.12,-.54],[.13,0,0,0],[.19,-.32,.22,.08],[.34,.1,.92,-.41],
+    [.57,-.12,.63,-.58],[.79,-.55,.14,-.28],[1,-.93,0,.04]]},
+  sentinel:{scale:.145,stance:322,feet:[[479,1009],[1090,1009]],
+   keys:[[0,-.64,-.5,-.12],[.13,0,0,0],[.19,-.08,.21,.04],[.34,.16,.5,.055],
+    [.57,.68,1.24,.13],[.79,1.11,1.97,.21],[1,1.4,0,.28]]},
+  cantor:{scale:.135,hover:14,stance:318,
+   keys:[[0,-1.57,-.64,.33],[.13,0,0,0],[.19,-.93,.34,.22],[.34,-1.52,-.84,.23],
+    [.57,-1.27,-.98,.08],[.79,-1.08,-1.08,-.17],[1,-1,0,-.29]]},
+  // The last column is piston retraction, relative to the studio travel.
+  clockwork:{scale:.145,stance:377,feet:[[688,1018],[1344,1018]],
+   keys:[[0,-1.12,-.21,-.27,1.35],[.13,0,0,0,0],[.19,-.48,-.09,-.13,.43],[.34,-.81,-.12,-.19,1],
+    [.57,-.52,-.1,.06,.93],[.79,-.31,-.12,.24,.53],[1,-.16,0,.36,0]]}
  };
  function fighterPose(id,c,lag,v,contact,vibration){
   const g=E.specs[id],b=fighters[id],u=b.scale;
@@ -229,10 +244,10 @@
   // when both hands are back in guard, or the next cut has begun.
   const active=id==='duelist'?c.lead:0;
   const lean=(hip*v.hip+spine*v.lean)/100;
-  const base=Y-(g.origin[1]-g.waist[1])*u;
+  const base=Y-(g.origin[1]-g.waist[1])*u-(b.hover||0);
   const shoulder=i=>b.shoulder||g.arms[i].shoulder;
   const arm=g.arms[active],joint=shoulder(active);
-  const rows=id==='rogue'?b.keys:b.keys.concat(active?b.far:b.near);
+  const rows=id==='duelist'?b.keys.concat(active?b.far:b.near):b.keys;
   const endUpper=rows.at(-1)[1+2*active];
   // Register the contact drawing at the shield by solving only for the
   // final forearm angle and the waist's horizontal position.
@@ -250,20 +265,44 @@
   const body=part(waist,g.waist,lean,u),layers={body};
   const angles=track(stroke,rows);
   angles[2*active+1]+=smooth((stroke-.79)/.21)*endAngle+vibration;
+  // On the return through the low guard, clear the floor with the whole
+  // shoulder chain. Keep the blade on its original arc around the elbow.
+  if(g.parts.guard){
+   const elbow=map(part(map(body,joint),joint,angles[0],u),arm.elbow);
+   const tip=map(part(elbow,arm.elbow,angles[1],u),arm.tip);
+   waist.y-=Math.max(0,tip.y-(Y-8));
+  }
   const bones=g.arms.map((a,i)=>{
    const pivot=shoulder(i),start=map(body,pivot);
    const upper=layers[a.upper]=part(start,pivot,angles[2*i],u);
    const elbow=map(upper,a.elbow),fore=layers[a.fore]=part(elbow,a.elbow,angles[2*i+1],u);
-   return {start,elbow,hand:map(fore,a.hand),tip:map(fore,a.tip)};
+   const hand=map(fore,a.hand);
+   if(g.lance){
+    const axis=sub(pt(...g.lance.pivot),pt(...g.lance.tip));
+    const pull=rot(mul(axis,angles[3]*g.lance.retract*u/len(axis)),fore.angle);
+    layers.lance=part(add(hand,pull),g.lance.pivot,fore.angle,u);
+   }
+   return {start,elbow,hand,tip:map(layers.lance||fore,a.tip)};
   });
-  const cape=g.parts.cape.pivot,drag=(lag.body[0]-travel)*.18+(lag.offsetX-c.offsetX)*.002;
-  layers.cape=part(map(body,cape),cape,lean+drag*v.cloth/100,u);
-  if(g.parts.offhand){
-   const free=g.parts.offhand.pivot;
-   layers.offhand=part(map(body,free),free,lean+angles[2],u);
+  const drag=((lag.body[0]-travel)*.18+(lag.offsetX-c.offsetX)*.002)*v.cloth/100;
+  function attach(key,turn){
+   const pivot=g.parts[key]?.pivot;
+   if(pivot)layers[key]=part(map(body,pivot),pivot,lean+turn,u);
   }
-  const restFeet=b.feet.map(([x])=>pt(restHip.x+(x-g.waist[0])*u,Y));
-  const feet=[add(restFeet[0],pt(-step*v.step,-lift*8)),restFeet[1]];
+  attach('cape',drag);
+  attach('tail',drag*.36);
+  attach('backArm',angles[2]);
+  attach('offhand',angles[2]);
+  if(g.parts.guard){
+   attach('guard',angles[2]);
+   const shield=layers.guard;
+   // Lift the shield with the bracing arm so the lower corner clears the floor.
+   shield.at.y-=Math.max(0,map(shield,[221,967]).y-Y+4);
+   shield.at.x+=stroke*10;
+  }
+  if(g.gear)attach('gear',-angles[3]*1.64);
+  const restFeet=(b.feet||[]).map(([x])=>pt(restHip.x+(x-g.waist[0])*u,Y));
+  const feet=g.float?[]:[add(restFeet[0],pt(-step*v.step,-lift*8)),restFeet[1]];
   return {waist,restHip,layers,arms:bones,active,head:map(body,g.face),tip:bones[active].tip,
    grip:bones[active].hand,grips:bones.map(a=>a.hand),feet,restFeet,footLift:lift,scale:u,
    soles:b.feet,legPivot:g.waist};
