@@ -12,6 +12,7 @@ Canvas 2Dと素のJavaScript、HTML/CSS、Web Audioによる合成音、localSto
 | --- | --- |
 | `assets/game.js` | ラン状態、進行、戦闘の効果適用、画面・描画・入力、音声への要求。反撃は名前付き同期段階に整理済み。画面/描画/controllerは今後も段階的な抽出対象 |
 | `assets/encounters.js` / `enemy-motions.js` | 敵・階層・譜面・モーション定義 |
+| `assets/pixel-fx.js` | 本編・Dev・研究所の戦闘演出。親の拡大率と平行移動を含めて描画面の整数ピクセルに揃える。判定・時計・乱数を持たず、接点、軌跡、経過時間、確定した結果を受け取る。 |
 | `assets/combat-motion.js` | 本編の標準描画。音声時計に対応した着弾時刻、直前の判定・確定の遅れを受け、敵と主人公を同一時刻で描く。判定待ちは接触だけを示す。 |
 | `assets/motion-score.js` / `motion-poses.js` / `motion-paint.js` | 本編と研究所で共有する時間配分・姿勢・パーツ描画。[採用設定と共用する敵](MOTION_GUIDE.md)。比較・デバッグ表示の `motion-review.js` は研究所専用。 |
 | `assets/character-renderer.js` | 旧版・比較用描画先と代替表示の選択。world/local座標と重攻撃オーラの前後順を維持。時刻/姿勢/必要値を受け取り、戦闘状態・読込待ち・時計を所有しない |

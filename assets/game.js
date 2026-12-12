@@ -16,7 +16,7 @@ const MUSIC=window.ParryMusic;
 const VARIANT_MOTIONS=window.ParryEnemyMotions;
 // Adopted artwork and explicit comparison modes share one draw dispatcher.
 const artModes=window.ParryCharacterRenderer.modes(window.location?.search||'');
-const KEY_POSES=window.ParryCombatMotion;
+const KEY_POSES=window.ParryCombatMotion,FX=window.ParryPixelFX;
 const COMBAT_ART=window.ParryCombatArt,KNIGHT_PUPPET=window.ParryKnightPuppet,CHARACTER_RIG=window.ParryCharacterRig;
 const ILLUSTRATED_ENABLED=artModes.illustrated,COMBAT_ART_ENABLED=artModes.impact,CHARACTER_RIG_ENABLED=artModes.rework;
 if(COMBAT_ART_ENABLED)document.documentElement.dataset.parryArt='impact';
@@ -1544,11 +1544,15 @@ function updateFinalPhase(now){
  game.nextFloorHintAt=-99999;
  setMode('combat');
 }
-function showText(text,x,y,color='#fff',size=21){texts.push({text,x,y,t:performance.now(),life:850,color,size});if(texts.length>45)texts.shift()}
+function showText(text,x,y,color='#fff',size=21,channel){
+ if(channel)texts=texts.filter(a=>a.channel!==channel);
+ texts.push({text,x,y,t:performance.now(),life:850,color,size,channel});
+ if(texts.length>45)texts.shift();
+}
 function puff(x,y,color='#fff',count=16,power=1){for(let i=0;i<count;i++){const a=rand(0,Math.PI*2),v=rand(.6,3.7)*power;particles.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-rand(0,.6),color,life:rand(400,1100),max:1100,size:rand(1.4,4.1)})}if(particles.length>180)particles.splice(0,particles.length-180)}
 function feedback(label,color){
  game.feedback=label;game.feedbackAt=performance.now();
- if(game.tutorial||game.practice||!/^(JUST|PARRY|GUARD)/.test(label))showText(label,w*.5,h*.27,color,27);
+ if(game.tutorial||game.practice||!/^(JUST|PARRY|GUARD)/.test(label))showText(label,w*.5,h*.27,color,27,'judgement');
 }
 // Settle once, including the killing blow, before floor progression changes state.
 function finishParryRecovery(){
@@ -2393,65 +2397,19 @@ function heroAnchors(now,poseInput,s,x,y,lift,push,hurt){
 function drawHeroBehindFX(now,anchors,poseInput){
  const hasBolt=lvl('overcharge')>0&&(game.overchargeCount||0)>=2;
  const hasMask=hasRelic('duet_mask')&&!!game.relicMaskReady;
- if(hasBolt){
-  ctx.save();ctx.globalCompositeOperation='lighter';
-  for(let b=0;b<3;b++){
-   const seed=Math.floor(now/75)+b*17,baseX=anchors.footX+(b-1)*18*anchors.scale,startY=anchors.footY-12*anchors.scale;
-   const pts=[[baseX,startY]];let cx=baseX,cy=startY;
-   for(let seg=1;seg<=5;seg++){
-    const hash=Math.sin(seed*12.9898+seg*78.233)*43758.5453;
-    cx+=((hash-Math.floor(hash))-.5)*22*anchors.scale;
-    cy-=(18+(seg%2)*5)*anchors.scale;
-    pts.push([cx,cy]);
-   }
-   ctx.strokeStyle='#38d6ff';ctx.shadowColor='#00b7ff';ctx.shadowBlur=12;
-   ctx.lineWidth=3.2*anchors.scale;ctx.lineCap='round';ctx.lineJoin='miter';ctx.globalAlpha=.78;
-   ctx.beginPath();pts.forEach(([px,py],i)=>i?ctx.lineTo(px,py):ctx.moveTo(px,py));ctx.stroke();
-   ctx.strokeStyle='#e8fbff';ctx.lineWidth=1.3*anchors.scale;ctx.stroke();
-   if(pts[2]){
-    ctx.beginPath();ctx.moveTo(pts[2][0],pts[2][1]);
-    ctx.lineTo(pts[2][0]+(b%2?12:-12)*anchors.scale,pts[2][1]-11*anchors.scale);ctx.stroke();
-   }
-  }
-  ctx.restore();
- }
+ if(hasBolt)FX.bolt(ctx,anchors,now);
  if(hasMask&&anchors.illustrated&&window.ParryHeroPuppet){
   const cloneLayout={...anchors.layout,heroX:anchors.layout.heroX-22*anchors.layout.heroScale,ground:anchors.layout.ground-3*anchors.layout.heroScale};
   ctx.save();ctx.globalAlpha=.68+.12*Math.sin(now/220);
-  if('filter' in ctx)ctx.filter='brightness(0.30) sepia(1) hue-rotate(235deg) saturate(320%) drop-shadow(0 0 6px #9e47ff)';
+  if('filter' in ctx)ctx.filter='brightness(0.30) sepia(1) hue-rotate(235deg) saturate(320%)';
   window.ParryHeroPuppet.drawHero(ctx,{width:w,height:h,e:game.enemy,m:anchors.m,now:now-90,skin:visualSkin(),layout:cloneLayout,counterPhase:-1,counterTarget:null,pose:{...poseInput,lastStrikeKind:'guard'}});
   ctx.restore();
  }
 }
 function drawHeroFrontFX(now,anchors,ultActive){
- if(lvl('frost')>0&&game.frostWard){
-  const sx=anchors.shieldX+9*anchors.scale,sy=anchors.shieldY+2*anchors.scale,sw=18*anchors.scale,sh=38*anchors.scale;
-  ctx.save();ctx.translate(sx,sy);ctx.rotate((anchors.shieldAngle||0)-.08);ctx.globalCompositeOperation='lighter';
-  const hex=[[0,-sh],[sw*.95,-sh*.52],[sw*1.05,sh*.42],[0,sh],[-sw*.65,sh*.48],[-sw*.65,-sh*.52]];
-  const iceGrad=ctx.createLinearGradient(-sw,-sh,sw,sh);
-  iceGrad.addColorStop(0,'rgba(185,248,255,.46)');iceGrad.addColorStop(.5,'rgba(95,215,255,.24)');iceGrad.addColorStop(1,'rgba(210,252,255,.52)');
-  ctx.fillStyle=iceGrad;ctx.strokeStyle='#d6fbff';ctx.shadowColor='#5ce1ff';ctx.shadowBlur=12;ctx.lineWidth=2*anchors.scale;
-  ctx.beginPath();hex.forEach(([px,py],i)=>i?ctx.lineTo(px,py):ctx.moveTo(px,py));ctx.closePath();ctx.fill();ctx.stroke();
-  ctx.strokeStyle='rgba(235,254,255,.65)';ctx.lineWidth=1.1*anchors.scale;
-  ctx.beginPath();ctx.moveTo(0,-sh);ctx.lineTo(sw*.25,0);ctx.lineTo(0,sh);
-  ctx.moveTo(-sw*.65,-sh*.52);ctx.lineTo(sw*1.05,sh*.42);
-  ctx.moveTo(sw*.95,-sh*.52);ctx.lineTo(-sw*.65,sh*.48);ctx.stroke();
-  ctx.restore();
- }
- // 案C：蒼白臨界待機刀身オーラ（次のパリィまたはJUSTパリィで奥義発動可能な時、切り出し刀身が蒼白く発光）
- if(['combat','phase'].includes(game.mode)&&!ultActive&&(game.charge||0)>=5&&anchors.grip&&anchors.tip){
-  ctx.save();ctx.globalCompositeOperation='lighter';
-  const color='#9ef6ff';
-  ctx.strokeStyle=color;ctx.shadowColor=color;ctx.shadowBlur=16;
-  ctx.lineWidth=(4.5+1.5*Math.sin(now/120))*anchors.scale;ctx.lineCap='round';
-  ctx.beginPath();ctx.moveTo(anchors.grip.x,anchors.grip.y);ctx.lineTo(anchors.tip.x,anchors.tip.y);ctx.stroke();
-  for(let i=0;i<4;i++){
-   const t=((now/260+i*.25)%1);
-   const sx=anchors.grip.x+(anchors.tip.x-anchors.grip.x)*t+Math.sin(now/60+i)*4;
-   const sy=anchors.grip.y+(anchors.tip.y-anchors.grip.y)*t+Math.cos(now/60+i)*4;
-   ctx.fillStyle='#ffffff';ctx.beginPath();ctx.arc(sx,sy,2.2*anchors.scale,0,Math.PI*2);ctx.fill();
-  }
-  ctx.restore();
+ if(lvl('frost')>0&&game.frostWard)FX.frost(ctx,anchors);
+ if(['combat','phase'].includes(game.mode)&&!ultActive&&game.charge>=5&&anchors.grip&&anchors.tip){
+  FX.charged(ctx,anchors,now);
  }
  if(['combat','phase','victory'].includes(game.mode)){
   const charge=ultActive?7:(game.charge||0),isMax=charge>=6;
@@ -2484,16 +2442,13 @@ function hero(now,frame){
  const hurt=clamp(1-(now-(game.lastDamageAt||-99999))/250,0,1);
  const contact=splitContact()?attackPresentation.contact:null,impactAt=contact?.at??game.lastImpactAt,visibleKind=contact?(contact.result||'contact'):game.lastStrikeKind;
  const age=now-(impactAt??-99999),push=(age>=0&&age<160&&(contact||game.lastStrikeKind!=='miss')?Math.sin(Math.PI*age/160):0)*(contact?(contact.guard?.75:.45):(game.lastStrikeKind==='just'?1:game.lastStrikeKind==='guard'?.75:.45));
- const ultActive=(now-(game.lastUltimateAt??-99999))>=0&&(now-(game.lastUltimateAt??-99999))<520;
+ const ultActive=ultimateAge(now)>=0;
  const poseInput={lift,heldLift,push,action,hurt,guardHeld:game.guardHeld,lastStrikeKind:visibleKind,lastImpactAt:impactAt};
  const anchors=frame?(lastHeroAnchors=KEY_POSES.anchors(frame,poseInput)):heroAnchors(now,poseInput,s,x,y,lift,push,hurt);
  drawHeroBehindFX(now,anchors,poseInput);
  const hasFort=lvl('fortitude')>0&&!!game.fortitudeReady;
  ctx.save();
- if(hasFort&&'filter' in ctx){
-  const pulse=(.8+.2*Math.sin(now/180)).toFixed(2);
-  ctx.filter=`drop-shadow(0 0 4px rgba(255,190,70,${pulse})) drop-shadow(0 0 10px rgba(235,105,15,${pulse}))`;
- }
+ if(hasFort)FX.fortitude(ctx,anchors,now);
  const tint=PR.extraEnabled(permanent,'slashTint')?PR.extraOption(permanent,'slashTint'):null;
  if(frame)KEY_POSES.hero(ctx,frame,tint,!ultActive);
  let drawn=!!frame||characterRenderer.heroWorld(ctx,{illustrated:useIllustratedArt()&&!game.artFallback,legacy:legacyVisualEnabled()},
@@ -2529,25 +2484,7 @@ function hero(now,frame){
  drawHeroFrontFX(now,anchors,ultActive);
 }
 function drawHeavyAuraC(ax,ay,groundY,ew,eh,scale,charge,p,now,front){
- if(charge<=.02&&p<=.01)return;
- const intensity=Math.min(1,charge*1.15+p*.9);
- ctx.save();ctx.globalCompositeOperation='lighter';
- if(!front){
-  const rx=ew*(1.38-charge*.34),ry=10*scale;
-  ctx.strokeStyle='#ff5577';ctx.shadowColor='#ff3b6b';ctx.shadowBlur=14;
-  ctx.lineWidth=2.6*scale;ctx.globalAlpha=intensity*.88;
-  ctx.beginPath();ctx.ellipse(ax,groundY+2,rx,ry,0,0,Math.PI*2);ctx.stroke();
-  ctx.strokeStyle='#ffc2d1';ctx.lineWidth=1.4*scale;ctx.globalAlpha=intensity*.65;
-  ctx.beginPath();ctx.ellipse(ax,groundY+2,rx*.72,ry*.72,0,0,Math.PI*2);ctx.stroke();
- }else{
-  for(let k=0;k<3;k++){
-   const phase=(charge*.85+k*.33+now/1400)%1,r=Math.max(10,(1-phase)*eh*.68);
-   ctx.strokeStyle=k===0?'#ffc2d1':'#ff3b6b';ctx.shadowColor='#ff3b6b';ctx.shadowBlur=12;
-   ctx.lineWidth=(1.6+phase*1.8)*scale;ctx.globalAlpha=intensity*Math.sin(phase*Math.PI)*.85;
-   ctx.beginPath();ctx.arc(ax,ay-eh*.52,r,0,Math.PI*2);ctx.stroke();
-  }
- }
- ctx.restore();
+ FX.heavy(ctx,{x:ax,y:ay,width:ew,height:eh,scale,charge,swing:p,now,front});
 }
 function drawSampledHeavyAura(sampled,e,now,front){
  if(!sampled)return;
@@ -2752,73 +2689,32 @@ function triggerClashFX(kind,at,enemyKind){
  else if(kind==='parry')puff(x,y,'#9fcbff',15,1.05);
  else if(kind==='miss')puff(x,y,'#db718b',9,.55);
 }
+function effectClarity(now){
+ // A late input can still be pending at contact. Only fade for a different attack.
+ if(game.mode!=='combat'||!game.enemy||game.attackAt<=now)return 1;
+ const cueLead=motionFor(game.enemy).swing;
+ return clamp((game.attackAt-now-cueLead+65)/100,0,1);
+}
 function drawClashFX(now){
  if(!clashFX)return;
- const age=now-clashFX.at;if(age<0||age>255)return;
- const just=clashFX.kind==='just',normal=clashFX.kind==='parry',miss=clashFX.kind==='miss';
- const {x,y,scale:base}=clashPosition();
- const energy=just?Math.min(1.55,1+(clashFX.combo||0)*.018):1;
- const color=just?'#b8f6ff':normal?'#96cdff':miss?'#cf667f':'#d5bb8b';
- // If the next windup has begun, fade away instead of masking a readable attack.
- const cueLead=game.enemy?motionFor(game.enemy).swing:180;
- const untilNext=game.mode==='combat'?game.attackAt-now:99999;
- const clarity=clamp((untilNext-cueLead+65)/100,0,1);
- const fade=(1-clamp(age/(just?255:175),0,1))*(just?1:normal?.82:.47)*clarity;
- if(fade<=0)return;
- ctx.save();ctx.globalCompositeOperation='lighter';ctx.lineCap='round';
- // White-blue center pop, horizontal lens flare, and two expanding circular shockwaves.
- if(just&&age<110){
-  const a=fade*(1-clamp(age/110,0,1))*.6;
-  const glow=ctx.createRadialGradient(x,y,1,x,y,Math.max(w,h)*.55);
-  glow.addColorStop(0,'rgba(224,251,255,.44)');glow.addColorStop(.25,'rgba(66,204,255,.15)');glow.addColorStop(1,'rgba(35,108,255,0)');
-  ctx.globalAlpha=a;ctx.fillStyle=glow;ctx.fillRect(0,0,w,h);
- }
- ctx.globalAlpha=fade;
- const rings=just?2:normal?1:0;
- for(let i=0;i<rings;i++){
-  const t=clamp((age-i*33)/(just?220:165),0,1);if(age<i*33)continue;
-  const radius=(10+t*(just?Math.min(w,h)*.66:Math.min(w,h)*.35))*energy;
-  ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);
-  ctx.strokeStyle=i===0?color:'#7c86ff';ctx.lineWidth=(just?4.6:2.8)*(1-t)*base;
-  ctx.shadowBlur=just?14:7;ctx.shadowColor=color;ctx.globalAlpha=fade*(1-t)*(.72-i*.22);ctx.stroke();
- }
- ctx.shadowBlur=0;
- const n=just?20:normal?11:5;
- for(let i=0;i<n;i++){
-  const a=i*2.399963+(.12*i),distance=(9+age*(just?.34:.19))*(.62+(i%7)*.105)*energy;
-  const dx=Math.cos(a),dy=Math.sin(a);
-  const len=(just?18:9)*(1-clamp(age/220,0,1))*(.55+(i%4)*.2);
-  ctx.globalAlpha=fade*(just?.9:.68);ctx.strokeStyle=i%5===0?'#ffffff':color;ctx.lineWidth=(just?2.3:1.4)*base;
-  ctx.beginPath();ctx.moveTo(x+dx*distance,y+dy*distance);ctx.lineTo(x+dx*(distance+len),y+dy*(distance+len));ctx.stroke();
- }
- ctx.restore();
+ const age=now-clashFX.at;
+ const delay=clashFX.kind==='contact'?0:Math.max(0,game.lastHitAt-clashFX.at);
+ if(age<0||age>=delay+234)return;
+ FX.clash(ctx,{...clashPosition(),kind:clashFX.kind,age,delay,energy:1+clashFX.combo*.018,
+  clarity:effectClarity(now),flash:preferences.flash});
 }
 
-function drawUltimateFX(now,frame){
- // 案C：刹那暗転・一閃（空間断裂）＋十字フレア＋衝撃波リング
- const age=now-(game.lastUltimateAt??-99999);
- if(age<0||age>520)return;
- const p=clamp(age/520,0,1),alpha=1-p;
+function ultimateAge(now){
+ // A new impact takes priority, even if the previous ultimate is still fading.
+ const start=game.lastUltimateAt??-99999,age=now-start;
+ return age>=0&&age<520&&!(clashFX?.at>start)?age:-1;
+}
+function drawUltimateFX(now,frame,age){
  const scale=lastHeroAnchors?.scale||(Math.min(w/550,h/470)*1.23);
  const gripX=lastHeroAnchors?.grip?.x??(w*.28);
  const m=game.enemy?motionFor(game.enemy):undefined;
  const target=frame?frame.l.world(frame.target):(useIllustratedArt()&&!game.artFallback&&game.enemy&&KNIGHT_PUPPET?.counterTarget?.({e:game.enemy,m,now,width:w,height:h,attackAt:game.attackAt,attackSpan:game.attackSpan||1900,lastImpactAt:game.lastImpactAt,lastDeflectAt:game.lastDeflectAt,lastStrikeKind:game.lastStrikeKind}))||{x:w*.72,y:h*.58};
- ctx.save();ctx.globalCompositeOperation='lighter';ctx.lineCap='round';
- // Outer cyan glow line
- ctx.strokeStyle='#5ce1ff';ctx.shadowColor='#38d6ff';ctx.shadowBlur=28;
- ctx.lineWidth=(14*Math.pow(1-p,1.3))*scale;ctx.globalAlpha=alpha;
- ctx.beginPath();ctx.moveTo(gripX-28,target.y+20);ctx.lineTo(w-10,target.y-26);ctx.stroke();
- // Crisp white-hot core slash line
- ctx.strokeStyle='#ffffff';ctx.lineWidth=(4.5*Math.pow(1-p,1.5))*scale;
- ctx.beginPath();ctx.moveTo(gripX-28,target.y+20);ctx.lineTo(w-10,target.y-26);ctx.stroke();
- // Impact cross-star at enemy center
- const starLen=(58*(1-p*.5))*scale;
- ctx.strokeStyle='#e8fdff';ctx.lineWidth=(3.2*(1-p))*scale;
- ctx.beginPath();ctx.moveTo(target.x-starLen*.35,target.y-starLen);ctx.lineTo(target.x+starLen*.35,target.y+starLen);ctx.stroke();
- // Expanding shock ring
- ctx.strokeStyle='#9ef6ff';ctx.lineWidth=3.2*(1-p);
- ctx.beginPath();ctx.arc(target.x,target.y,18+p*140,0,Math.PI*2);ctx.stroke();
- ctx.restore();
+ FX.ultimate(ctx,{target,age,scale,width:w,gripX,clarity:effectClarity(now)});
 }
 function combatPoseTime(now){
  // Freeze *only the character poses* for 40ms, never game time, BGM or attack scheduling.
@@ -2834,20 +2730,7 @@ function drawFinalPhase(now){
  ctx.save();
  if(game.phaseStage==='rumble'){
   const progress=clamp((now-game.phaseStartedAt)/FINAL_PHASE_RUMBLE_MS,0,1);
-  const glow=ctx.createRadialGradient(cx,cy,4,cx,cy,Math.max(w,h)*.60);
-  glow.addColorStop(0,'#cf80e34a');glow.addColorStop(1,'#a25bbc00');
-  ctx.fillStyle=glow;ctx.fillRect(0,0,w,h);
-  // Swelling waves and flickering fragments convey the rumble without text.
-  for(let k=0;k<3;k++){
-   ctx.beginPath();ctx.arc(cx,cy,(24+progress*100+k*34)*Math.min(w/550,h/470),0,Math.PI*2);
-   ctx.strokeStyle=k===0?'#e9b9fd9c':'#b478d35e';
-   ctx.lineWidth=3+k;ctx.stroke();
-  }
-  for(let k=0;k<9;k++){
-   const a=k*2.39996+now*.0006;
-   const radius=24+progress*70+(k%3)*18;
-   round(cx+Math.cos(a)*radius,cy+Math.sin(a)*radius,2+(k%3),'#ecd0ffad');
-  }
+  FX.phase(ctx,cx,cy,Math.min(w/550,h/470),now,progress);
  }else if(game.phaseStage==='countin'){
   // The 4 clicks are audible; no numeric HUD, prompts, or full-screen cover.
   const startAt=score.active?scoreToPerf(score.origin):game.phaseCountStartAt;
@@ -2855,12 +2738,8 @@ function drawFinalPhase(now){
   const beatFraction=((beatPosition%1)+1)%1;
   const pulse=beatPosition>=0?Math.max(0,1-beatFraction*2):0;
   const titleSize=Math.min(38,w*.087)+2*pulse;
-  ctx.shadowColor='#e3b3ff';ctx.shadowBlur=10+12*pulse;
   textDraw('第二楽章',w*.5,h*.35,titleSize,'#fff0ff');
-  ctx.shadowBlur=0;
-  // A quiet pulse around the boss is a musical accent, not a blocking overlay.
-  ctx.beginPath();ctx.arc(cx,cy,24+10*pulse,0,Math.PI*2);
-  ctx.strokeStyle='#d8b2fa88';ctx.lineWidth=2+pulse;ctx.stroke();
+  FX.phase(ctx,cx,cy,Math.min(w/550,h/470),now,pulse*.23);
  }
  ctx.restore();
 }
@@ -2893,16 +2772,17 @@ function drawComboGlow(now,frame){
 function drawScreen(now){ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);ctx.save();if(shake>0){const sx=rand(-shake,shake),sy=rand(-shake,shake);if(preferences.shake)ctx.translate(sx,sy);}drawBackground(now);
  if(game.mode==='combat'&&!game.practice){ctx.save();ctx.globalAlpha=.035;ctx.fillStyle=currentZone().accent;ctx.fillRect(0,0,w,h*.72);ctx.restore()}
  if(game.artLoading){ctx.restore();textDraw('立ち絵を読み込み中…',w*.5,h*.5,Math.min(20,w*.05),'#cfdff5');return;}
- const ultAge=now-(game.lastUltimateAt??-99999);
+ const ultAge=ultimateAge(now);
  if(preferences.flash&&ultAge>=0&&ultAge<260){ctx.save();ctx.fillStyle=`rgba(3,6,18,${.72*(1-ultAge/260)})`;ctx.fillRect(0,0,w,h);ctx.restore();}
  // One sample for both actors. B/B+ already hold contact on the score clock.
  const frame=useKeyPoses()?KEY_POSES.frame({enemy:game.enemy,now,width:w,height:h,skin:visualSkin(),
   attackAt:game.attackAt,span:game.attackSpan,beat:score.beat*1000,
   opening:attackPresentation.opening,previous:attackPresentation.previous}):null;
  const poseTime=frame?now:combatPoseTime(now);
- enemy(poseTime,frame);drawComboGlow(poseTime,frame);hero(poseTime,frame);ctx.restore();
- if(ultAge<0||ultAge>=520)drawClashFX(now);
- drawUltimateFX(now,frame);
+ enemy(poseTime,frame);drawComboGlow(poseTime,frame);hero(poseTime,frame);
+ if(ultAge<0)drawClashFX(now);
+ else drawUltimateFX(now,frame,ultAge);
+ ctx.restore();
  const boss=game.enemy?.boss;
  if(game.mode==='combat'&&game.nextFloorHint&&now-game.nextFloorHintAt<1300){
   ctx.globalAlpha=clamp(1-(now-game.nextFloorHintAt-500)/800,0,1);
@@ -2911,8 +2791,15 @@ function drawScreen(now){ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h
  if(game.mode==='phase')drawFinalPhase(now);
  if(game.mode==='victory'){textDraw(game.finalClear?'TOWER CONQUERED':game.daily&&game.floor===Daily.FLOORS?'TRIAL CLEARED':'FLOOR CLEARED',w*.5,h*.26,Math.min(34,w*.075),'#ffe3ad');}
  if(preferences.flash&&flash>0){ctx.globalAlpha=flash*.18;ctx.fillStyle=flashColor;ctx.fillRect(0,0,w,h);ctx.globalAlpha=1}
- for(const p of particles){ctx.globalAlpha=clamp(p.life/p.max,0,1);round(p.x,p.y,p.size,p.color)}ctx.globalAlpha=1;
- for(const a of texts){const age=now-a.t,alpha=clamp(1-age/a.life,0,1);ctx.globalAlpha=alpha;ctx.shadowColor=a.color;ctx.shadowBlur=8;textDraw(a.text,a.x,a.y-age*.043,a.size,a.color);ctx.shadowBlur=0}ctx.globalAlpha=1;
+ FX.debris(ctx,particles,Math.min(w/574,h/360));
+ for(const a of texts){
+  const age=now-a.t;
+  ctx.globalAlpha=clamp(1-age/a.life,0,1);
+  const x=Math.round(a.x),y=Math.round(a.y-Math.floor(age/38)*1.65);
+  textDraw(a.text,x+1,y+2,a.size,'#100e1a');
+  textDraw(a.text,x,y,a.size,a.color);
+ }
+ ctx.globalAlpha=1;
 }
 function attackCues(now,beat,at,motion){
  const cues=attackPresentation.cues,key=score.theme+':'+beat;

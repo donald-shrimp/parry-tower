@@ -201,8 +201,12 @@
       "file": "character-knight.js"
     },
     {
+      "file": "pixel-fx.js"
+    },
+    {
       "file": "combat-art.js",
       "after": [
+        "pixel-fx.js",
         "character-art.js",
         "character-ready.js",
         "character-knight.js"

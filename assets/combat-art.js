@@ -22,6 +22,12 @@
   const angle=Math.atan2(dy,dx)-.35,height=(just?78:49)*scale,depth=(just?29:18)*scale,opacity=(just?.72:.64)*fade;
   const offset=depth+8*scale*(1-smooth((phase-.30)/.12));
   const position={x:target.x-Math.cos(angle)*offset,y:target.y-Math.sin(angle)*offset};
+  const geometry={position,tip:{x:position.x+Math.cos(angle)*depth,y:position.y+Math.sin(angle)*depth},target,opacity,size:{height,depth}};
+  // Standalone studio pages keep their original vector reference.
+  if(root.ParryPixelFX){
+   root.ParryPixelFX.slash(ctx,{kind,phase,origin,target,scale,tint},geometry);
+   return geometry;
+  }
   ctx.save();ctx.translate(position.x,position.y);ctx.rotate(angle);ctx.lineCap='round';
   ctx.globalAlpha*=opacity;ctx.fillStyle=tint?.fill||'#efffff';ctx.shadowColor=tint?.glow||'#528dff';ctx.shadowBlur=(just?12:8)*scale;
   ctx.beginPath();ctx.moveTo(-depth,-height);
@@ -36,12 +42,13 @@
    ctx.save();ctx.globalAlpha*=(just?.65:.45)*hit;ctx.strokeStyle=tint?.edge||(just?'#d4fcff':'#c2dcff');ctx.lineWidth=(just?3:2)*scale;ctx.lineCap='round';
    ctx.beginPath();ctx.moveTo(target.x-12*scale,target.y-22*scale);ctx.lineTo(target.x+12*scale,target.y+22*scale);ctx.stroke();ctx.restore();
   }
-  return {position,tip:{x:position.x+Math.cos(angle)*depth,y:position.y+Math.sin(angle)*depth},target,opacity,size:{height,depth}};
+  return geometry;
  }
  // Pure cosmetic drawing: fixed counts and time-based paths keep combat RNG untouched.
  function comboAura(ctx,{now=0,combo=0,x=0,y=0,scale=1}){
   if(![now,combo,x,y,scale].every(Number.isFinite)||scale<=0)return false;
   const tier=combo>=50?3:combo>=25?2:combo>=10?1:0;if(!tier)return false;
+  if(root.ParryPixelFX){root.ParryPixelFX.combo(ctx,{now,x,y,scale},tier);return {tier,count:4+tier*3};}
   const alpha=ctx.globalAlpha,color=['','#92dfff','#bc9dff','#ffe49b'][tier],pulse=.5+.5*Math.sin(now/220);
   ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);ctx.strokeStyle=color;ctx.fillStyle=color;ctx.shadowColor=color;ctx.shadowBlur=5;
   ctx.globalAlpha*=.18+tier*.035;ctx.lineWidth=1.1+tier*.3;ctx.beginPath();ctx.ellipse(0,1,37+tier*6+pulse*2,5+tier,0,0,Math.PI*2);ctx.stroke();
@@ -54,6 +61,7 @@
  }
  function rareAura(ctx,{e,now=0,x=0,y=0,scale=1,height=140,width=46},front=false){
   if(!e?.rare)return false;
+  if(root.ParryPixelFX){root.ParryPixelFX.rare(ctx,{now,x,y,scale,height,width},front);return true;}
   const phase=now/1000,alpha=ctx.globalAlpha;ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);
   if(!front){
    ctx.shadowColor='#ffe2a0';ctx.shadowBlur=16*scale;ctx.fillStyle='#ffe3a1';ctx.globalAlpha=alpha*(.12+.025*Math.sin(phase*2));
@@ -75,6 +83,7 @@
  // Draw the dark wisps behind the art and sparse embers after it.
  function eliteAura(ctx,{e,now=0,x=0,y=0,scale=1,height=140,width=46},front=false){
   if(!e?.elite)return false;
+  if(root.ParryPixelFX){root.ParryPixelFX.elite(ctx,{now,x,y,scale,height,width},front);return true;}
   const phase=now/1000,pulse=.88+.12*Math.sin(phase*2.4);
   ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);
   if(!front){

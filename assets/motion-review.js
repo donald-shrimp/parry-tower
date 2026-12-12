@@ -42,35 +42,6 @@
   return a;
  }
  const background=backdrop();
- function impact(c,q,s,flags){
-  const age=q.age-s.delay;
-  const just=q.kind==='just',t=q.age/135,at=q.anchor;
-  if(t<1){
-   c.save();c.globalAlpha=1-t;
-   for(let i=0;i<10;i++){
-    const a=i*2.4,r=(15+i%4*9)*Math.sqrt(t);
-    const p=k=>add(at,pt(k*Math.cos(a),k*Math.sin(a)+16*t*t));
-    line(c,[p(r*.57),p(r+3)],i%2?'#fff5ca':'#ffa851',1.6);
-   }
-   c.restore();
-  }
-  if(age>=0&&age<160&&q.kind!=='miss'){
-   const u=age/160;c.save();c.globalAlpha=.85*(1-u);
-   circle(c,at,8+u*(just?55:24),just?'#b8f6ff':'#ffdea3');
-   if(just){
-    circle(c,at,5+u*39,'#eefcff');
-    if(flags.flash&&age<48){
-     const r=34*(1-age/48);
-     line(c,[pt(at.x-r,at.y),pt(at.x,at.y-4),pt(at.x+2*r,at.y),pt(at.x,at.y+4)],'#fffde0',1,true);
-    }
-   }
-   c.restore();
-  }
-  if(t<1&&q.enemy.layers&&q.enemy.feet.length){
-   const foot=q.enemy.layers.lobe?pt(q.enemy.feet[0].x,Y):q.enemy.feet[0];
-   for(let i=0;i<7;i++)circle(c,add(foot,pt((i-4)*10*t,-(i%3+1)*5*Math.sin(t*3))),2*(1-t),'#bfb6a782',true);
-  }
- }
  const probe=document.createElement('canvas');probe.width=W;probe.height=HEIGHT;
  const pc=probe.getContext('2d',{willReadFrequently:true});
  function bounds(q,which){
@@ -135,7 +106,8 @@
   draw(c,q,fx);
   if(aura)ParryCombatArt.rareAura(c,aura,true);
   if(fx&&!A){
-   impact(c,q,s,flags);
+   root.MotionPaint.dust(c,s,q,v,mode);
+   root.ParryPixelFX.clash(c,{...q.anchor,scale:M.heroScale,age:q.age,delay:s.delay,kind:q.kind,flash:flags.flash});
    if(q.counter>0&&q.counter<1)ParryCombatArt.counterSlash(c,{
     kind:q.kind,phase:.3+q.counter*.84,origin:q.hero.waist,target:between(q.enemy.waist,q.enemy.head,.58),scale:.68
    });

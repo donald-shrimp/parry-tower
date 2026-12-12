@@ -277,6 +277,10 @@
  }
  // Join successive *drawn* keys along the change in blade direction.
  // This arc only paints the smear. No intermediate limbs are rendered.
+ function paintTrail(c,points,color,width,fill=false){
+  if(root.ParryPixelFX)root.ParryPixelFX.path(c,points,color,fill);
+  else line(c,points,color,width,fill);
+ }
  function slash(c,a,b,u){
   const left=sub(a.tip,a.hand),right=sub(b.tip,b.hand),angle=M.dir(left);
   const delta=M.dir(right)-angle,turn=Math.atan2(Math.sin(delta),Math.cos(delta));
@@ -289,9 +293,9 @@
    glint.push(between(tip,h,.036*Math.sin(Math.PI*t)));
   }
   c.save();c.globalAlpha*=u;
-  line(c,[...rim,...inner.reverse()],'#ffc064',1,true);
-  line(c,glint,'#ffe19e',2);
-  line(c,rim,'#fffada',1.3);c.restore();
+  paintTrail(c,[...rim,...inner.reverse()],'#ffc064',1,true);
+  paintTrail(c,glint,'#ffe19e',2);
+  paintTrail(c,rim,'#fffada',1.3);c.restore();
  }
  function ribbon(c,frames,which,smear,keyed=false){
   const f=frames.map(r=>r[which]),ink=which==='enemy'?'#ffc773':'#91ddff';
@@ -302,11 +306,17 @@
    if(keyed){if(d>8)slash(c,a,b,u);continue;}
    c.save();c.globalAlpha*=Math.min(.62,d/22)*u;
    const edge=r=>1-(smear?.49:.27)*Math.sin(r*Math.PI*.62);
-   line(c,[between(a.hand,a.tip,edge(prev)),a.tip,b.tip,between(b.hand,b.tip,edge(u))],ink,1,true);
-   line(c,[a.tip,b.tip],'#fff6cc',smear?2:1);
-   if(smear)line(c,[between(a.hand,a.tip,.93-prev*.15),between(b.hand,b.tip,.93-u*.15)],'#fff5e7',1.6);
+   paintTrail(c,[between(a.hand,a.tip,edge(prev)),a.tip,b.tip,between(b.hand,b.tip,edge(u))],ink,1,true);
+   paintTrail(c,[a.tip,b.tip],'#fff6cc',smear?2:1);
+   if(smear)paintTrail(c,[between(a.hand,a.tip,.93-prev*.15),between(b.hand,b.tip,.93-u*.15)],'#fff5e7',1.6);
    c.restore();
   }
  }
- root.MotionPaint={prepare,draw,shadow,ribbon,line};
+ function dust(c,s,q,v,mode){
+  if(!q.enemy.feet.length||!(q.age>=0&&q.age<156))return;
+  // The dust stays at the planted foot even when a parry sends the enemy back.
+  const foot=M.sample(s,q.last,v,mode).enemy.feet[0];
+  root.ParryPixelFX.dust(c,{x:foot.x,y:Y},q.age);
+ }
+ root.MotionPaint={prepare,draw,shadow,ribbon,line,dust};
 })(globalThis,MotionScore,MotionPoses,ParryEnemyPuppet,ParryHeroPuppet);
