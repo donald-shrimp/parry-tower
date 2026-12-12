@@ -99,10 +99,24 @@ test('alternating blades pass through one shared guard and never draw a trail ac
   }
  }
 });
-test('slime compresses against the floor, rises and releases its attached lobe',()=>{
+test('slime covers the gap with its body and bunches up against the shield',()=>{
  const s=S.score({id:'slime'}),g=E.specs.slime,at=t=>M.sample(s,t,v,'B').enemy;
- assert.ok(at(-150).layers.body.sy<.7&&at(-33).layers.body.sy>1.15);
- assert.ok(at(-33).layers.lobe.sx<1&&at(0).layers.lobe.sx>1.3);
+ const loaded=at(-150),hit=at(0);
+ assert.ok(loaded.layers.body.sy<.65&&at(-12).layers.body.sy<.9&&hit.layers.body.sy>1.15);
+ assert.ok(hit.layers.lobe.sx<.6);
+ // The centre travels at least as far as the leading edge. The final
+ // drawing must not bridge a stationary body to the shield with a long tip.
+ const travel=loaded.waist.x-hit.waist.x;
+ assert.ok(travel>180&&travel>=loaded.tip.x-hit.tip.x);
+ assert.ok(hit.head.x-hit.tip.x<45);
+ for(const fps of [30,60,120]){
+  let previous=hit.waist.x;
+  for(let n=1;n*1000/fps<v.swing;n++){
+   const x=at(-n*1000/fps).waist.x;
+   assert.ok(x>previous);
+   previous=x;
+  }
+ }
  for(let t=s.start;t<s.end;t+=5){
   const e=at(t);
   for(const foot of e.feet)close(foot.y,M.Y);
@@ -170,10 +184,10 @@ test('new B poses at 30, 60 and 120 Hz keep the contact grid and suppress early 
   }
  }
 });
-test('the three thrusts carry both feet through the cut, with the old poses available unchanged',()=>{
+test('horizontal travel translates the entire figure without changing the hit or the other actors',()=>{
  for(const id of S.ids)for(const result of results){
   const options={id,result,sequence:'chart'},on=S.score(options),off=S.score({...options,slide:false});
-  const distances={dirgekeeper:[32,18],timewarden:[42,26],rogue:[57,32]}[id]||[0,0];
+  const distances={dirgekeeper:[55,33],timewarden:[72,45],rogue:[92,55],slime:[109,74]}[id]||[0,0];
   assert.deepEqual(on.hits,off.hits);
   const back=M.sample(off,off.start,v,'B').enemy.feet[1];
   for(const [index,hit] of on.hits.entries()){
@@ -200,10 +214,27 @@ test('the three thrusts carry both feet through the cut, with the old poses avai
   }
  }
 });
+test('shortening the step preserves shield clearance and a long step leaves room for the cape',()=>{
+ for(const id of ['slime','dirgekeeper','timewarden','rogue']){
+  const s=S.score({id,slide:false,sequence:'chart'});
+  for(const hip of [50,100,135])for(const hit of s.hits){
+   const tune={...v,hip,lean:hip,step:0,transfer:50};
+   const before=M.sample(s,hit-.01,tune,'B'),impact=M.sample(s,hit,tune,'B');
+   assert.ok(before.enemy.tip.x-before.anchor.x>6);
+   close(distance(impact.enemy.tip,impact.hero.contact),0);
+  }
+ }
+ const s=S.score({id:'timewarden'}),tune={...v,step:32,transfer:125};
+ const back=t=>M.sample(s,-95,t,'B').enemy.waist.x;
+ close(back(tune),back(v),1);
+});
 test('stage motion carries a held drawing horizontally between keys and back without drifting',()=>{
- for(const id of ['dirgekeeper','timewarden','rogue']){
+ for(const id of ['dirgekeeper','timewarden','rogue','slime']){
   const s=S.score({id,sequence:'chart'}),at=t=>M.sample(s,t,v,'B');
-  close(at(s.start).offsetX,0);
+  const rest=id==='slime'?50:0;
+  close(at(s.start).offsetX,rest);
+  const k=S.keys(s,v,0,'B');
+  close(at(-k.swing-k.hold).offsetX,at(-k.swing).offsetX);
   for(const hit of s.hits){
    const a=at(hit-17),b=at(hit-5);
    assert.deepEqual(a.body,b.body);
@@ -215,10 +246,11 @@ test('stage motion carries a held drawing horizontally between keys and back wit
     close(p.x-before[i].x,dx);close(p.y,before[i].y);
    }
    if(id==='rogue')close(a.enemy.layers.cape.at.x+dx,b.enemy.layers.cape.at.x);
+   else if(id==='slime')close(a.enemy.layers.lobe.at.x+dx,b.enemy.layers.lobe.at.x);
    else close(a.enemy.hem,b.enemy.hem);
    close(at(hit).offsetX,0);close(at(hit+33).offsetX,0);
   }
-  close(at(s.end).offsetX,0);
+  close(at(s.end).offsetX,rest);
  }
 });
 test('new B poses preserve painted grips, grounded feet and mirrored recoil at different tempos',()=>{

@@ -110,15 +110,15 @@
    step:[.18,0,-.04,-.09,.08,.58,.96],drive:[.95,4,-.06,-.09,.68,1,0]},
   ironwarden:{hold:1,high:[-.42,-5,.08,.16,0,0,0],link:[.33,2,.04,.07,.34,1,0],land:.52,
    step:[.12,0,.06,.13,.16,.55,.92],pass:[.64,4,-.03,-.065,.38,1,0],drive:[.89,6,-.09,-.17,.49,1,0]},
-  dirgekeeper:{slide:{full:32,short:18},hold:1.85,high:[-.54,8,.015,-.01,0,0,0],link:[.08,8,.01,.005,.34,1,0],land:.61,
+  dirgekeeper:{slide:{full:55,short:33},hold:1.85,high:[-.54,8,.015,-.01,0,0,0],link:[.08,8,.01,.005,.34,1,0],land:.61,
    step:[.06,9,.015,-.005,.34,.4,.46],pass:[.31,7,.025,.04,.38,1,0],drive:[.55,4,.055,.09,.49,1,0]},
-  timewarden:{slide:{full:42,short:26},hold:1.55,high:[-.52,8,.015,-.19,0,0,0],link:[-.15,7,.01,-.19,.34,1,0],land:.57,
+  timewarden:{slide:{full:72,short:45,stepReserve:1.5},hold:1.55,high:[-.52,8,.015,-.19,0,0,0],link:[-.15,7,.01,-.19,.34,1,0],land:.57,
    step:[-.32,9,-.04,-.17,.16,.65,.8],pass:[.09,8,-.065,-.17,.38,1,0],drive:[.48,7,-.08,-.15,.49,1,0]},
-  rogue:{slide:{full:57,short:32},hold:1.65,high:[-.36,14,.035,-.08,0,0,0],link:[.09,10,.01,-.12,.34,1,0],land:.53,
+  rogue:{slide:{full:92,short:55},hold:1.65,high:[-.36,14,.035,-.08,0,0,0],link:[.09,10,.01,-.12,.34,1,0],land:.53,
    step:[.12,13,-.05,-.16,.34,.48,.68],pass:[.42,10,-.07,-.21,.57,1,0],drive:[.78,7,-.08,-.17,.79,1,0]},
   duelist:{hold:1.2,high:[-.38,-6,.08,.12,0,0,0],link:[.18,2,.02,.01,.34,1,0],land:.54,
    step:[.04,-4,.02,.04,.34,.5,.86],pass:[.52,1,-.06,-.11,.57,1,0],drive:[.82,4,-.08,-.14,.79,1,0]},
-  slime:{hold:1.8,high:[-.34,17,0,0,0,0,0],link:[.04,12,0,0,.34,0,0],land:.51,
+  slime:{slide:{rest:50,full:109,short:74},hold:1.8,high:[-.34,17,0,0,0,0,0],link:[.04,12,0,0,.34,0,0],land:.51,
    step:[-.12,8,0,0,.34,0,0],pass:[.32,-8,0,0,.57,0,0],drive:[.68,-2,0,0,.79,0,0]}
  };
  const contact=[1,6,-.085,-.14,1,1,0];
@@ -147,15 +147,21 @@
   return pose;
  }
  // Horizontal stage position is sampled on the clock, independent of the
- // held drawings. Like CombatArt.timeline, ease back and accelerate in.
- function stageOffset(profile,f,prev,next){
-  const distance=k=>k.short?profile.short:profile.full;
-  const approach=(k,u)=>distance(k)*(1-clamp(u)**3);
+ // held drawings. Ease back, then spend more of the swing moving so the
+ // lunge is visible even at 30 Hz. Retrace that path on a deflection.
+ function stageOffset(profile,f,prev,next,v){
+  // Leave room for the trailing cape when a longer step also pushes the
+  // loaded pose back. The warden travels ~1.5 px per extra px of step.
+  const extra=Math.max(0,v.step*v.transfer/100-defaults.step);
+  const full=profile.full-(profile.stepReserve||0)*extra;
+  const distance=k=>k.short?profile.short:full;
+  const approach=(k,u)=>distance(k)*(1-clamp(u)**1.65);
   const {until,age,span}=f;
-  let target=0;
+  const rest=profile.rest||0;
+  let target=rest;
   if(next){
    if(until<=next.swing)return approach(next,1-until/next.swing);
-   target=next.short?profile.short:profile.full*smooth((next.cue-until)/(next.cue-next.swing));
+   target=next.short?profile.short:mix(rest,full,smooth((next.cue-until)/(next.cue-next.swing-next.hold)));
   }
   if(!prev)return target;
   const finish=next?Math.min(prev.finish,span-next.swing):prev.finish;
@@ -252,7 +258,7 @@
     hero[4]-=coil*(D?.09:.04);
    }
   }
-  const offsetX=B&&s.slide&&s.style.slide?stageOffset(s.style.slide,f,prev,next):0;
+  const offsetX=B&&s.slide&&s.style.slide?stageOffset(s.style.slide,f,prev,next,v):0;
   const recovering=prev&&age<prev.finish&&(!next||until>next.swing);
   const lead=(recovering?i-1:i)%2;
   return {body,hero,phase,paint,follow,counter,offsetX,lead,...f};

@@ -113,7 +113,8 @@
   const blade=mul(sub(pt(...b.edge),pt(...k.waist)),u);
   const dy=contact.y-baseY-6,reach=Math.sqrt(len(blade)**2-dy**2);
   // Even with the step disabled the resting blade needs room to clear the shield.
-  const advance=(id==='ironwarden'?6:21)+b.step*v.step*v.transfer/100;
+  const stride=b.step*v.step*v.transfer/100;
+  const advance=id==='dirgekeeper'?Math.max(37,21+stride):(id==='ironwarden'?6:21)+stride;
   // Translate the shared origin so boots, cloth, grips and debug landmarks
   // all receive the same displacement, without changing any local pose.
   const restHip=pt(contact.x+reach+advance+offsetX,baseY);
@@ -267,15 +268,15 @@
    grip:bones[active].hand,grips:bones.map(a=>a.hand),feet,restFeet,footLift:lift,scale:u,
    soles:b.feet,legPivot:g.waist};
  }
- // The base stays planted. Compression pushes mass sideways, then the
- // socket lifts and the leading lobe uncoils from that moving attachment.
+ // Carry the whole mass along the floor. Fold the lobe into the front
+ // edge as the body surges, then bunch up vertically against the shield.
  function slimePose(c,v,contact){
   const g=E.specs.slime,b=fighters.slime,u=b.scale;
   const [travel,drop,,,stroke]=c.body;
-  const heightAtHit=.92,lengthAtHit=1.37;
+  const heightAtHit=1.18,lengthAtHit=.52;
   const width=h=>1+(1-h)*.46,thickness=x=>1+(1-x)*(x<1?.16:.6);
-  const [height,stretch,turn]=track(stroke,[[0,.66,.61,.01],[.13,1,1,0],[.19,.81,.87,-.17],
-   [.34,.78,.68,-.065],[.57,1.21,.87,.36],[.79,1.09,1.14,.34],[1,heightAtHit,lengthAtHit,0],[1.025,.84,1.4,0]]);
+  const [height,stretch,turn]=track(stroke,[[0,.63,.53,.08],[.13,1,.86,0],[.19,.81,.72,-.09],
+   [.34,.83,.51,.13],[.57,.94,.53,.43],[.79,.82,.55,.56],[1,heightAtHit,lengthAtHit,0],[1.025,1.23,.49,0]]);
   const sy=height-(drop-6*travel)*.002,sx=width(sy);
   const {pivot,tip}=g.lobe,vector=sub(pt(...tip),pt(...pivot));
   const dy=contact.y-Y-(pivot[1]-g.origin[1])*u*heightAtHit;
@@ -283,7 +284,9 @@
   const radius=len(edge)*u,reach=Math.sqrt(radius**2-dy**2);
   const endAngle=Math.atan2(-dy,reach)-dir(mul(edge,-1));
   const x=contact.x+reach+(g.origin[0]-pivot[0])*u*width(heightAtHit);
-  const root=pt(x+(1-travel)*(12+v.step)*v.transfer/100,Y);
+  // Preserve clearance for the broad leading edge even at zero step.
+  const advance=Math.max(52,38+v.step*v.transfer/100);
+  const root=pt(x+c.offsetX+(1-travel)*advance,Y);
   const body={...part(root,g.origin,0,u),sx,sy};
   const grip=map(body,pivot);
   const lobe={...part(grip,pivot,turn+smooth((stroke-.79)/.21)*endAngle,u),sx:stretch,sy:thickness(stretch)};
