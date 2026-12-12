@@ -2,7 +2,7 @@
 
 `codex/motion-lab` の [ドラフトPR #50](https://github.com/donald-shrimp/parry-tower/pull/50) で開発中。[研究所](../motion-lab.html)で鐘楼の守護者はA〜D、ほか15体は現行AとキーポーズBを選べる。本編・判定・保存・工房・採用済み原画は無変更。統合と公開は未承認。
 
-レア2体を追加。[黄金の音叉](../motion-lab.html?enemy=golden_tone)は浮上からの掌打、[宝石スライム](../motion-lab.html?enemy=gem_slime)は結晶の形を保った地上突進。[等速と0.25倍の比較動画](motion/rare-pair.mp4) ・ [連続画像](motion/rare-pair.png) ・ [制作方針と計測](MOTION_GUIDE.md) ・ [研究記録](MOTION_RENEWAL_RESEARCH.md)。
+レア2体を追加。[黄金の音叉](../motion-lab.html?enemy=golden_tone)は浮上からの掌打、[宝石スライム](../motion-lab.html?enemy=gem_slime)は結晶の形を保った地上突進。宝石スライムBの手は胴体の奥に描き、溜めても顔の輪郭が手前に残るようにした。[等速と0.25倍の比較動画](motion/rare-pair.mp4) ・ [連続画像](motion/rare-pair.png) ・ [制作方針と計測](MOTION_GUIDE.md) ・ [研究記録](MOTION_RENEWAL_RESEARCH.md)。
 
 Node 599件、画像8件、フォント2件、生成一致。Chromeでレア2体の原譜全8撃の接触、水平移動切替、320・390・1280px幅、等速と0.25倍を確認。既存14体はソフトウェア描画でe72591fと3,840枚一致。スマホ実機は未検証。守護者C・Dの腕の折り返しは比較用に残している。
 

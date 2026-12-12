@@ -113,7 +113,7 @@
    model.parts.base=model.parts.body;
    trimLayer(model,[[0,0],[model.width,0],[model.width,split+3],[0,split+3]]);
    trimLayer(model,[[0,split],[model.width,split],[model.width,model.height],[0,model.height]],'base');
-   model.order=['base','body','lobe'];
+   model.order=['lobe','base','body'];
    return;
   }
   if(belts[enemy.id])return plates(models.enemy);
