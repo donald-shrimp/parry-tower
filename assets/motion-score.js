@@ -5,7 +5,6 @@
  else root.MotionScore=api;
 })(globalThis,function(encounters,math){
  'use strict';
- const enemy=encounters.all.find(e=>e.id==='guardian');
  // default, minimum, maximum, step, label
  const schema={
   load:[42,20,65,1,'予備動作 (%)'],hold:[100,15,210,5,'最大溜め (ms)'],swing:[95,60,170,5,'振り抜き (ms)'],
@@ -27,7 +26,9 @@
  const clamp=x=>Math.min(1,Math.max(0,x));
  const smooth=x=>clamp(x)**2*(3-2*clamp(x));
  const mix=(x,y,t)=>x+(y-x)*t;
- function score({bpm=136,elite=false,space=0,tempo=0,sequence='single',result='just',offset=0}={}){
+ function score({id='guardian',bpm=136,elite=false,space=0,tempo=0,sequence='single',result='just',offset=0}={}){
+  const enemy=encounters.all.find(e=>e.id===id);
+  if(!enemy||!Object.hasOwn(styles,id))throw Error('Unknown motion: '+id);
   const effective=bpm+(elite?6:0)+space-math.tempoReduction(tempo),beat=60000/effective;
   const hits=[0];
   for(let i=1;i<=(sequence==='chart'?3:sequence==='rapid'?2:0);i++)
@@ -35,23 +36,25 @@
   // Simulated inputs, using the default unskilled windows. No result before settlement.
   const input=offset+(result==='parry'?-20:0);
   const delay=Math.max(0,['just','parry'].includes(result)?input:offset+31);
-  return {enemy:{...enemy,elite},effective,beat,hits,start:-1.5*beat-300,end:hits.at(-1)+920,delay,result,input};
+  return {enemy:{...enemy,elite},style:styles[id],effective,beat,hits,start:-1.5*beat-300,end:hits.at(-1)+920,delay,result,input};
  }
+ // Subtracting two accumulated hit times can put a 1.5 beat gap just above the cue.
+ const isLink=(gap,beat)=>gap<=1.5*beat+1e-7;
  function timing(s,t){
   let i=0;
   while(i<s.hits.length&&s.hits[i]<=t)i++;
   const last=s.hits[i-1]??-Infinity,next=s.hits[i]??Infinity;
   const age=t-last,until=next-t,span=i?next-last:4*s.beat;
-  return {i,last,next,age,until,span,windup:span>1.5*s.beat,kind:i&&age>=s.delay?s.result:'contact'};
+  return {i,last,next,age,until,span,windup:!isLink(span,s.beat),kind:i&&age>=s.delay?s.result:'contact'};
  }
  function keys(s,v,index,mode){
-  const hit=s.hits[index],gap=index?hit-s.hits[index-1]:Infinity,short=gap<=1.5*s.beat;
+  const hit=s.hits[index],gap=index?hit-s.hits[index-1]:Infinity,short=isLink(gap,s.beat);
   const cue=1.5*s.beat;
   const swing=Math.min(v.swing*({B:1,C:1.24,D:1}[mode]||1),cue*.46,gap*.36);
-  const hold=short?0:Math.min(v.hold*(mode==='B'?1.35:1),cue*.29);
+  const hold=short?0:Math.min(v.hold*(mode==='B'?s.style.hold:1),cue*.29);
   const lift=cue-(cue-swing-hold)*v.load/100;
   const nextGap=(s.hits[index+1]??Infinity)-hit;
-  const budget=nextGap<=cue?.62:.68;
+  const budget=isLink(nextGap,s.beat)?.62:.68;
   const stop=Math.max(v.stop,Math.min(s.delay,nextGap*budget-130));
   const finish=Math.min(stop+v.recover,nextGap*budget);
   const reverse=mode==='B'&&stop>=s.delay&&['just','parry'].includes(s.result);
@@ -97,24 +100,37 @@
  // Keep the hands raised through the link. The short cut skips the step
  // and goes straight through the same upright drawing as the full cut.
  const linkB=[.48,3,.04,.04,.38,1,0],uprightB=[.81,4,-.115,-.165,.38,1,0];
+ // Each row is an exposure. Travel, hip height, pelvis and chest turn,
+ // blade progress, step fraction, foot lift. Times are normalized.
+ // A short phrase borrows only the last two drawings and keeps both feet down.
+ const styles={
+  guardian:{hold:1.35,high:highB,link:linkB,land:.56,pass:uprightB,
+   step:[.18,0,-.04,-.09,.08,.58,.96],drive:[.95,4,-.06,-.09,.68,1,0]},
+  ironwarden:{hold:1,high:[-.42,-5,.08,.16,0,0,0],link:[.33,2,.04,.07,.34,1,0],land:.52,
+   step:[.12,0,.06,.13,.16,.55,.92],pass:[.64,4,-.03,-.065,.38,1,0],drive:[.89,6,-.09,-.17,.49,1,0]},
+  dirgekeeper:{hold:1.85,high:[-.54,8,.015,-.01,0,0,0],link:[.08,8,.01,.005,.34,1,0],land:.61,
+   step:[.06,9,.015,-.005,.34,.4,.46],pass:[.31,7,.025,.04,.38,1,0],drive:[.55,4,.055,.09,.49,1,0]},
+  timewarden:{hold:1.55,high:[-.52,8,.015,-.19,0,0,0],link:[-.15,7,.01,-.19,.34,1,0],land:.57,
+   step:[-.32,9,-.04,-.17,.16,.65,.8],pass:[.09,8,-.065,-.17,.38,1,0],drive:[.48,7,-.08,-.15,.49,1,0]}
+ };
  const contact=[1,6,-.085,-.14,1,1,0];
  // Exposure times are relative to the scheduled strike. The curve moves
  // the cuts in time without ever synthesizing a pose between the drawings.
- function keyCut(x,short,v){
+ function keyCut(x,short,v,style){
   // Keep mirrored samples on the same side of a cut despite beat rounding.
   const frame=clamp(x)**(v.curve/150)+1e-10;
   if(short){
-   if(frame<.45)return linkB;
+   if(frame<.45)return style.link;
   }else{
-   if(frame<.29)return highB;
-   if(frame<.56)return [.18,0,-.04,-.09,.08,.58,.96];
+   if(frame<.29)return style.high;
+   if(frame<style.land)return style.step;
   }
-  if(frame<.81)return uprightB;
-  return [.95,4,-.06,-.09,.68,1,0];
+  if(frame<.81)return style.pass;
+  return style.drive;
  }
- function cut(x,short,mode,v){
+ function cut(x,short,mode,v,style){
   if(x>=1)return contact;
-  if(mode==='B')return keyCut(x,short,v);
+  if(mode==='B')return keyCut(x,short,v,style);
   const start=short?link:high;
   const speed=x**(v.curve/100*(mode==='D'?1.16:.86));
   const drive=[smooth(x*1.55),smooth(x*1.28),smooth(x*1.65),smooth(x*1.24),smooth(speed),smooth(x*1.38)];
@@ -127,13 +143,13 @@
   const prev=i&&keys(s,v,i-1,mode),next=i<s.hits.length&&keys(s,v,i,mode);
   const B=mode==='B',D=mode==='D';
   // Pelvis travel, compression, hip, spine, blade progress, front step, foot lift.
-  const followUp=B?linkB:link;
+  const followUp=B?s.style.link:link;
   const rest=[0,0,0,0,B?.13:.095,0,0];
   const breath=Math.sin(B?Math.floor(t/100)*.4:t*(D?.005:.006))*smooth((prev?age-prev.finish:200)/160);
   let body=[0,breath*1.4,0,.018*breath,rest[4]+.009*breath,0,0];
   const restShield=B?.48:D?.35:.38;
   let follow=0,counter=0,hero=[0,breath*.9,0,restShield,0,0],phase='待機',paint=0;
-  const brace=[3,3,-.04,-.13,0,0],raised=B?highB:high;
+  const brace=[3,3,-.04,-.13,0,0],raised=B?s.style.high:high;
   if(prev&&age<prev.finish){
    const elapsed=clamp((age-prev.stop)/(prev.finish-prev.stop));
    // If calibration consumes the reaction budget, go directly to the link pose.
@@ -151,13 +167,13 @@
    else if(prev.reverse){
     // Reuse the exact cut. A follow-up rewinds to its planted stance.
     const rewind=clamp((age-prev.stop)/(prev.recoil-prev.stop));
-    if(rewind<1)body=cut(1-rewind,prev.short,mode,v);
+    if(rewind<1)body=cut(1-rewind,prev.short,mode,v,s.style);
     else{
      const settle=clamp((age-prev.recoil)/(prev.finish-prev.recoil));
      const pause=just?.27:0;
      const r=heldTime(clamp((settle-pause)/(1-pause)),[0,.13,.57,.82,1],.28);
-     const start=prev.short?linkB:highB;
-     body=track(r,[[0,...start],[.57,.05,5,.04,.03,chain?linkB[4]:.18,chain?1:0,0],[1,...back]]);
+     const start=prev.short?followUp:raised;
+     body=track(r,[[0,...start],[.57,.05,5,.04,.03,chain?followUp[4]:.18,chain?1:0,0],[1,...back]]);
     }
    }else body=track(u,[[0,...contact],[.095,1.11,8,-.10,-.16,guard?1.008:1.025,1,0],
     [.29,.94-force*1.28,guard?11:6-force*11,-.07+force*.22,-.16+force*.37,bounce,1,0],
@@ -193,7 +209,7 @@
    }
    if(until<=swing){
     const x=1-until/swing;
-    body=cut(x,short,mode,v);
+    body=cut(x,short,mode,v,s.style);
     if(D)paint=smooth((body[4]-.86)/.14);
     phase=short?'追撃':x>.5?'中割り':'攻撃開始';
    }
@@ -210,5 +226,5 @@
   }
   return {body,hero,phase,paint,follow,counter,...f};
  }
- return {score,timing,keys,marks,channels,defaults,read,schema,clamp,smooth,mix,track};
+ return {ids:Object.keys(styles),score,timing,keys,marks,channels,defaults,read,schema,clamp,smooth,mix,track};
 });

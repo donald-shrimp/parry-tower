@@ -3,7 +3,11 @@
  'use strict';
  const $=id=>document.getElementById(id);
  const modes={A:'現行',B:'キーポーズ',C:'骨格・IK',D:'ハイブリッド'};
- const panels={},flags={},tune={...S.defaults};
+ const panels={},tabs={},flags={},tune={...S.defaults};
+ const opponent=$('enemy');
+ for(const id of S.ids)opponent.add(new Option(S.score({id}).enemy.name,id));
+ const requested=new URLSearchParams(location.search).get('enemy');
+ if(S.ids.includes(requested))opponent.value=requested;
  const preferences=ParryPlayerSettings;
  let prefs=preferences.normalize();
  try{
@@ -19,11 +23,11 @@
   const el=document.createElement('button');el.textContent=label;el.onclick=action;$(parent).append(el);return el;
  };
  for(const [key,label] of Object.entries({all:'4方式',...modes})){
-  const option=button('modes',key==='all'?label:key,()=>{
+  const option=tabs[key]=button('modes',key==='all'?label:key,()=>{
    mode=key;
    for(const b of $('modes').children)b.setAttribute('aria-pressed',b===option);
    $('stage').classList.toggle('single',mode!=='all');
-   for(const [k,p] of Object.entries(panels))p.fig.hidden=mode!=='all'&&mode!==k;
+   for(const [k,p] of Object.entries(panels))p.fig.hidden=tabs[k].hidden||(mode!=='all'&&mode!==k);
    setMarks();render();
   });
   option.title=label;option.setAttribute('aria-pressed',key===mode);
@@ -65,7 +69,7 @@
  $('save').onclick=()=>{
   const a=document.createElement('a'),data={format:'parry-tower.motion/1',values:tune};
   a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
-  a.download='guardian-motion.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500);
+  a.download=s.enemy.id+'-motion.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500);
  };
  $('load').onclick=()=>$('file').click();
  $('file').onchange=async()=>{
@@ -75,7 +79,7 @@
   $('file').value='';
  };
  function configure(){
-  const options={sequence:$('sequence').value,result:$('result').value,elite:$('elite').checked,space:+$('space').value};
+  const options={id:opponent.value,sequence:$('sequence').value,result:$('result').value,elite:$('elite').checked,space:+$('space').value};
   for(const k of ['bpm','tempo','offset']){
    const el=$(k);el.value=Math.max(+el.min,Math.min(+el.max,Math.round(+el.value)));
    options[k]=+el.value;
@@ -158,9 +162,12 @@
   playing=false;$('play').textContent='▶ 再生';t=Math.max(s.start,Math.min(s.end,value));restart();
  }
  $('play').onclick=async()=>{
+  if(!ready)return;
   if(playing){seek(t);return;}
   audio??=new AudioContext();
+  const ticket=loading;
   await audio.resume();
+  if(ticket!==loading||!ready)return;
   if(t>=s.end)t=s.start;
   selectedHit=null;playing=true;$('play').textContent='Ⅱ 停止';restart();
  };
@@ -175,9 +182,27 @@
   const id={Space:'play',ArrowLeft:'prev',ArrowRight:'next'}[e.code];
   if(id){e.preventDefault();$(id).click();}
  });
- configure();
- Promise.all([ParryArtEdits.ready,ParryHeroPuppet.preload(),ParryEnemyPuppet.preload(s.enemy)]).then(([,h,e])=>{
-  if(!h||!e)throw Error('画像の読み込みに失敗しました');
-  ready=true;render();$('play').disabled=false;
- }).catch(err=>{$('status').textContent=err.message;console.error(err);});
+ let loading=0;
+ async function selectEnemy(){
+  const ticket=++loading;
+  cancel();playing=false;ready=false;
+  $('play').disabled=true;$('play').textContent='▶ 再生';
+  const full=opponent.value==='guardian';
+  $('tuneTitle').textContent=full?'モーション調整　B〜D':'モーション調整　B';
+  tabs.C.hidden=tabs.D.hidden=!full;
+  tabs.all.textContent=full?'4方式':'A / B 比較';
+  configure();
+  tabs[tabs[mode].hidden?'B':mode].click();
+  $('status').textContent='採用済みの原画を読み込み中…';
+  try{
+   const [,h,e]=await Promise.all([ParryArtEdits.ready,ParryHeroPuppet.preload(),ParryEnemyPuppet.preload(s.enemy)]);
+   if(ticket!==loading)return;
+   if(!h||!e)throw Error('画像の読み込みに失敗しました');
+   ready=true;render();$('play').disabled=false;
+  }catch(err){
+   if(ticket===loading){$('status').textContent=err.message;console.error(err);}
+  }
+ }
+ opponent.onchange=selectEnemy;
+ selectEnemy();
 })(MotionScore,MotionPaint);

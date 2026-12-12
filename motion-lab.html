@@ -17,7 +17,7 @@
 <main>
 <section class="player">
  <div class="bar">
-  <h2>鐘楼の守護者 <span>×</span> 主人公</h2>
+  <h2><select id="enemy" aria-label="対戦相手"></select> <span>×</span> 主人公</h2>
   <nav id="modes" aria-label="表示方式"></nav>
  </div>
  <div id="stage"></div>
@@ -50,14 +50,14 @@
   <div class="checks"><label><input id="elite" type="checkbox">精鋭 ＋6</label><label><input id="click" type="checkbox">予告・着弾音</label></div>
  </section>
  <section><h2>演出</h2><div class="checks" id="effects"></div></section>
- <details open><summary>解析表示</summary><div id="debug" class="checks"></div><p>水色は主人公、金色は守護者。重心は推定値です。接触点は盾を○、剣先を＋で示します。</p></details>
- <details><summary>モーション調整　B〜D</summary>
+ <details open><summary>解析表示</summary><div id="debug" class="checks"></div><p>水色は主人公、金色は敵。重心は推定値です。接触点は盾を○、剣先を＋で示します。</p></details>
+ <details><summary id="tuneTitle">モーション調整　B〜D</summary>
   <div id="sliders"></div>
   <div class="buttons"><button id="save">JSON 保存</button><button id="load">読込</button><button id="reset">初期値</button></div>
   <input hidden id="file" type="file" accept=".json,application/json">
   <p id="feedback" role="status">調整はこのページ内だけに適用します。</p>
  </details>
- <p>Space で再生・一時停止　/　← → で 1/60 秒ずつ移動。4方式のキーポーズは B 基準です。</p>
+ <p>Space で再生・一時停止　/　← → で 1/60 秒ずつ移動。比較時のキーポーズは B 基準です。</p>
 </aside>
 </main>
 <script src="assets/encounters.js"></script>

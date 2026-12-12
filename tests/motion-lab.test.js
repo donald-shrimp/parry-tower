@@ -32,6 +32,108 @@ test('actual guardian judgement, target and hit grid agree with lab scenarios',(
   }
  }
 });
+
+const bossCharts={
+ ironwarden:[2,1,2],dirgekeeper:[3,1.5,1.5],timewarden:[1,2,1]
+};
+test('boss selection follows each production score, including the 1.5 beat boundary',()=>{
+ assert.deepEqual(S.ids,['guardian',...Object.keys(bossCharts)]);
+ assert.throws(()=>S.score({id:'unknown'}));
+ for(const [id,gaps] of Object.entries(bossCharts))for(const result of results){
+  const g=makeHarness({},true);
+  g.dev().launch(5,id+':normal',true,'normal',false,0,'onehalf',0);
+  const s=S.score({id,result,sequence:'chart'}),start=g.state().attackAt;
+  assert.equal(s.enemy.id,id);
+  for(const [i,hit] of s.hits.entries()){
+   const at=g.state().attackAt;
+   close(at-start,hit);
+   const key=S.keys(s,v,i,'B');
+   assert.equal(key.short,!g.bloodTest().timingInfo().windup);
+   if(i)close(hit-s.hits[i-1],s.beat*gaps[i-1]);
+   if(result==='guard'){g.clock(at-150);g.hold();}
+   if(['just','parry'].includes(result)){g.clock(at+s.input);g.parry();}
+   const q=M.sample(s,hit,v,'B');
+   close(distance(q.hero.contact,q.enemy.tip),0);
+   g.frame(at+s.delay+.01);
+   if(result==='guard')g.release();
+   assert.equal(g.state().lastStrikeKind,result);
+  }
+ }
+ for(let bpm=72;bpm<=200;bpm++){
+  const s=S.score({id:'dirgekeeper',bpm,sequence:'chart'});
+  for(const i of [2,3]){
+   assert.ok(S.keys(s,v,i,'B').short);
+   assert.ok(!S.timing(s,s.hits[i]-10).windup);
+  }
+ }
+});
+test('three readable attacks descend, rise and thrust into the same shield',()=>{
+ for(const id of Object.keys(bossCharts)){
+  const s=S.score({id}),at=t=>M.sample(s,t,v,'B').enemy;
+  const hit=at(0),hold=at(-120),pass=at(-33),drive=at(-12);
+  assert.deepEqual(hold.arms,at(-99).arms);
+  assert.deepEqual(hit.arms,at(32).arms);
+  assert.ok(drive.layers.readyBody&&hit.layers.impactBody);
+  assert.ok(distance(drive.tip,hit.tip)>15);
+  if(id==='ironwarden')assert.ok(hit.tip.y-hold.tip.y>130);
+  if(id==='dirgekeeper')assert.ok(hold.tip.y-hit.tip.y>40&&drive.tip.y>hit.tip.y);
+  if(id==='timewarden'){
+   assert.ok(hold.tip.x>pass.tip.x&&pass.tip.x>drive.tip.x&&drive.tip.x>hit.tip.x);
+   assert.ok(hold.tip.x-hit.tip.x>50&&Math.abs(hold.tip.y-hit.tip.y)<20);
+  }
+ }
+});
+test('new B poses at 30, 60 and 120 Hz keep the contact grid and suppress early results',()=>{
+ for(const id of Object.keys(bossCharts)){
+  const scenarios=results.map(result=>S.score({id,sequence:'chart',result,bpm:180,offset:100}));
+  const s=scenarios[0];
+  for(const fps of [30,60,120]){
+   const seen=[];
+   for(let n=0;s.start+n*1000/fps<s.end;n++){
+    const t=s.start+n*1000/fps,q=M.sample(s,t,v,'B',true);
+    if(q.i>seen.length){seen.push(q.last);assert.ok(q.age<1000/fps+1e-6);}
+    if(q.age<80){
+     for(const scenario of scenarios){
+      const frame=M.sample(scenario,t,v,'B',true);
+      assert.equal(frame.kind,'contact');
+      assert.deepEqual(frame.enemy,q.enemy);
+     }
+    }
+   }
+   assert.deepEqual(seen,s.hits);
+  }
+ }
+});
+test('new B poses preserve painted grips, rear boot and mirrored recoil at different tempos',()=>{
+ for(const [id,art] of Object.entries(M.bosses))for(const result of ['just','parry']){
+  for(const bpm of [86,136,200]){
+   const s=S.score({id,result,bpm,sequence:'chart',elite:true,offset:55});
+   const actor=t=>M.sample(s,t,v,'B').enemy,back=actor(s.start).feet[1];
+   for(const [i,hit] of s.hits.entries()){
+    const k=S.keys(s,v,i,'B');
+    if(!k.reverse){
+     assert.ok(k.stop<s.delay);
+     const pending=M.sample(s,hit+s.delay-.1,v,'B');
+     assert.equal(pending.kind,'contact');
+     close(distance(pending.enemy.tip,pending.anchor),0);
+     continue;
+    }
+    for(let j=0;j<=40;j++){
+     const f=j/40,a=actor(hit-f*k.swing),b=actor(hit+k.stop+f*(k.recoil-k.stop));
+     const layer=a.layers.readyBody||a.layers.impactBody;
+     for(let n=0;n<2;n++){
+      close(distance(M.map(layer,(a.layers.readyBody?art.ready:art.strike)[n]),a.arms[n].hand),0);
+      close(distance(a.arms[n].hand,b.arms[n].hand),0);
+     }
+     close(distance(a.tip,b.tip),0);close(distance(a.feet[1],back),0);
+     assert.ok(a.tip.y>0&&a.tip.y<M.Y);
+     if(k.short)assert.equal(a.footLift,0);
+    }
+   }
+  }
+ }
+});
+
 test('shared presentation until settlement, distinct body reactions with all effects off',()=>{
  for(const mode of modes){
   const samples=results.map(result=>S.score({result,offset:120}));

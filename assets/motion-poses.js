@@ -96,6 +96,51 @@
   return {layers,waist,restHip,feet,restFeet,arms:bones,high,tip:map(layers.weapon||torso,low?edge:spec.grip.tip),
    grip:bones[0].hand,grips:bones.map(a=>a.hand),head:map(torso,low?impact.face:spec.face),scale:U,footLift:lift};
  }
+ // Coordinates are measured on each of the two published drawings. In
+ // particular, the painted fists are offset from the studio wrist pivots.
+ const bosses={
+  ironwarden:{solesReady:[[394,1052],[1178,1067]],feet:[[508,1012],[1251,1031]],step:1.05,scale:.176,
+   ready:[[480,392],[586,450]],strike:[[696,562],[810,559]],edge:[50,562]},
+  dirgekeeper:{solesReady:[[524,1005],[1247,1037]],feet:[[521,1005],[1254,1043]],step:.82,scale:.157,
+   ready:[[798,603],[890,593]],strike:[[798,534],[930,531]],edge:[38,539]},
+  timewarden:{solesReady:[[480,998],[1220,1025]],feet:[[528,1005],[1222,1031]],step:.98,scale:.16,
+   ready:[[807,552],[935,579]],strike:[[771,533],[889,532]],edge:[26,536]}
+ };
+ function bossPose(id,ch,lag,v,contact,vibration){
+  const g=E.specs[id],k=g.keyPose,b=bosses[id],u=b.scale;
+  const [travel,drop,hip,spine,stroke,step,lift]=ch;
+  const baseY=Y-(b.feet[1][1]-k.waist[1])*u;
+  const blade=mul(sub(pt(...b.edge),pt(...k.waist)),u);
+  const dy=contact.y-baseY-6,reach=Math.sqrt(len(blade)**2-dy**2);
+  // Even with the step disabled the resting blade needs room to clear the shield.
+  const advance=(id==='ironwarden'?6:21)+b.step*v.step*v.transfer/100;
+  const restHip=pt(contact.x+reach+advance,baseY);
+  const waist=add(restHip,pt(-travel*advance,drop));
+  const struck=stroke>=.6;
+  let angle=(hip*v.hip+spine*v.lean)/100;
+  if(struck){
+   const end=Math.atan2(-dy,reach)-Math.atan2(-blade.y,-blade.x);
+   const direction=id==='dirgekeeper'?-1:id==='timewarden'?0:1;
+   const deviation=angle+(.085*v.hip+.14*v.lean)/100;
+   angle=end+Math.max(-.2,Math.min(.22,deviation+direction*(1-stroke)*.7))+vibration;
+  }else if(id==='dirgekeeper'){
+   // Sink from a low guard, then draw the tip up past the leading knee.
+   angle=Math.max(0,angle+track(stroke,[[0,0],[.13,.17],[.19,.055],[.34,0]])[0]);
+  }
+  const source=struck?k:g,torso=part(waist,source.waist,angle,u);
+  const bones=g.arms.map((a,i)=>({
+   start:map(torso,struck?k.shoulders[i]:a.shoulder),
+   elbow:map(torso,struck?k.elbows[i]:a.elbow),
+   hand:map(torso,(struck?b.strike:b.ready)[i])
+  }));
+  const restFeet=b.feet.map(([x],i)=>pt(restHip.x+(x-k.waist[0])*u-(i?advance*.5:0),Y));
+  const feet=[add(restFeet[0],pt(-step*v.step,-lift*7)),restFeet[1]];
+  const drag=(lag[0]-travel)*9+(lag[2]+lag[3]-hip-spine)*24;
+  return {layers:{[struck?'impactBody':'readyBody']:torso},waist,restHip,feet,restFeet,
+   arms:bones,grip:bones[0].hand,grips:bones.map(a=>a.hand),head:map(torso,source.face),
+   tip:map(torso,struck?b.edge:g.grip.tip),scale:u,footLift:lift,hem:drag*v.cloth/100,
+   soles:b.feet,legPivot:k.waist};
+ }
  // A rigid two-grip handle. Constrain its centre, not two independent wrist goals.
  function constrain(goal,starts,offsets){
   let p=goal;
@@ -165,7 +210,8 @@
   const anchor=heroPose([3,3,-.04,-.13,0,0],lag.hero,v,mode).contact;
   const r=c.age-s.delay;
   const vibrate=fx&&r>0&&r<95?.012*Math.sin(r*.48)*Math.sin(Math.PI*r/95):0;
-  const enemy=mode==='B'?guardianKeys(c.body,lag.body,v,anchor,vibrate):guardianPose(c.body,lag.body,v,mode,anchor,c.paint,vibrate);
+  const enemy=bosses[s.enemy.id]?bossPose(s.enemy.id,c.body,lag.body,v,anchor,vibrate)
+   :mode==='B'?guardianKeys(c.body,lag.body,v,anchor,vibrate):guardianPose(c.body,lag.body,v,mode,anchor,c.paint,vibrate);
   return {...c,hero,enemy,anchor};
  }
  function trace(s,t,v,mode,fx=false){
@@ -175,5 +221,5 @@
    return {time,enemy:{tip:q.enemy.tip,hand:q.enemy.grip},hero:{tip:q.hero.tip,hand:q.hero.grip}};
   });
  }
- return {sample,trace,pt,add,sub,rot,len,dir,map,part,between,W,HEIGHT,Y,X,heroScale};
+ return {bosses,sample,trace,pt,add,sub,rot,len,dir,map,part,between,W,HEIGHT,Y,X,heroScale};
 });

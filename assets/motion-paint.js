@@ -2,10 +2,38 @@
  'use strict';
  const {W,HEIGHT,Y,pt,add,sub,between,len}=M;
  const {mix,clamp}=S;
+ // Split the two originals at the belt. Use the contact drawing for
+ // both boots: the low ready blade hides part of the priest's knee.
+ const belts={
+  ironwarden:{
+   ready:[[0,620],[572,620],[668,651],[800,603],[965,735],[1120,836],[1445,935]],
+   hit:[[0,598],[570,598],[570,642],[625,642],[625,598],[725,612],[810,652],[918,596],[1060,710],[1220,818],[1445,902]]},
+  dirgekeeper:{
+   ready:[[0,985],[730,645],[746,722],[805,722],[814,642],[953,618],[1050,555],[1445,804]],
+   hit:[[0,568],[699,568],[699,635],[764,635],[764,564],[958,561],[1050,521],[1445,810]]},
+  timewarden:{
+   ready:[[0,581],[639,581],[639,633],[695,633],[735,594],[1060,646],[1060,573],[1445,780]],
+   hit:[[0,580],[622,580],[622,635],[679,635],[697,580],[1020,580],[1062,536],[1445,745]]}
+ };
+ function plates(model){
+  const {ready,hit}=belts[model.id],strike=model.parts.strikePose.source;
+  function clip(image,belt,edge){
+   const out=document.createElement('canvas');
+   out.width=image.width;out.height=image.height;
+   const c=out.getContext('2d');
+   c.beginPath();c.moveTo(0,edge);
+   for(const [x,y] of belt)c.lineTo(x,y);
+   c.lineTo(out.width,edge);c.closePath();c.clip();c.drawImage(image,0,0);
+   return {image:out,crop:[0,0]};
+  }
+  model.parts.readyBody=clip(model.source,ready,0);
+  model.parts.impactBody=clip(strike,hit,0);
+  model.parts.legs=clip(strike,hit.map(([x,y])=>[x,Math.max(x<690?606:563,y-20)]),strike.height);
+ }
  let models,revision;
- function prepare(){
-  if(revision===ParryArtEdits.revision)return;
-  models={hero:H.editModel(),enemy:E.editModel({id:'guardian'})};
+ function prepare(enemy){
+  if(revision===ParryArtEdits.revision&&models?.enemy.id===enemy.id)return;
+  models={hero:H.editModel(),enemy:E.editModel(enemy)};
   // The studio masks leave a few outline pixels owned by the torso. Keep those
   // pixels with their moving cloth, and cover the shoulder hole from the same cape.
   function trimBody(model,outline){
@@ -21,6 +49,8 @@
    model.parts.body={...layer,image:c};
   }
   trimBody(models.hero,[[682,135],[1070,135],[1070,660],[680,660],[602,510],[602,344],[682,330]]);
+  revision=ParryArtEdits.revision;
+  if(belts[enemy.id])return plates(models.enemy);
   trimBody(models.enemy,[[400,255],[591,255],[580,402],[688,479],[679,611],[380,622],[352,447],[400,390]]);
   const strike=models.enemy.parts.strikePose;
   models.enemy.parts.impactBody=strike;
@@ -31,7 +61,6 @@
   for(const [x,y] of [[632,110],[1030,110],[1012,353],[954,415],[945,498],[910,505],[866,492],[819,454],[735,420],[652,400]])ctx.lineTo(x,y);
   ctx.closePath();ctx.clip();ctx.drawImage(strike.image,...strike.crop.slice(0,2));
   models.enemy.parts.strikePose={...strike,image:c};
-  revision=ParryArtEdits.revision;
  }
  function line(c,points,color,width=1,fill=false){
   c.beginPath();points.forEach((p,i)=>i?c.lineTo(p.x,p.y):c.moveTo(p.x,p.y));
@@ -83,8 +112,8 @@
  // Two bands meet at a shared knee line. Only the leading boot leaves its anchor.
  function legs(c,model,q){
   const layer=model.parts.legs,u=q.scale,hip=q.restHip;
-  const base=add(hip,pt((layer.crop[0]-(model.id==='hero'?H.PIVOTS.waist:E.specs.guardian.waist)[0])*u,
-   (layer.crop[1]-(model.id==='hero'?H.PIVOTS.waist:E.specs.guardian.waist)[1])*u));
+  const pivot=q.legPivot||(model.id==='hero'?H.PIVOTS.waist:E.specs.guardian.waist);
+  const base=add(hip,pt((layer.crop[0]-pivot[0])*u,(layer.crop[1]-pivot[1])*u));
   const bend=sub(q.waist,hip),knee=hip.y+(Y-hip.y)*.48;
   const mid=pt(bend.x*.65+(model.id==='hero'?1:-1)*Math.max(0,bend.y)*.52,bend.y*.48);
   function band(top,bottom,a,b,left,right){
@@ -93,15 +122,33 @@
    c.beginPath();c.rect(left,top-.6,right-left,bottom-top+1.2);c.clip();
    c.drawImage(layer.image,base.x,base.y,layer.image.width*u,layer.image.height*u);c.restore();
   }
-  band(hip.y-2,knee,bend,mid,0,W);
+  band(hip.y-(q.legPivot?8:2),knee,bend,mid,0,W);
   for(let i=0;i<2;i++){
    const foot=sub(q.feet[i],q.restFeet[i]),left=i===0?0:hip.x;
    if(i===0&&model.id==='guardian')foot.y+=8;
-   band(knee,Y,mid,foot,left,i===0?hip.x:W);
+   if(q.soles)foot.y+=Y-base.y-q.soles[i][1]*u;
+   const right=i===0?hip.x:W;
+   if(q.soles){
+    const ankle=Y-14;
+    band(knee,ankle,mid,foot,left,right);
+    band(ankle,Y+3,foot,foot,left,right);
+   }else band(knee,Y,mid,foot,left,right);
   }
  }
  function character(c,which,q){
   const model=models[which],layers=q.layers;
+  if(q.legPivot){
+   legs(c,model,q);
+   const id=layers.readyBody?'readyBody':'impactBody',p=layers[id];
+   const image=model.parts[id].image,split=1090;
+   c.save();c.translate(p.at.x,p.at.y);c.rotate(p.angle);c.scale(p.scale,p.scale);
+   c.translate(-p.pivot[0],-p.pivot[1]);
+   c.drawImage(image,0,0,split,image.height,0,0,split,image.height);
+   // Shear only the trailing cloth, keeping its leading edge sewn to the body.
+   c.translate(split,0);c.transform(1,q.hem/((image.width-split)*p.scale),0,1,0,0);
+   c.drawImage(image,split,0,image.width-split,image.height,0,0,image.width-split,image.height);
+   c.restore();return;
+  }
   const order=q.high?['cape','legs','upper1','body','fore1','upper0','fore0','weapon']:layers.impactBody?['cape','legs','impactBody']:layers.strikePose?['cape','legs','body','strikePose','upper1','fore1','upper0','fore0','weapon']:model.order;
   for(const id of order){
    if(id==='legs')legs(c,model,q);
@@ -212,7 +259,7 @@
   if(flags.contact){circle(c,q.hero.contact,7,'#59faff');cross(c,q.enemy.tip,9,'#ff916d');}
  }
  function render(c,s,t,v,mode,flags){
-  prepare();
+  prepare(s.enemy);
   const A=mode==='A',fx=flags.fx;
   const at=time=>A?root.MotionBaseline(s,time):M.sample(s,time,v,mode,fx);
   const q=at(t);

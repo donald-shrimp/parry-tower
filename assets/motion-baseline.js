@@ -36,14 +36,14 @@
     return add(origin,pt((whole.x*u+a.x*whole.scale)*scale,(whole.y*u+a.y*whole.scale)*scale));
    };
   }
-  const spec=E.specs.guardian,k=spec.keyPose,P=H.PIVOTS;
-  const g=points('guardian',q.placements,E.pose(spec).placements,q.editTime,E.unit(spec),enemyRoot,1);
+  const spec=E.specs[e.id],k=spec.keyPose,P=H.PIVOTS;
+  const g=points(e.id,q.placements,E.pose(spec).placements,q.editTime,E.unit(spec),enemyRoot,1);
   const p=points('hero',H.placements(h),H.placements(H.pose()),h.action?h.phase*240:0,H.SCALE,heroRoot,hs);
   const strike=q.keyFrame==='contact',part=strike?'strikePose':'body',src=strike?k:spec;
   const arms=spec.arms.map((a,i)=>strike?{start:g(part,k.shoulders[i]),elbow:g(part,k.elbows[i]),hand:g(part,k.wrists[i])}
    :{start:g(a.upper,a.shoulder),elbow:g(a.fore,a.elbow),hand:g('weapon',a.hand)});
   const enemy={waist:g(part,src.waist),arms,grips:arms.map(a=>a.hand),grip:arms[0].hand,head:g(part,src.face),
-   tip:strike?g(part,k.tip):g('weapon',spec.grip.tip),feet:[g('legs',[150,1037]),g('legs',[960,1037])]};
+   tip:strike?g(part,k.tip):g('weapon',spec.grip.tip),feet:(M.bosses[e.id]?.solesReady||[[150,1037],[960,1037]]).map(xy=>g('legs',xy))};
   const hero={waist:p('body',P.waist),head:p('body',[913,319]),tip:p('weapon',P.tip),grip:p('weapon',P.grip),
    grips:[p('weapon',P.grip)],contact:p('shield',P.shieldContact),feet:[p('legs',P.rearFoot),p('legs',P.frontFoot)],
    arms:[{start:p('upperArm',P.shoulder),elbow:p('forearm',P.elbow),hand:p('weapon',P.wrist)},

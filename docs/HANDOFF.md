@@ -1,8 +1,8 @@
 # 2026-12-12　戦闘モーション研究所（採用判断待ち）
 
-`codex/motion-lab` は v1.2.0 から分けた試作。守護者と主人公の A〜D を [motion-lab.html](../motion-lab.html) で比較できる。[調査・手順・比較表・証跡](MOTION_RENEWAL_RESEARCH.md)を参照。本編入口、戦闘時計、判定、保存、工房と採用済み原画は無変更。main への統合・公開は未承認。
+`codex/motion-lab` の [PR #50](https://github.com/donald-shrimp/parry-tower/pull/50) で開発中。[研究所](../motion-lab.html)で守護者はA〜D、鉄血の監督官・弔鐘の司祭・時の監視者は現行AとキーポーズBを選べる。[制作方針](MOTION_GUIDE.md) ・ [3体の動画](motion/boss-comparison.mp4) ・ [検証記録](MOTION_RENEWAL_RESEARCH.md)。本編、判定、保存、工房と採用済み原画は無変更。統合と公開は未承認。
 
-[PR #50](https://github.com/donald-shrimp/parry-tower/pull/50) の推奨は B。原譜3→4撃などの短い追撃で両手を上げた構えを維持し、既定34.2msだけ単発と同じ縦の中割りを挟む。[等速・スロー動画](motion/fourth-cut.mp4) と [4コマ比較](motion/fourth-cut.png)。単発は前版と3,744時点で一致。Node 578件、生成一致、Chromeの4撃目のジャンプ・再生を確認。次は等速の4撃目の間を評価する。C・D の腕の折り返しは比較用に残している。実機負荷は未計測。
+守護者 B は単発と短い追撃の見た目を確認済み。前版と姿勢6,992時点・画像192枚一致。Node 582件、画像8件、生成一致、Chrome再生と新3体の原譜全12着弾を確認。次は監督官の2→3撃、司祭の1.5拍連撃、監視者の短い突きを等速で評価する。実機負荷は未計測。守護者C・Dの肘の折り返しは比較用に残した。
 
 # v1.2.0 本日の試練と誓約
 
