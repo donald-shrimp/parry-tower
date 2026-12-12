@@ -66,9 +66,13 @@
    return [...(short?[]:[['予備動作',-cue],['振りかぶり',-cut]]),['中割り',-cut*.24],['打ち込み',-cut*.21],
     ['接触',0],['反動',110],['復帰',Math.min(350,(s.hits[index+1]-hit)*.55||350)]].map(([name,dt])=>({name,t:hit+dt}));
   }
+  const atFrame=f=>-swing*(1-f**(150/v.curve));
+  const passing=mode==='B'?[...(short?[]:[['踏み込み',atFrame(.42)]]),
+   ['中割り',atFrame(.68)],['打ち込み',atFrame(.9)]]:[['中割り',-swing*.32]];
   return [...(short?[]:[['予備動作',-cue],['振りかぶり',-lift],['最大溜め',-swing-hold]]),
-   [short?'追撃':'攻撃開始',-swing],['中割り',-swing*.32],['接触',0],
-   ...(reverse?[['弾き返し',mix(stop,recoil,.32)],['反動',recoil]]:[['振り抜き',stop+1],['反動',recoil]]),
+   [short?'追撃':'攻撃開始',-swing],
+   ...passing,['接触',0],
+   ...(reverse?[['弾き返し',mix(stop,recoil,-atFrame(.68)/swing)],['反動',recoil]]:[['振り抜き',stop+1],['反動',recoil]]),
    ...(['just','parry'].includes(s.result)&&stop>=s.delay?[['反撃',mix(stop,finish,mode==='B'?.45:.51)]]:[]),
    ['復帰',mix(recoil,finish,.56)]
   ].map(([name,dt])=>({name,t:hit+dt}));
@@ -89,17 +93,29 @@
   }
   return keys.at(-1);
  }
- const high=[-.47,-3,.10,.11,0,0,0],highB=[-.47,-3,.10,.11,-.036,0,0],link=[.48,3,.02,-.02,.53,1,0];
+ const high=[-.47,-3,.10,.11,0,0,0],highB=[-.66,-5,.13,.16,0,0,0],link=[.48,3,.02,-.02,.53,1,0];
  const contact=[1,6,-.085,-.14,1,1,0];
+ // Exposure times are relative to the scheduled strike. The curve moves
+ // the cuts in time without ever synthesizing a pose between the drawings.
+ function keyCut(x,short,v){
+  // Keep mirrored samples on the same side of a cut despite beat rounding.
+  const frame=clamp(x)**(v.curve/150)+1e-10;
+  if(short){
+   if(frame<.52)return link;
+   if(frame<.81)return [.74,1,-.02,-.06,.59,1,0];
+  }else{
+   if(frame<.29)return highB;
+   if(frame<.56)return [.18,0,-.04,-.09,.08,.58,.96];
+   if(frame<.81)return [.81,4,-.115,-.165,.38,1,0];
+  }
+  return [.95,4,-.06,-.09,.68,1,0];
+ }
  function cut(x,short,mode,v){
-  const B=mode==='B';
   if(x>=1)return contact;
-  // Three breakdowns, with the upright silhouette spanning a full 60 Hz frame.
-  if(B)[x]=track(x,[[0,0],[.26,0],[.33,.36],[.52,.36],[.60,.68],[.78,.68],
-   [.84,.86],[.96,.86],[1,1]]);
-  const start=short?link:B?highB:high;
-  const power=v.curve/100,speed=x**(power*(B?1.34:mode==='D'?1.16:.86));
-  const drive=[smooth(x*1.55),smooth(x*1.28),smooth(x*1.65),smooth(x*1.24),B?mix(speed,smooth(speed),.42):smooth(speed),smooth(x*1.38)];
+  if(mode==='B')return keyCut(x,short,v);
+  const start=short?link:high;
+  const speed=x**(v.curve/100*(mode==='D'?1.16:.86));
+  const drive=[smooth(x*1.55),smooth(x*1.28),smooth(x*1.65),smooth(x*1.24),smooth(speed),smooth(x*1.38)];
   const pose=drive.map((r,j)=>mix(start[j],contact[j],r));
   pose.push(short?0:Math.sin(Math.PI*drive[5]));
   return pose;
@@ -139,7 +155,7 @@
      const pause=just?.27:0;
      const r=heldTime(clamp((settle-pause)/(1-pause)),[0,.13,.57,.82,1],.28);
      const start=prev.short?link:highB;
-     body=track(r,[[0,...start],[.57,.05,5,.04,.03,chain?.36:.18,chain?1:0,0],[1,...back]]);
+     body=track(r,[[0,...start],[.57,.05,5,.04,.03,chain?(prev.short?.55:.38):.18,chain?1:0,0],[1,...back]]);
     }
    }else body=track(u,[[0,...contact],[.095,1.11,8,-.10,-.16,guard?1.008:1.025,1,0],
     [.29,.94-force*1.28,guard?11:6-force*11,-.07+force*.22,-.16+force*.37,bounce,1,0],
@@ -152,7 +168,7 @@
    }
    // Shield impulse precedes sword. Shoulder arc and wrist release are independent.
    hero=neutral?track(u,[[0,...brace],[1,0,0,0,restShield,0,0]]):deflect?track(u,[[0,...brace],[B?.13:D?.20:.17,5+force*(D?9:6),-3*force,.08*force,-.16-(B?.66:.52)*force,D?-.13:-.07,0],
-    [.29,1,D?7:4,D?-.18:-.13,.02,.04,0],[B?.45:.51,7+force*6,2,.16*force,.46,.76,1],
+    [.29,1,D?7:4,D?-.18:-.13,.02,.04,0],...(B?[[.37,3,6,-.1,.17,.28,.4]]:[]),[B?.45:.51,7+force*6,2,.16*force,.46,.76,1],
     [.63,10,7,.18,.55,1,1],[.81,3,5,.04,.42,.41,.3],[1,0,0,0,restShield,0,0]])
     :track(u,[[0,...brace],[.26,guard?-6:-14,guard?9:5,guard?-.13:-.32,guard?-.05:.58,guard?0:-.16,0],
       [.52,guard?-4:-8,9,-.09,guard?.04:.67,.08,0],[1,0,0,0,restShield,0,0]]);

@@ -23,6 +23,7 @@
   trimBody(models.hero,[[682,135],[1070,135],[1070,660],[680,660],[602,510],[602,344],[682,330]]);
   trimBody(models.enemy,[[400,255],[591,255],[580,402],[688,479],[679,611],[380,622],[352,447],[400,390]]);
   const strike=models.enemy.parts.strikePose;
+  models.enemy.parts.impactBody=strike;
   const c=document.createElement('canvas');c.width=strike.image.width;c.height=strike.image.height;
   const ctx=c.getContext('2d');
   ctx.translate(-strike.crop[0],-strike.crop[1]);
@@ -101,7 +102,7 @@
  }
  function character(c,which,q){
   const model=models[which],layers=q.layers;
-  const order=layers.strikePose?['cape','legs','body','strikePose','upper1','fore1','upper0','fore0','weapon']:model.order;
+  const order=q.high?['cape','legs','upper1','body','fore1','upper0','fore0','weapon']:layers.impactBody?['cape','legs','impactBody']:layers.strikePose?['cape','legs','body','strikePose','upper1','fore1','upper0','fore0','weapon']:model.order;
   for(const id of order){
    if(id==='legs')legs(c,model,q);
    else if(layers[id])place(c,model.parts[id],layers[id]);
@@ -115,12 +116,31 @@
   const p=between(...a.feet,.5);
   c.fillStyle='#04091a99';c.beginPath();c.ellipse(p.x,Y+1,len(sub(...a.feet))*.59,4,0,0,7);c.fill();
  }
- function ribbon(c,frames,which,smear){
+ // Join successive *drawn* keys along the change in blade direction.
+ // This arc only paints the smear. No intermediate limbs are rendered.
+ function slash(c,a,b,u){
+  const left=sub(a.tip,a.hand),right=sub(b.tip,b.hand),angle=M.dir(left);
+  const delta=M.dir(right)-angle,turn=Math.atan2(Math.sin(delta),Math.cos(delta));
+  const rim=[],inner=[],glint=[];
+  for(let i=0;i<=16;i++){
+   const t=i/16,h=between(a.hand,b.hand,t);
+   const r=mix(len(left),len(right),t),ray=M.rot(pt(r,0),angle+t*turn);
+   const tip=add(h,ray),width=(.055+.12*Math.abs(turn))*Math.sin(Math.PI*t)+.02*t;
+   rim.push(tip);inner.push(between(tip,h,width));
+   glint.push(between(tip,h,.036*Math.sin(Math.PI*t)));
+  }
+  c.save();c.globalAlpha*=u;
+  line(c,[...rim,...inner.reverse()],'#ffc064',1,true);
+  line(c,glint,'#ffe19e',2);
+  line(c,rim,'#fffada',1.3);c.restore();
+ }
+ function ribbon(c,frames,which,smear,keyed=false){
   const f=frames.map(r=>r[which]),ink=which==='enemy'?'#ffc773':'#91ddff';
   for(let i=1;i<f.length;i++){
    const a=f[i-1],b=f[i],d=len(sub(a.tip,b.tip));
    if(d<1)continue;
    const u=i/(f.length-1),prev=(i-1)/(f.length-1);
+   if(keyed){if(d>8)slash(c,a,b,u);continue;}
    c.save();c.globalAlpha*=Math.min(.62,d/22)*u;
    const edge=r=>1-(smear?.49:.27)*Math.sin(r*Math.PI*.62);
    line(c,[between(a.hand,a.tip,edge(prev)),a.tip,b.tip,between(b.hand,b.tip,edge(u))],ink,1,true);
@@ -212,7 +232,7 @@
   if(fx&&!A){
    c.save();
    if(mode==='B')c.globalAlpha=.42;
-   if(q.until<165||q.age<70||q.phase==='弾き返し')ribbon(c,M.trace(s,t,v,mode,true),'enemy',mode==='D');
+   if(q.until<165||q.age<70||q.phase==='弾き返し')ribbon(c,M.trace(s,t,v,mode,true),'enemy',mode==='D',mode==='B');
    if(q.counter>0&&q.counter<.53)ribbon(c,M.trace(s,t,v,mode,true),'hero',mode==='D');
    c.restore();
   }

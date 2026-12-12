@@ -69,10 +69,25 @@ test('rigid blade, shoulder seams, forearm lengths and planted back foot over fa
    const {hero,enemy}=M.sample(s,t,v,mode);
    for(const [i,bone] of enemy.arms.entries()){
     const arm=g.arms[i],l=enemy.layers;
-    close(distance(M.map(l.weapon,arm.hand),bone.hand),0);
-    close(distance(M.map(l[arm.upper],arm.elbow),bone.elbow),0);
-    close(distance(M.map(l[arm.fore],arm.hand),bone.hand),0,.001);
-    close(distance(M.map(l.body,arm.shoulder),bone.start),0);
+    if(l.impactBody){
+     const p=l.impactBody;
+     close(distance(M.map(p,g.keyPose.shoulders[i]),bone.start),0);
+     close(distance(M.map(p,g.keyPose.elbows[i]),bone.elbow),0);
+     close(distance(M.map(p,[[989,539],[878,539]][i]),bone.hand),0);
+    }else{
+     const fist=mode==='B'?[[580,205],[429,223]][i]:arm.hand;
+     close(distance(M.map(l.weapon,fist),bone.hand),0);
+     close(distance(M.map(l[arm.upper],arm.elbow),bone.elbow),0);
+     close(distance(M.map(l[arm.fore],fist),bone.hand),0,.001);
+     close(distance(M.map(l[arm.upper],arm.shoulder),bone.start),0);
+     if(!enemy.high||i===0)close(distance(M.map(l.body,arm.shoulder),bone.start),0);
+    }
+    if(mode==='B'){
+     const u=M.sub(bone.start,bone.elbow),w=M.sub(bone.hand,bone.elbow);
+     const angle=Math.acos((u.x*w.x+u.y*w.y)/M.len(u)/M.len(w))*180/Math.PI;
+     assert.ok(angle>60&&angle<150,'folded or straight elbow at '+t);
+     assert.ok(distance(bone.start,enemy.waist)<48&&bone.start.y<enemy.waist.y-18);
+    }
    }
    close(distance(enemy.feet[1],rest.enemy.feet[1]),0);
    close(distance(hero.feet[0],rest.hero.feet[0]),0);
@@ -81,7 +96,7 @@ test('rigid blade, shoulder seams, forearm lengths and planted back foot over fa
   }
  }
 });
-test('follow-up has no windup or jumps at contact, release and recovery boundaries',()=>{
+test('follow-up stays continuous at boundaries except for the deliberate B impact cut',()=>{
  for(const mode of modes)for(const result of results)for(const offset of [0,100,180]){
   const s=S.score({sequence:'rapid',result,bpm:200,offset});
   for(const [i,at] of s.hits.entries()){
@@ -89,6 +104,15 @@ test('follow-up has no windup or jumps at contact, release and recovery boundari
    if(i)assert.ok(k.short);
    for(const time of [at,at-k.swing,at+k.stop,at+k.finish,at+s.delay]){
     const a=M.sample(s,time-.0001,v,mode),b=M.sample(s,time+.0001,v,mode);
+    if(mode==='B'&&(time===at||k.reverse&&time===at+k.stop)){
+     const [strike,brace]=time===at?[a,b]:[b,a];
+     close(distance(brace.enemy.tip,brace.anchor),0);
+     assert.ok(strike.enemy.tip.y<brace.anchor.y-20);
+     assert.ok(distance(strike.enemy.waist,brace.enemy.waist)<3);
+     assert.ok(distance(strike.enemy.grip,brace.enemy.grip)<10);
+     close(distance(a.hero.contact,b.hero.contact),0,.01);
+     continue;
+    }
     for(const actor of ['hero','enemy'])for(const p of ['waist','grip','tip'])assert.ok(distance(a[actor][p],b[actor][p])<.02,mode+' '+result+' '+time+' '+p);
    }
   }
@@ -104,6 +128,22 @@ test('B holds the loaded, upright and shield-push poses on the audio timeline',(
  assert.ok(at(52).hero.contact.x>at(0).hero.contact.x);
  assert.equal(at(50).phase,'弾き返し');
  assert.ok(at(50).enemy.tip.y<40);
+});
+test('B exposes only authored drawings, lands on the beat and omits overhead on links',()=>{
+ for(const curve of [80,150,230]){
+  const s=S.score({sequence:'rapid'}),tune={...v,curve};
+  for(const [i,hit] of s.hits.entries()){
+   const k=S.keys(s,tune,i,'B'),drawings=new Set();
+   for(let j=0;j<240;j++){
+    const q=M.sample(s,hit-k.swing*(1-j/240),tune,'B');
+    drawings.add(JSON.stringify(q.enemy.arms));
+    if(i)assert.ok(q.enemy.layers.impactBody);
+    assert.ok(q.enemy.tip.y<q.anchor.y-20);
+   }
+   assert.equal(drawings.size,i?3:4);
+   close(distance(M.sample(s,hit,tune,'B').enemy.tip,M.sample(s,hit,tune,'B').hero.contact),0);
+  }
+ }
 });
 test('B retraces its own full cut or short follow-up after a confirmed parry',()=>{
  for(const result of ['parry','just'])for(const sequence of ['rapid','chart']){
@@ -135,8 +175,9 @@ test('trail uses the actual blade history, including contact and recoil',()=>{
   const s=S.score(),frames=M.trace(s,t,v,mode,true);
   close(frames.at(-1).time,t);close(frames[0].time,t-v.trail);
   for(const f of frames)for(const actor of ['hero','enemy']){
-   const p=M.sample(s,f.time,v,mode,true)[actor].layers.weapon;
-   close(distance(f[actor].tip,M.map(p,actor==='hero'?H.PIVOTS.tip:E.specs.guardian.grip.tip)),0);
+   const l=M.sample(s,f.time,v,mode,true)[actor].layers;
+   const tip=actor==='hero'?H.PIVOTS.tip:l.impactBody?[33,528]:E.specs.guardian.grip.tip;
+   close(distance(f[actor].tip,M.map(l.impactBody||l.weapon,tip)),0);
   }
  }
 });

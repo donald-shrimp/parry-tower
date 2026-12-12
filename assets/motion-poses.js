@@ -46,6 +46,56 @@
    grip,tip,contact,arms:[{start:shoulder,elbow:solved.elbow,hand:wrist},{start:far,hand:contact}],grips:[grip],
    head:map(body,[913,319]),footLift:0,scale:hu};
  }
+ // B uses the two painted projections as indivisible upper bodies. Landmarks
+ // follow the pixels on each drawing, including the foreshortened grip.
+ const impact=spec.keyPose,edge=[33,528],fists=[[989,539],[878,539]];
+ const readyFists=[[580,205],[429,223]];
+ // A single authored passing drawing in the ready art's coordinate space.
+ // The far shoulder turns behind the cuirass. Only its cuff emerges in front.
+ function overhead(torso,layers){
+  const a=spec.arms;
+  const start=map(torso,a[0].shoulder);
+  layers.upper0=part(start,a[0].shoulder,torso.angle-.86,U);
+  const joint=map(layers.upper0,a[0].elbow);
+  layers.fore0=part(joint,a[0].elbow,torso.angle-.6,U);
+  const front={start,elbow:joint,hand:map(layers.fore0,readyFists[0])};
+  layers.weapon=part(front.hand,readyFists[0],torso.angle-1.02,U);
+  const hand=map(layers.weapon,readyFists[1]);
+  const fore=part(hand,readyFists[1],torso.angle-1.76,U);
+  const elbow=map(fore,a[1].elbow);
+  const upper=part(elbow,a[1].elbow,torso.angle-2.08,U);
+  layers.upper1=upper;layers.fore1=fore;
+  return [front,{start:map(upper,a[1].shoulder),elbow,hand}];
+ }
+ function guardianKeys(ch,lag,v,contact,vibration){
+  const [travel,drop,hip,spine,stroke,step,lift]=ch;
+  const baseY=Y+E.local(spec,spec.waist).y;
+  const raw=mul(sub(pt(...edge),pt(...impact.waist)),U);
+  const dy=contact.y-(baseY+6),reach=Math.sqrt(len(raw)**2-dy**2);
+  const advance=v.step*.65*v.transfer/100;
+  const restHip=pt(contact.x+reach+advance,baseY);
+  const waist=add(restHip,pt(-advance*travel,drop));
+  const lean=(hip*v.hip+spine*v.lean)/100;
+  const low=stroke>=.46;
+  // Register the painted tip to the shield at the braced hip height.
+  const contactAngle=Math.atan2(-dy,reach)-Math.atan2(-raw.y,-raw.x);
+  const bracedLean=(-.085*v.hip-.14*v.lean)/100;
+  const turn=low?Math.min(.59,contactAngle+lean-bracedLean+(1-stroke)*1.13)+vibration:lean;
+  const torso=part(waist,low?impact.waist:spec.waist,turn,U);
+  const layers=low?{impactBody:torso}:{body:torso,upper1:torso,fore1:torso,upper0:torso,fore0:torso,weapon:torso};
+  const high=stroke>=.3&&!low;
+  const bones=high?overhead(torso,layers):spec.arms.map((a,i)=>({
+   start:map(torso,low?impact.shoulders[i]:a.shoulder),
+   elbow:map(torso,low?impact.elbows[i]:a.elbow),
+   hand:map(torso,(low?fists:readyFists)[i])
+  }));
+  const drag=(lag[2]+lag[3]-hip-spine)*.57+(lag[0]-travel)*.16;
+  layers.cape=part(add(waist,pt(low?18:16+lean*21,-20)),[674,498],lean*.34+drag*v.cloth/100,U);
+  const restFeet=[pt(restHip.x-63,Y),pt(restHip.x+82,Y)];
+  const feet=[add(restFeet[0],pt(-step*v.step,-lift*7)),restFeet[1]];
+  return {layers,waist,restHip,feet,restFeet,arms:bones,high,tip:map(layers.weapon||torso,low?edge:spec.grip.tip),
+   grip:bones[0].hand,grips:bones.map(a=>a.hand),head:map(torso,low?impact.face:spec.face),scale:U,footLift:lift};
+ }
  // A rigid two-grip handle. Constrain its centre, not two independent wrist goals.
  function constrain(goal,starts,offsets){
   let p=goal;
@@ -66,9 +116,7 @@
   const y=Y+E.local(spec,spec.waist).y+drop;
   const waist=pt(0,y),body=part(waist,spec.waist,lean,U);
   const starts=spec.arms.map(a=>map(body,a.shoulder)),centre=between(...starts,.5);
-  // B blocks a high triangle then a compressed low guard. C leads the hilt in an arc.
-  const key=mode==='B';
-  const [x,h]=mode==='D'?track(progress,[[-.05,1,-31],[.19,-5,-30],[.46,-15,-27],[.64,-19,-14],[.83,-7,2],[1,.2,7],[1.12,1,12]]):key?track(progress,[[-.05,6,-28],[.21,-8,-29],[.52,-16,-20],[.80,-7,1],[1,.2,7],[1.12,1,12]])
+  const [x,h]=mode==='D'?track(progress,[[-.05,1,-31],[.19,-5,-30],[.46,-15,-27],[.64,-19,-14],[.83,-7,2],[1,.2,7],[1.12,1,12]])
    :track(progress,[[-.05,5,-29],[.26,-8,-31],[.50,-17,-22],[.73,-14,-8],[1,.2,7],[1.12,1,12]]);
   const goal=add(centre,rot(pt(x,h),lean));
   const angleAt=(p)=>-Math.PI-Math.asin(Math.max(-1,Math.min(1,(contact.y-p.y)/len(blade))))-dir(blade);
@@ -117,7 +165,7 @@
   const anchor=heroPose([3,3,-.04,-.13,0,0],lag.hero,v,mode).contact;
   const r=c.age-s.delay;
   const vibrate=fx&&r>0&&r<95?.012*Math.sin(r*.48)*Math.sin(Math.PI*r/95):0;
-  const enemy=guardianPose(c.body,lag.body,v,mode,anchor,c.paint,vibrate);
+  const enemy=mode==='B'?guardianKeys(c.body,lag.body,v,anchor,vibrate):guardianPose(c.body,lag.body,v,mode,anchor,c.paint,vibrate);
   return {...c,hero,enemy,anchor};
  }
  function trace(s,t,v,mode,fx=false){
