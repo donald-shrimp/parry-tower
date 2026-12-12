@@ -118,7 +118,7 @@
    p.caption.textContent=[flags.phase&&q.phase,flags.cost&&p.cost.toFixed(2)+' ms'].filter(Boolean).join('　');
   }
   $('status').textContent=(index+1)+' / '+s.hits.length+' 撃　'+(flags.remain&&f.until<Infinity?'次の着弾まで '+Math.ceil(f.until)+' ms　':'')+
-   (f.i&&f.age<s.delay?'判定待ち':f.i?'確定　'+$('result').selectedOptions[0].text:'予告は 1.5 拍前')+
+   (f.i?f.i+'撃目　'+(f.age<s.delay?'判定待ち':'確定　'+$('result').selectedOptions[0].text):'予告は 1.5 拍前')+
    (mode==='A'?'　現行の調整値を使用':'');
  }
  function cancel(){

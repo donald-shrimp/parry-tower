@@ -204,7 +204,7 @@
   c.drawImage(background,0,0);
   if(!A||!fx){shadow(c,q.hero);shadow(c,q.enemy);}
   if(flags.onion){
-   const marks=s.hits.flatMap((_,i)=>S.marks(s,v,i,mode));
+   const marks=s.hits.flatMap((_,i)=>S.marks(s,v,i,mode)).sort((a,b)=>a.t-b.t);
    c.save();c.globalAlpha=.18;
    for(const k of [marks.filter(m=>m.t<t-1).at(-1),marks.find(m=>m.t>t+1)])if(k)draw(c,at(k.t),false);
    c.restore();
