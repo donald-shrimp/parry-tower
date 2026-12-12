@@ -1,12 +1,12 @@
-# 2026-12-12　戦闘モーション研究所（採用判断待ち）
+# 2026-12-13　戦闘モーション研究所（採用判断待ち）
 
-`codex/motion-lab` の [ドラフトPR #50](https://github.com/donald-shrimp/parry-tower/pull/50) で開発中。[研究所](../motion-lab.html)で鐘楼の守護者はA〜D、ほか13体は現行AとキーポーズBを選べる。本編・判定・保存・工房・採用済み原画は無変更。統合と公開は未承認。
+`codex/motion-lab` の [ドラフトPR #50](https://github.com/donald-shrimp/parry-tower/pull/50) で開発中。[研究所](../motion-lab.html)で鐘楼の守護者はA〜D、ほか15体は現行AとキーポーズBを選べる。本編・判定・保存・工房・採用済み原画は無変更。統合と公開は未承認。
 
-鉄壁の番兵Bに熔鉄の番兵の構え・斬り上げ・水平移動・反動を適用。[変更前後の連続画像](motion/sentinel-keys.png)。4撃目は原譜通り鉄壁が3拍、熔鉄が1.5拍。錆びた騎士・灼熱スライム・熔鉄の番兵の[比較動画](motion/rust-and-embers.mp4) ・ [連続画像](motion/rust-and-embers.png) ・ [制作方針と計測](MOTION_GUIDE.md) ・ [詠み手の修正前後](motion/cantor-fold.mp4) ・ [研究記録](MOTION_RENEWAL_RESEARCH.md)。
+レア2体を追加。[黄金の音叉](../motion-lab.html?enemy=golden_tone)は浮上からの掌打、[宝石スライム](../motion-lab.html?enemy=gem_slime)は結晶の形を保った地上突進。[等速と0.25倍の比較動画](motion/rare-pair.mp4) ・ [連続画像](motion/rare-pair.png) ・ [制作方針と計測](MOTION_GUIDE.md) ・ [研究記録](MOTION_RENEWAL_RESEARCH.md)。
 
-Node 597件、生成一致。Chromeで両番兵の原譜全8撃の接触、320・390・1280px幅、等速と0.25倍を確認。鉄壁B以外はソフトウェア描画で2069019と3,712枚一致。スマホ実機は未検証。守護者C・Dの腕の折り返しは比較用に残している。
+Node 599件、画像8件、フォント2件、生成一致。Chromeでレア2体の原譜全8撃の接触、水平移動切替、320・390・1280px幅、等速と0.25倍を確認。既存14体はソフトウェア描画でe72591fと3,840枚一致。スマホ実機は未検証。守護者C・Dの腕の折り返しは比較用に残している。
 
-次の候補は氷霞の亡霊・白銀の双剣士・星屑の詠み手。各原譜に合わせて通常種と異なる溜めと追撃を決める。専用配色は `enemy.id`、原画の関節と工房の調整は `enemy.sprite` を基準にする。研究所の手動調整は再読み込み前にJSONで書き出す。
+次は2体の溜めと突進距離の確認。研究所の手動調整は再読み込み前にJSONで書き出す。残り10体は既存の共通モーションを使う派生種で、個別化は保留。展開時は専用配色に `enemy.id`、原画の関節と工房の調整に `enemy.sprite` を使う。
 
 # v1.2.0 本日の試練と誓約
 

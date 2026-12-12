@@ -106,6 +106,16 @@
     [919,301],[897,327],[905,439],[873,480],[799,478],[800,416],[842,337],[793,339]],'weapon',true);
    return;
   }
+  if(enemy.id==='gem_slime'){
+   const model=models.enemy,split=M.fighters.gem_slime.split;
+   // Keep the sliver of cheek at the root from rotating with the raised lobe.
+   trimLayer(model,[[0,0],[710,0],[710,620],[653,682],[635,model.height],[0,model.height]],'lobe');
+   model.parts.base=model.parts.body;
+   trimLayer(model,[[0,0],[model.width,0],[model.width,split+3],[0,split+3]]);
+   trimLayer(model,[[0,split],[model.width,split],[model.width,model.height],[0,model.height]],'base');
+   model.order=['base','body','lobe'];
+   return;
+  }
   if(belts[enemy.id])return plates(models.enemy);
   if(M.fighters[models.enemy.id]){
    // Reveal the sleeve concealed behind the dagger. The studio's foreground
@@ -390,7 +400,11 @@
    if(q.counter>0&&q.counter<.53)ribbon(c,M.trace(s,t,v,mode,true),'hero',mode==='D');
    c.restore();
   }
+  const aura=fx&&!A&&s.enemy.rare&&{e:s.enemy,now:t+4000,x:q.enemy.waist.x,y:Y,scale:1,
+   height:s.enemy.kind==='slime'?122:155,width:59};
+  if(aura)ParryCombatArt.rareAura(c,aura);
   draw(c,q,fx);
+  if(aura)ParryCombatArt.rareAura(c,aura,true);
   if(fx&&!A){
    impact(c,q,s,flags);
    if(q.counter>0&&q.counter<1)ParryCombatArt.counterSlash(c,{

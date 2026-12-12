@@ -231,6 +231,10 @@
    keys:[[0,-.48,.92,-.32,-.62],[.13,0,0,0,0],[.19,-.12,.22,.04,-.14],[.34,-.28,.62,-.74,-.92]],
    near:[[.57,.08,.42,-.34,-.48],[.79,.13,-.14,-.18,-.24],[1,-.19,0,-.26,-.12]],
    far:[[.57,-.45,.8,-1.96,-1.67],[.79,-.54,.72,-3.05,-2.23],[1,-.38,.57,2.46-2*Math.PI,0]]},
+  golden_tone:{scale:.137,hover:12,stance:322,
+   keys:[[0,-.38,.48,-.55],[.13,0,0,0],[.19,-.24,.14,.16],[.34,-.48,.24,-.32],
+    [.57,-.52,-.16,-.08],[.79,-.69,-.60,.19],[1,-.78,0,.31]]},
+  gem_slime:{scale:.137,split:670,feet:[[665,958],[1350,958]]},
   slime:{scale:.134,feet:[[622,960],[1150,960]]},
   // Stroke, upper arm, forearm, secondary arm or shield. The final
   // forearm angle is solved against the shield at the selected scale.
@@ -327,6 +331,34 @@
    grip:bones[active].hand,grips:bones.map(a=>a.hand),feet,restFeet,footLift:lift,scale:u,
    soles:b.feet,legPivot:g.waist};
  }
+ // Pin the pool to the floor. The face and crystal cluster move as one
+ // rigid piece above the join, while the slime below takes up the squash.
+ function gemPose(c,v,contact){
+  const g=E.specs.gem_slime,b=fighters.gem_slime,u=b.scale;
+  const [travel,drop,,,stroke]=c.body,folded=.63;
+  const [stretch,turn]=track(stroke,[
+   [0,.92,1.24],[.13,1,0],[.19,.78,.19],[.34,.91,1.03],
+   [.57,.92,.89],[.79,.76,.65],[1,folded,0],[1.025,.57,0]
+  ]);
+  const {pivot,tip}=g.lobe;
+  const edge=sub(pt(...tip),pt(...pivot));
+  const endVector=pt(edge.x*folded*u,edge.y*u);
+  const dy=contact.y-(Y+6+(pivot[1]-g.origin[1])*u);
+  const reach=Math.sqrt(len(endVector)**2-dy**2);
+  const endAngle=Math.atan2(-dy,reach)-dir(mul(endVector,-1));
+  const target=contact.x+reach+(g.origin[0]-pivot[0])*u;
+  const advance=52+v.step*v.transfer/100;
+  const x=target+c.offsetX+(1-travel)*advance;
+  const body=part(pt(x,Y+drop),g.origin,0,u);
+  const base=part(pt(x,Y),g.origin,0,u);
+  base.sy=1-drop/((g.origin[1]-b.split)*u);
+  const grip=map(body,pivot);
+  const lobe=part(grip,pivot,turn+smooth((stroke-.79)/.21)*endAngle,u);
+  lobe.sx=stretch;
+  const feet=b.feet.map(p=>map(base,p));
+  return {layers:{body,base,lobe},waist:map(base,g.waist),head:map(body,g.face),feet,restFeet:feet,
+   grip,grips:[],arms:[],tip:map(lobe,tip),scale:u,footLift:0};
+ }
  // Carry the whole mass along the floor. Fold the lobe into the front
  // edge as the body surges, then bunch up vertically against the shield.
  function slimePose(c,v,contact,jumping){
@@ -363,7 +395,8 @@
   const anchor=heroPose([3,3,-.04,-.13,0,0],lag.hero,v,mode).contact;
   const r=c.age-s.delay;
   const vibrate=fx&&r>0&&r<95?.012*Math.sin(r*.48)*Math.sin(Math.PI*r/95):0;
-  const enemy=s.enemy.kind==='slime'?slimePose(c,v,anchor,s.enemy.id==='ember_slime')
+  const enemy=s.enemy.id==='gem_slime'?gemPose(c,v,anchor)
+   :s.enemy.kind==='slime'?slimePose(c,v,anchor,s.enemy.id==='ember_slime')
    :fighters[s.enemy.id]?fighterPose(s.enemy.id,c,lag,v,anchor,vibrate)
    :bosses[s.enemy.id]?bossPose(s.enemy.id,c.body,lag.body,v,anchor,vibrate,c.offsetX)
    :mode==='B'?guardianKeys(c.body,lag.body,v,anchor,vibrate):guardianPose(c.body,lag.body,v,mode,anchor,c.paint,vibrate);

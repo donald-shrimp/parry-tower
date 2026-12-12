@@ -133,7 +133,13 @@
    step:[.08,-6,.01,.05,.34,.52,1],pass:[.58,-5,-.07,-.08,.57,1,0],drive:[.86,3,-.08,-.14,.79,1,0]},
   ember_slime:{jump:true,slide:{rest:38,full:116,short:69},hold:1.15,high:[-.21,-73,0,0,0,0,0],link:[.04,-47,0,0,.34,0,0],land:.5,
    step:[.16,-66,0,0,.34,0,0],pass:[.48,-43,0,0,.57,0,0],drive:[.62,-15,0,0,.79,0,0]},
-  molten_sentinel:sentinelStyle
+  molten_sentinel:sentinelStyle,
+  golden_tone:{slide:{full:81,short:46},hold:1.62,liftStroke:.075,land:.54,
+   high:[-.38,-28,.04,.11,0,0,0],link:[.12,-12,.01,.03,.34,0,0],
+   step:[.06,-20,.015,.03,.34,0,0],pass:[.51,-8,-.05,-.12,.57,0,0],drive:[.82,0,-.08,-.17,.79,0,0]},
+  gem_slime:{slide:{rest:43,full:105,short:70,stepReserve:1},hold:1.83,land:.50,
+   high:[-.26,15,0,0,0,0,0],link:[.06,8,0,0,.34,0,0],
+   step:[.08,5,0,0,.34,0,0],pass:[.41,-6,0,0,.57,0,0],drive:[.62,-9,0,0,.79,0,0]}
  };
  const contact=[1,6,-.085,-.14,1,1,0];
  // Exposure times are relative to the scheduled strike. The curve moves

@@ -38,15 +38,18 @@ const bossCharts={
 };
 const charts={...bossCharts,rogue:[1.5,1.5,2],duelist:[2,1.5,1.5],slime:[4,4,4],
  wraith:[3,2,2],sentinel:[3,2,3],cantor:[3,1.5,2.5],clockwork:[2,1,3],
- knight:[2,2,3],ember_slime:[4,2,2],molten_sentinel:[3,2,1.5]};
+ knight:[2,2,3],ember_slime:[4,2,2],molten_sentinel:[3,2,1.5],
+ golden_tone:[3,3,2],gem_slime:[4,4,3]};
 test('roster selection follows each production score, including the 1.5 beat boundary',()=>{
  assert.deepEqual(S.ids,['guardian',...Object.keys(charts)]);
  assert.throws(()=>S.score({id:'unknown'}));
  for(const [id,gaps] of Object.entries(charts))for(const result of results){
   const g=makeHarness({},true);
-  g.dev().launch(5,id+':normal',true,'normal',false,0,'onehalf',0);
-  const s=S.score({id,result,sequence:'chart'}),start=g.state().attackAt;
+  const s=S.score({id,result,sequence:'chart'});
+  g.dev().launch(5,id+(s.enemy.rare?':rare':':normal'),true,'normal',false,0,'onehalf',0);
+  const start=g.state().attackAt;
   assert.equal(s.enemy.id,id);
+  assert.equal(g.state().enemy,id);
   for(const [i,hit] of s.hits.entries()){
    const at=g.state().attackAt;
    close(at-start,hit);
@@ -71,7 +74,7 @@ test('roster selection follows each production score, including the 1.5 beat bou
  }
 });
 test('the same painted forearm connects elbow, fist and tip without reversing the elbow bend',()=>{
- for(const id of ['rogue','duelist','wraith','sentinel','cantor','clockwork'])for(const result of results){
+ for(const id of ['rogue','duelist','wraith','sentinel','cantor','clockwork','golden_tone'])for(const result of results){
   const s=S.score({id,result,sequence:'chart'}),g=E.specs[id];
   for(let t=s.start;t<s.end;t+=4){
    const e=M.sample(s,t,v,'B').enemy;
@@ -107,6 +110,43 @@ test('a diving claw and a palm thrust stay airborne with cloth attached to the b
     if(g.parts[key])close(distance(M.map(q.layers.body,g.parts[key].pivot),q.layers[key].at),0);
    }
   }
+ }
+});
+test('golden tone dives palm first, keeping the long sleeve outside the chest',()=>{
+ const g=E.specs.golden_tone;
+ for(const sequence of ['chart','rapid']){
+  const s=S.score({id:'golden_tone',sequence}),at=t=>M.sample(s,t,v,'B').enemy;
+  assert.ok(at(0).tip.y-at(-155).tip.y>100);
+  assert.ok(at(-155).waist.x-at(0).waist.x>120);
+  for(let i=0;i<s.hits.length;i++)for(const {t} of S.marks(s,v,i,'B')){
+   const e=at(t),{start,elbow,hand}=e.arms[0];
+   assert.deepEqual(e.feet,[]);
+   assert.ok(hand.x<elbow.x&&elbow.x<start.x&&elbow.y>start.y);
+   for(const key of ['tail','backArm']){
+    close(distance(M.map(e.layers.body,g.parts[key].pivot),e.layers[key].at),0);
+   }
+  }
+ }
+});
+test('gem slime compresses below the crystals and drives the whole pool into the hit',()=>{
+ const s=S.score({id:'gem_slime'}),g=E.specs.gem_slime,b=M.fighters.gem_slime;
+ const at=(t,tune=v)=>M.sample(s,t,tune,'B').enemy;
+ const high=at(-155),hit=at(0);
+ assert.ok(high.waist.x-hit.waist.x>180);
+ assert.ok(high.layers.base.sy<.7&&at(-10).layers.base.sy>1);
+ assert.ok(high.grip.y-high.tip.y>50);
+ for(const tune of [v,{...v,step:32,transfer:125},{...v,step:0,transfer:50}]){
+  for(let t=s.start;t<s.end;t+=4){
+   const e=at(t,tune),{base,body,lobe}=e.layers;
+   for(const foot of e.feet)close(foot.y,M.Y);
+   for(const x of [740,1280]){
+    close(distance(M.map(body,[x,b.split]),M.map(base,[x,b.split])),0);
+   }
+   close(distance(e.head,M.map(body,[1280,80])),Math.hypot(1280-g.face[0],80-g.face[1])*b.scale);
+   close(distance(M.map(body,g.lobe.pivot),lobe.at),0);
+   assert.ok(M.map(body,[g.width,0]).x<M.W);
+  }
+  assert.ok(at(-.01,tune).tip.x-at(0,tune).tip.x>12);
  }
 });
 test('cantor folds the palm towards the hood without crossing the chest or resetting mid-lift',()=>{
@@ -342,7 +382,8 @@ test('horizontal travel translates the entire figure without changing the hit or
  for(const id of S.ids)for(const result of results){
   const options={id,result,sequence:'chart'},on=S.score(options),off=S.score({...options,slide:false});
   const distances={dirgekeeper:[55,33],timewarden:[72,45],rogue:[92,55],slime:[109,74],
-   wraith:[74,40],sentinel:[42,28],cantor:[84,44],clockwork:[71,42],ember_slime:[116,69],molten_sentinel:[42,28]}[id]||[0,0];
+   wraith:[74,40],sentinel:[42,28],cantor:[84,44],clockwork:[71,42],ember_slime:[116,69],molten_sentinel:[42,28],
+   golden_tone:[81,46],gem_slime:[105,70]}[id]||[0,0];
   assert.deepEqual(on.hits,off.hits);
   const back=M.sample(off,off.start,v,'B').enemy.feet[1];
   for(const [index,hit] of on.hits.entries()){
