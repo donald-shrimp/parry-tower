@@ -210,8 +210,11 @@
    c.restore();
   }
   if(fx&&!A){
-   if(q.until<165||q.age<70)ribbon(c,M.trace(s,t,v,mode,true),'enemy',mode==='D');
+   c.save();
+   if(mode==='B')c.globalAlpha=.42;
+   if(q.until<165||q.age<70||q.phase==='弾き返し')ribbon(c,M.trace(s,t,v,mode,true),'enemy',mode==='D');
    if(q.counter>0&&q.counter<.53)ribbon(c,M.trace(s,t,v,mode,true),'hero',mode==='D');
+   c.restore();
   }
   draw(c,q,fx);
   if(fx&&!A){

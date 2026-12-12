@@ -94,6 +94,42 @@ test('follow-up has no windup or jumps at contact, release and recovery boundari
   }
  }
 });
+test('B holds the loaded, upright and shield-push poses on the audio timeline',()=>{
+ const s=S.score(),at=t=>M.sample(s,t,v,'B');
+ for(const [a,b] of [[-210,-110],[-37,-22],[0,32],[85,171]]){
+  at(a).body.forEach((x,i)=>close(x,at(b).body[i]));
+  close(distance(at(a).enemy.tip,at(b).enemy.tip),0);
+ }
+ assert.deepEqual(at(52).hero.waist,at(105).hero.waist);
+ assert.ok(at(52).hero.contact.x>at(0).hero.contact.x);
+ assert.equal(at(50).phase,'弾き返し');
+ assert.ok(at(50).enemy.tip.y<40);
+});
+test('B retraces its own full cut or short follow-up after a confirmed parry',()=>{
+ for(const result of ['parry','just'])for(const sequence of ['rapid','chart']){
+  for(const [bpm,offset] of [[136,0],[200,90],[218,180]]){
+   const s=S.score({result,sequence,bpm,offset});
+   for(const [i,hit] of s.hits.entries()){
+    const k=S.keys(s,v,i,'B');
+    if(!k.reverse){assert.ok(k.stop<s.delay);continue;}
+    assert.ok(k.stop>=s.delay);
+    assert.ok(k.recoil-k.stop<k.swing);
+    if(!i&&bpm===136)close(k.swing/(k.recoil-k.stop),result==='just'?2:1.6);
+    for(let j=0;j<=40;j++){
+     const f=j/40;
+     const before=M.sample(s,hit-f*k.swing,v,'B').enemy;
+     const after=M.sample(s,hit+k.stop+f*(k.recoil-k.stop),v,'B').enemy;
+     for(const key of ['waist','head','tip','grip'])close(distance(before[key],after[key]),0);
+     for(const n of [0,1]){
+      close(distance(before.feet[n],after.feet[n]),0);
+      close(distance(before.arms[n].hand,after.arms[n].hand),0);
+     }
+    }
+   }
+  }
+ }
+ for(const result of ['guard','miss'])assert.equal(S.keys(S.score({result}),v,0,'B').reverse,false);
+});
 test('trail uses the actual blade history, including contact and recoil',()=>{
  for(const mode of modes)for(const t of [-26,0,44,214]){
   const s=S.score(),frames=M.trace(s,t,v,mode,true);

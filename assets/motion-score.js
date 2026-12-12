@@ -47,25 +47,28 @@
  function keys(s,v,index,mode){
   const hit=s.hits[index],gap=index?hit-s.hits[index-1]:Infinity,short=gap<=1.5*s.beat;
   const cue=1.5*s.beat;
-  const swing=Math.min(v.swing*({B:.8,C:1.24,D:1}[mode]||1),cue*.46,gap*.36);
+  const swing=Math.min(v.swing*({B:1,C:1.24,D:1}[mode]||1),cue*.46,gap*.36);
   const hold=short?0:Math.min(v.hold*(mode==='B'?1.35:1),cue*.29);
   const lift=cue-(cue-swing-hold)*v.load/100;
   const nextGap=(s.hits[index+1]??Infinity)-hit;
   const budget=nextGap<=cue?.62:.68;
   const stop=Math.max(v.stop,Math.min(s.delay,nextGap*budget-130));
   const finish=Math.min(stop+v.recover,nextGap*budget);
-  const recoil=mix(stop,finish,.29);
-  return {hit,short,cue,lift,hold,swing,stop,finish,recoil};
+  const reverse=mode==='B'&&stop>=s.delay&&['just','parry'].includes(s.result);
+  const rate=(s.result==='just'?2:1.6)*Math.sqrt(v.kick/100);
+  const recoil=reverse?stop+Math.min(swing/Math.max(1.2,rate),(finish-stop)*.36):mix(stop,finish,.29);
+  return {hit,short,cue,lift,hold,swing,stop,finish,recoil,reverse};
  }
  function marks(s,v,index,mode){
-  const {hit,short,cue,lift,hold,swing,stop,finish,recoil}=keys(s,v,index,mode);
+  const {hit,short,cue,lift,hold,swing,stop,finish,recoil,reverse}=keys(s,v,index,mode);
   if(mode==='A'){
    const cut=cue*360/980;
    return [...(short?[]:[['予備動作',-cue],['振りかぶり',-cut]]),['中割り',-cut*.24],['打ち込み',-cut*.21],
     ['接触',0],['反動',110],['復帰',Math.min(350,(s.hits[index+1]-hit)*.55||350)]].map(([name,dt])=>({name,t:hit+dt}));
   }
   return [...(short?[]:[['予備動作',-cue],['振りかぶり',-lift],['最大溜め',-swing-hold]]),
-   [short?'追撃':'攻撃開始',-swing],['中割り',-swing*.32],['接触',0],['振り抜き',stop+1],['反動',recoil],
+   [short?'追撃':'攻撃開始',-swing],['中割り',-swing*.32],['接触',0],
+   ...(reverse?[['弾き返し',mix(stop,recoil,.32)],['反動',recoil]]:[['振り抜き',stop+1],['反動',recoil]]),
    ...(['just','parry'].includes(s.result)&&stop>=s.delay?[['反撃',mix(stop,finish,mode==='B'?.45:.51)]]:[]),
    ['復帰',mix(recoil,finish,.56)]
   ].map(([name,dt])=>({name,t:hit+dt}));
@@ -77,33 +80,71 @@
   const a=rows[i-1],b=rows[i],u=smooth((x-a[0])/(b[0]-a[0]));
   return a.slice(1).map((v,j)=>mix(v,b[j+1],u));
  }
+ // B holds each drawing, then moves for only the tail of its interval.
+ // Sample time stays continuous at the score boundaries, even when seeking backwards.
+ function heldTime(x,keys,tail=.22){
+  for(let i=1;i<keys.length;i++){
+   const a=keys[i-1],b=keys[i];
+   if(x<=b)return mix(a,b,clamp(1-(b-x)/((b-a)*tail)));
+  }
+  return keys.at(-1);
+ }
+ const high=[-.47,-3,.10,.11,0,0,0],highB=[-.47,-3,.10,.11,-.036,0,0],link=[.48,3,.02,-.02,.53,1,0];
+ const contact=[1,6,-.085,-.14,1,1,0];
+ function cut(x,short,mode,v){
+  const B=mode==='B';
+  if(x>=1)return contact;
+  // Three breakdowns, with the upright silhouette spanning a full 60 Hz frame.
+  if(B)[x]=track(x,[[0,0],[.26,0],[.33,.36],[.52,.36],[.60,.68],[.78,.68],
+   [.84,.86],[.96,.86],[1,1]]);
+  const start=short?link:B?highB:high;
+  const power=v.curve/100,speed=x**(power*(B?1.34:mode==='D'?1.16:.86));
+  const drive=[smooth(x*1.55),smooth(x*1.28),smooth(x*1.65),smooth(x*1.24),B?mix(speed,smooth(speed),.42):smooth(speed),smooth(x*1.38)];
+  const pose=drive.map((r,j)=>mix(start[j],contact[j],r));
+  pose.push(short?0:Math.sin(Math.PI*drive[5]));
+  return pose;
+ }
  function channels(s,t,v,mode){
   const f=timing(s,t),{i,age,kind,until}=f;
   const prev=i&&keys(s,v,i-1,mode),next=i<s.hits.length&&keys(s,v,i,mode);
   const B=mode==='B',D=mode==='D';
   // Pelvis travel, compression, hip, spine, blade progress, front step, foot lift.
-  const rest=[0,0,0,0,B?.13:.095,0,0],contact=[1,6,-.085,-.14,1,1,0];
-  const breath=Math.sin(t*(B?.004:D?.005:.006))*smooth((prev?age-prev.finish:200)/160);
+  const rest=[0,0,0,0,B?.13:.095,0,0];
+  const breath=Math.sin(B?Math.floor(t/100)*.4:t*(D?.005:.006))*smooth((prev?age-prev.finish:200)/160);
   let body=[0,breath*1.4,0,.018*breath,rest[4]+.009*breath,0,0];
   const restShield=B?.48:D?.35:.38;
   let follow=0,counter=0,hero=[0,breath*.9,0,restShield,0,0],phase='待機',paint=0;
-  const brace=[3,3,-.04,-.13,0,0],high=[-.47, -3,.10,.11,B?-.036:0,0,0];
+  const brace=[3,3,-.04,-.13,0,0],raised=B?highB:high;
   if(prev&&age<prev.finish){
-   const u=clamp((age-prev.stop)/(prev.finish-prev.stop));
+   const elapsed=clamp((age-prev.stop)/(prev.finish-prev.stop));
    // If calibration consumes the reaction budget, go directly to the link pose.
    const neutral=s.delay>prev.stop;
    const just=!neutral&&kind==='just',deflect=just||(!neutral&&kind==='parry'),guard=!neutral&&kind==='guard';
    const cadence=clamp((prev.finish-prev.stop)/320);
    const force=(just?1:deflect?.62:guard?.18:0)*v.kick/100*(.6+cadence*.4);
    // Recovery passes through a different, low elbow guard. Chain directly into a short cut.
-   const chain=next?.short;
-   const back=chain?[.48,3,.02,-.02,.53,1,0]:rest;
-   const bounce=deflect?1-(B?.66:D?.55:.45)*force:guard?.975:1.065;
-   body=track(u,[[0,...contact],[.095,1.11,8,-.10,-.16,guard?1.008:1.025,1,0],
+   const chain=next?.short,back=chain?link:rest;
+   // Push the shield out on the first recoil drawing, before the hilt is overhead.
+   const heroTime=B&&deflect&&elapsed<.13?Math.min(.13,elapsed*3.2):elapsed;
+   const u=B?heldTime(heroTime,deflect?[0,.13,.29,.37,.45,.63,.81,.93,1]:[0,.26,.52,.79,1]):elapsed;
+   const bounce=deflect?1-(D?.55:.45)*force:guard?.975:1.065;
+   if(neutral)body=track(u,[[0,...contact],[1,...back]]);
+   else if(prev.reverse){
+    // Reuse the exact cut, including the step and both grips. A follow-up
+    // rewinds only to its low guard and never inserts an overhead windup.
+    const rewind=clamp((age-prev.stop)/(prev.recoil-prev.stop));
+    if(rewind<1)body=cut(1-rewind,prev.short,mode,v);
+    else{
+     const settle=clamp((age-prev.recoil)/(prev.finish-prev.recoil));
+     const pause=just?.27:0;
+     const r=heldTime(clamp((settle-pause)/(1-pause)),[0,.13,.57,.82,1],.28);
+     const start=prev.short?link:highB;
+     body=track(r,[[0,...start],[.57,.05,5,.04,.03,chain?.36:.18,chain?1:0,0],[1,...back]]);
+    }
+   }else body=track(u,[[0,...contact],[.095,1.11,8,-.10,-.16,guard?1.008:1.025,1,0],
     [.29,.94-force*1.28,guard?11:6-force*11,-.07+force*.22,-.16+force*.37,bounce,1,0],
     [.56,chain?.34:.42,3,.045,-.05,chain?.56:.61,1,0],
     [.79,chain?.39:.07,chain?4:6,.04,.045,chain?.50:.24,chain?1:.48,chain?0:1],[1,...back]]);
-   if(neutral)body=track(u,[[0,...contact],[1,...back]]);
    if(D)paint=smooth((body[4]-.86)/.14);
    if(deflect){
     follow=smooth((u-.63)/.37);
@@ -115,30 +156,31 @@
     [.63,10,7,.18,.55,1,1],[.81,3,5,.04,.42,.41,.3],[1,0,0,0,restShield,0,0]])
     :track(u,[[0,...brace],[.26,guard?-6:-14,guard?9:5,guard?-.13:-.32,guard?-.05:.58,guard?0:-.16,0],
       [.52,guard?-4:-8,9,-.09,guard?.04:.67,.08,0],[1,0,0,0,restShield,0,0]]);
-   phase=age<s.delay?'判定待ち':age<=prev.stop?'接触':u<.14?'振り抜き':u<.38?'反動':deflect&&u<.68?'反撃':'復帰';
+   phase=age<s.delay?'判定待ち':age<=prev.stop?'接触':prev.reverse&&age<prev.recoil?'弾き返し':
+    !prev.reverse&&u<.14?'振り抜き':elapsed<.38?'反動':deflect&&u<.68?'反撃':'復帰';
   }else if(next?.short){
-   body=[.48,3,.02,-.02,.53,1,0];phase='追撃構え';
+   body=link;phase='追撃構え';
   }
   if(next&&until<=next.cue){
    const {cue,lift,hold,swing,short}=next;
    if(!short){
-    const load=track(-until,[[-cue,...rest],[-lift,-.26,10,.064,-.044,.19,0,0],[-swing-hold,...high],[-swing,...high]]);
-    const w=smooth((cue-until)/Math.min(130,(cue-lift)));
+    const time=B?heldTime(-until,[-cue,-mix(cue,lift,.4),-lift,-mix(lift,swing+hold,.47),-swing-hold,-swing],.27):-until;
+    const load=track(time,[[-cue,...rest],[-lift,-.26,10,.064,-.044,.19,0,0],[-swing-hold,...raised],[-swing,...raised]]);
+    // In a fast score the next cue may already be active when a late input settles.
+    const blendStart=B&&prev?Math.max(0,(prev.reverse?prev.recoil:prev.stop)-(f.span-cue)):0;
+    const w=smooth((cue-until-blendStart)/Math.max(1,Math.min(130,cue-lift-blendStart)));
     body=body.map((x,j)=>mix(x,load[j],w));
     if(D)paint=smooth((body[4]-.86)/.14);
     phase=until>lift?'予備動作':until>swing+hold?'振りかぶり':'最大溜め';
    }
    if(until<=swing){
-    const x=1-until/swing,power=v.curve/100;
-    const a=short?[.48,3,.02,-.02,.53,1,0]:high;
-    const speed=B?x**(power*1.34):x**(power*(D?1.16:.86));
-    const drive=[smooth(x*1.55),smooth(x*1.28),smooth(x*1.65),smooth(x*1.24),B?mix(speed,smooth(speed),.42):smooth(speed),smooth(x*1.38)];
-    body=drive.map((r,j)=>mix(a[j],contact[j],r));
-    body.push(short?0:Math.sin(Math.PI*drive[5]));
+    const x=1-until/swing;
+    body=cut(x,short,mode,v);
     if(D)paint=smooth((body[4]-.86)/.14);
     phase=short?'追撃':x>.5?'中割り':'攻撃開始';
    }
-   const raise=smooth(1-until/Math.min(short?next.swing:B?104:D?185:215,s.beat*.42));
+   const raiseTime=1-until/Math.min(short?next.swing:B?104:D?185:215,s.beat*.42);
+   const raise=smooth(B?heldTime(raiseTime,[0,.43,.78,1]):raiseTime);
    hero=hero.map((h,j)=>mix(h,brace[j],raise));
    if(!short){
     const coil=Math.sin(Math.PI*raise);

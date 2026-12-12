@@ -12,7 +12,7 @@
   const offset=localStorage.getItem('parryTowerInputOffset_v1')??(legacy===null?null:Number(legacy)-100);
   if(offset!==null&&Number.isFinite(+offset))$('offset').value=Math.max(-180,Math.min(180,+offset));
  }catch{}
- let ready=false,mode='all',s,t=-33,keys=[],index=0;
+ let ready=false,mode='B',s,t=-760,keys=[],index=0;
  let audio,playing=false,origin=0,base=0,raf=0,nodes=[],selectedHit=null;
  const speed=()=>parseFloat($('speed').value);
  const button=(parent,label,action)=>{
@@ -26,14 +26,16 @@
    for(const [k,p] of Object.entries(panels))p.fig.hidden=mode!=='all'&&mode!==k;
    setMarks();render();
   });
-  option.title=label;option.setAttribute('aria-pressed',key==='all');
+  option.title=label;option.setAttribute('aria-pressed',key===mode);
   if(key==='all')continue;
   const fig=document.createElement('figure');
   fig.innerHTML='<canvas width="574" height="322"></canvas><figcaption><b>'+key+'</b>'+label+'<span></span></figcaption>';
+  fig.hidden=key!==mode;
   $('stage').append(fig);
   const canvas=fig.querySelector('canvas');canvas.setAttribute('aria-label',label);
   panels[key]={fig,ctx:canvas.getContext('2d'),caption:fig.querySelector('span'),cost:0};
  }
+ $('stage').classList.add('single');
  function checks(parent,items){
   for(const [id,label,initial=false] of items){
    const wrap=document.createElement('label'),box=document.createElement('input');
@@ -91,7 +93,7 @@
   return s.hits.reduce((n,h,i)=>Math.abs(h-t)<Math.abs(s.hits[n]-t)?i:n,0);
  }
  function setMarks(){
-  const ref=mode==='all'?'D':mode;
+  const ref=mode==='all'?'B':mode;
   keys=S.marks(s,tune,index,ref);
   $('keys').replaceChildren();
   if(s.hits.length>1)for(const [i,h] of s.hits.entries())button('keys',(i+1)+'撃',()=>seek(h));
