@@ -2,7 +2,7 @@
 (function(S,paint){
  'use strict';
  const $=id=>document.getElementById(id);
- const modes={A:'現行',B:'キーポーズ',C:'骨格・IK',D:'ハイブリッド'};
+ const modes={A:'現行',B:'キーポーズ','B+':'大上段',C:'骨格・IK',D:'ハイブリッド'};
  const panels={},tabs={},flags={},tune={...S.defaults};
  const opponent=$('enemy');
  for(const id of S.ids)opponent.add(new Option(S.score({id}).enemy.name,id));
@@ -16,23 +16,27 @@
   const offset=localStorage.getItem('parryTowerInputOffset_v1')??(legacy===null?null:Number(legacy)-100);
   if(offset!==null&&Number.isFinite(+offset))$('offset').value=Math.max(-180,Math.min(180,+offset));
  }catch{}
- let ready=false,mode='B',s,t=-760,keys=[],index=0;
+ let ready=false,mode='B+',s,greatsword,t=-760,keys=[],index=0;
  let audio,playing=false,origin=0,base=0,raf=0,nodes=[],selectedHit=null;
  const speed=()=>parseFloat($('speed').value);
  const button=(parent,label,action)=>{
   const el=document.createElement('button');el.textContent=label;el.onclick=action;$(parent).append(el);return el;
  };
- for(const [key,label] of Object.entries({all:'4方式',...modes})){
-  const option=tabs[key]=button('modes',key==='all'?label:key,()=>{
+ const plus=key=>key==='B+'||key==='pair';
+ for(const [key,label] of Object.entries({pair:'B / B+',all:'4方式',...modes})){
+  const option=tabs[key]=button('modes',key==='all'||key==='pair'?label:key,()=>{
    mode=key;
    $('slideOption').hidden=mode==='A'||!s.style.slide;
    for(const b of $('modes').children)b.setAttribute('aria-pressed',b===option);
-   $('stage').classList.toggle('single',mode!=='all');
-   for(const [k,p] of Object.entries(panels))p.fig.hidden=tabs[k].hidden||(mode!=='all'&&mode!==k);
+   $('stage').classList.toggle('single',mode!=='all'&&mode!=='pair');
+   for(const [k,p] of Object.entries(panels)){
+    const visible=mode==='pair'?k==='B'||k==='B+':mode==='all'?k!=='B+':mode===k;
+    p.fig.hidden=tabs[k].hidden||!visible;
+   }
    setMarks();render();
   });
   option.title=label;option.setAttribute('aria-pressed',key===mode);
-  if(key==='all')continue;
+  if(key==='all'||key==='pair')continue;
   const fig=document.createElement('figure');
   fig.innerHTML='<canvas width="574" height="322"></canvas><figcaption><b>'+key+'</b>'+label+'<span></span></figcaption>';
   fig.hidden=key!==mode;
@@ -86,6 +90,7 @@
    options[k]=+el.value;
   }
   s=S.score(options);
+  greatsword=opponent.value==='guardian'?S.score({...options,greatsword:true}):null;
   $('bpmOut').value=s.effective+' BPM';
   $('seek').min=s.start;$('seek').max=s.end;
   $('ticks').replaceChildren();
@@ -98,8 +103,8 @@
   return s.hits.reduce((n,h,i)=>Math.abs(h-t)<Math.abs(s.hits[n]-t)?i:n,0);
  }
  function setMarks(){
-  const ref=mode==='all'?'B':mode;
-  keys=S.marks(s,tune,index,ref);
+  const ref=mode==='all'||plus(mode)?'B':mode;
+  keys=S.marks(plus(mode)?greatsword:s,tune,index,ref);
   $('keys').replaceChildren();
   if(s.hits.length>1)for(const [i,h] of s.hits.entries())button('keys',(i+1)+'撃',()=>seek(h));
   button('keys','待機',()=>seek(s.start));
@@ -120,7 +125,7 @@
   for(const [key,p] of Object.entries(panels)){
    if(p.fig.hidden)continue;
    const start=performance.now();
-   const q=paint.render(p.ctx,s,t,tune,key,flags);
+   const q=paint.render(p.ctx,plus(key)?greatsword:s,t,tune,plus(key)?'B':key,flags);
    p.cost=p.cost*.86+(performance.now()-start)*.14;
    p.caption.textContent=[flags.phase&&q.phase,flags.cost&&p.cost.toFixed(2)+' ms'].filter(Boolean).join('　');
   }
@@ -192,11 +197,13 @@
   $('play').disabled=true;$('play').textContent='▶ 再生';
   if(!manualTempo)$('bpm').value=S.score({id:opponent.value}).effective;
   const full=opponent.value==='guardian';
-  $('tuneTitle').textContent=full?'モーション調整　B〜D':'モーション調整　B';
-  tabs.C.hidden=tabs.D.hidden=!full;
+  $('tuneTitle').textContent=full?'モーション調整　B・B+・C・D':'モーション調整　B';
+  tabs.pair.hidden=tabs['B+'].hidden=tabs.C.hidden=tabs.D.hidden=!full;
+  if(full&&mode==='B')mode='B+';
   tabs.all.textContent=full?'4方式':'A / B 比較';
+  if(tabs[mode].hidden)mode='B';
   configure();
-  tabs[tabs[mode].hidden?'B':mode].click();
+  tabs[mode].click();
   $('status').textContent='採用済みの原画を読み込み中…';
   try{
    const [,h,e]=await Promise.all([ParryArtEdits.ready,ParryHeroPuppet.preload(),(ParryKnightPuppet.supports(s.enemy)?ParryKnightPuppet:ParryEnemyPuppet).preload(s.enemy)]);

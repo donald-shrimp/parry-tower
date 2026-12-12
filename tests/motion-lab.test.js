@@ -674,6 +674,75 @@ test('B retraces its own full cut or short follow-up after a confirmed parry',()
  }
  for(const result of ['guard','miss'])assert.equal(S.keys(S.score({result}),v,0,'B').reverse,false);
 });
+test('guardian B+ sweeps from front guard through two high drawings, including the short fourth beat',()=>{
+ for(const curve of [80,150,230]){
+  const tune={...v,curve},s=S.score({sequence:'chart',greatsword:true});
+  const at=t=>M.sample(s,t,tune,'B').enemy;
+  assert.ok(at(s.start).tip.x<at(s.start).waist.x-90);
+  for(const [i,hit] of s.hits.entries()){
+   const marks=Object.fromEntries(S.marks(s,tune,i,'B').map(m=>[m.name,at(m.t)]));
+   const upright=marks['大上段'],diagonal=marks['中割り'],drive=marks['打ち込み'];
+   assert.equal(!!marks['踏み込み'],i!==3);
+   if(i===3){
+    assert.ok(!marks['最大溜め']);
+    for(const k of ['追撃','大上段','中割り','打ち込み'])assert.deepEqual(marks[k].feet,marks['接触'].feet);
+   }else{
+    const high=marks['最大溜め'];
+    assert.ok(high.tip.x>high.waist.x+140);
+    assert.ok(marks['踏み込み'].feet[0].y<M.Y-5);
+    close(distance(high.tip,marks['攻撃開始'].tip),0);
+   }
+   assert.ok(upright.high&&diagonal.layers.crossArm&&drive.layers.guardBlade);
+   assert.ok(upright.tip.x>diagonal.tip.x+95);
+   assert.ok(upright.tip.y+30<diagonal.tip.y&&diagonal.tip.y+45<drive.tip.y);
+   assert.ok(drive.tip.y+45<at(hit).tip.y);
+   assert.ok(at(hit-.01).tip.x>at(hit).tip.x+6);
+  }
+ }
+});
+test('guardian B+ keeps both grips on the drawing and the rear boot planted through recovery',()=>{
+ for(const result of results)for(const bpm of [90,200]){
+  const s=S.score({sequence:'chart',greatsword:true,result,bpm,offset:55});
+  const rear=M.sample(s,s.start,v,'B').enemy.feet[1];
+  for(let t=s.start;t<s.end;t+=5){
+   const e=M.sample(s,t,v,'B').enemy,l=e.layers,blade=l.impactBody||l.guardBlade||l.weapon;
+   close(distance(e.feet[1],rear),0);
+   assert.ok(e.tip.x>0&&e.tip.x<M.W&&e.tip.y>0&&e.tip.y<M.Y);
+   const grip=l.weapon?[[580,205],[429,223]]:[[989,539],[878,539]];
+   close(distance(M.map(blade,l.weapon?E.specs.guardian.grip.tip:[33,528]),e.tip),0);
+   if(l.crossArm)close(distance(M.map(l.crossArm,[580,205]),e.grip),0);
+   for(const [i,{start,elbow,hand}] of e.arms.entries()){
+    close(distance(M.map(blade,grip[i]),hand),0);
+    const a=M.sub(start,elbow),b=M.sub(hand,elbow);
+    const angle=Math.acos((a.x*b.x+a.y*b.y)/M.len(a)/M.len(b))*180/Math.PI;
+    assert.ok(angle>60&&angle<150,'B+ elbow '+angle+' at '+t);
+   }
+  }
+ }
+});
+test('B+ preserves the hero, judgement and scheduled impact while reversing both passes',()=>{
+ for(const result of results)for(const bpm of [72,136,200])for(const offset of [0,65,180]){
+  const options={sequence:'chart',result,bpm,offset};
+  const old=S.score(options),s=S.score({...options,greatsword:true});
+  assert.deepEqual(s.hits,old.hits);
+  assert.equal(s.delay,old.delay);
+  for(const [i,hit] of s.hits.entries()){
+   const k=S.keys(s,v,i,'B'),at=dt=>M.sample(s,hit+dt,v,'B');
+   close(distance(at(0).enemy.tip,at(0).hero.contact),0);
+   for(const dt of [-111,0,32,52,83,176,310]){
+    const q=at(dt),prior=M.sample(old,hit+dt,v,'B');
+    assert.deepEqual(q.hero,prior.hero);
+    assert.equal(q.kind,prior.kind);
+    assert.equal(q.counter,prior.counter);
+   }
+   if(k.reverse)for(let j=0;j<=32;j++){
+    const f=j/32,a=at(-k.swing*f).enemy,b=at(k.stop+(k.recoil-k.stop)*f).enemy;
+    for(const p of ['tip','waist','grip'])close(distance(a[p],b[p]),0);
+    for(let n=0;n<2;n++)close(distance(a.feet[n],b.feet[n]),0);
+   }
+  }
+ }
+});
 test('trail uses the actual blade history, including contact and recoil',()=>{
  for(const mode of modes)for(const t of [-26,0,44,214]){
   const s=S.score(),frames=M.trace(s,t,v,mode,true);

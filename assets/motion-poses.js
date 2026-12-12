@@ -52,48 +52,81 @@
  const readyFists=[[580,205],[429,223]];
  // A single authored passing drawing in the ready art's coordinate space.
  // The far shoulder turns behind the cuirass. Only its cuff emerges in front.
- function overhead(torso,layers){
+ function overhead(torso,layers,angles=[-.86,-.6,-1.02,-1.76,-2.08]){
+  const [lift,fold,blade,farFold,farLift]=angles;
   const a=spec.arms;
   const start=map(torso,a[0].shoulder);
-  layers.upper0=part(start,a[0].shoulder,torso.angle-.86,U);
+  layers.upper0=part(start,a[0].shoulder,torso.angle+lift,U);
   const joint=map(layers.upper0,a[0].elbow);
-  layers.fore0=part(joint,a[0].elbow,torso.angle-.6,U);
+  layers.fore0=part(joint,a[0].elbow,torso.angle+fold,U);
   const front={start,elbow:joint,hand:map(layers.fore0,readyFists[0])};
-  layers.weapon=part(front.hand,readyFists[0],torso.angle-1.02,U);
+  layers.weapon=part(front.hand,readyFists[0],torso.angle+blade,U);
   const hand=map(layers.weapon,readyFists[1]);
-  const fore=part(hand,readyFists[1],torso.angle-1.76,U);
+  const fore=part(hand,readyFists[1],torso.angle+farFold,U);
   const elbow=map(fore,a[1].elbow);
-  const upper=part(elbow,a[1].elbow,torso.angle-2.08,U);
+  const upper=part(elbow,a[1].elbow,torso.angle+farLift,U);
   layers.upper1=upper;layers.fore1=fore;
   return [front,{start:map(upper,a[1].shoulder),elbow,hand}];
  }
- function guardianKeys(ch,lag,v,contact,vibration){
+ // Both gauntlets are painted on the blade. Work outward from the near
+ // shoulder, then back from the far fist to the hidden shoulder.
+ const winding=[-.28,-.14,-.56,-.10,-.52];
+ function guardianKeys(ch,lag,v,contact,vibration,greatsword){
   const [travel,drop,hip,spine,stroke,step,lift]=ch;
   const baseY=Y+E.local(spec,spec.waist).y;
   const raw=mul(sub(pt(...edge),pt(...impact.waist)),U);
   const dy=contact.y-(baseY+6),reach=Math.sqrt(len(raw)**2-dy**2);
-  const advance=v.step*.65*v.transfer/100;
+  const advance=greatsword?Math.min(24,10+v.step*.55*v.transfer/100):v.step*.65*v.transfer/100;
   const restHip=pt(contact.x+reach+advance,baseY);
   const waist=add(restHip,pt(-advance*travel,drop));
   const lean=(hip*v.hip+spine*v.lean)/100;
   const low=stroke>=.46;
+  const guard=greatsword&&low&&stroke<.99;
   // Register the painted tip to the shield at the braced hip height.
   const contactAngle=Math.atan2(-dy,reach)-Math.atan2(-raw.y,-raw.x);
   const bracedLean=(-.085*v.hip-.14*v.lean)/100;
-  const turn=low?Math.min(.59,contactAngle+lean-bracedLean+(1-stroke)*1.13)+vibration:lean;
+  const diagonal=guard&&stroke<.65;
+  const turn=guard?lean*.62-.035:low?Math.min(.59,contactAngle+lean-bracedLean+(1-stroke)*1.13)+vibration:lean;
   const torso=part(waist,low?impact.waist:spec.waist,turn,U);
-  const layers=low?{impactBody:torso}:{body:torso,upper1:torso,fore1:torso,upper0:torso,fore0:torso,weapon:torso};
-  const high=stroke>=.3&&!low;
-  const bones=high?overhead(torso,layers):spec.arms.map((a,i)=>({
+  const layers=guard?{}:low?{impactBody:torso}:{body:torso,upper1:torso,fore1:torso,upper0:torso,fore0:torso,weapon:torso};
+  const high=stroke>=(greatsword?.12:.3)&&!low;
+  const drawing=greatsword&&stroke<.29?winding:undefined;
+  if(guard){
+   // Front guard and the diagonal share a rigid painted grip. The
+   // crossing arm pivots at the nearer gauntlet, not the shoulder.
+   const turnBlade=track(stroke,[[.55,1.02],[.65,.72],[.75,.57],[.8,.5],[.86,.24],[.99,0]])[0];
+   const near=diagonal?[811,514]:fists[0];
+   layers.guardBlade=part(map(torso,near),fists[0],turn+turnBlade,U);
+   if(diagonal){
+    layers.crossBody=torso;
+    layers.crossArm=part(layers.guardBlade.at,readyFists[0],turn-.88,U);
+   }else layers.breastplate=torso;
+  }
+  const blade=layers.guardBlade||torso;
+  const bones=high?overhead(torso,layers,drawing):spec.arms.map((a,i)=>({
    start:map(torso,low?impact.shoulders[i]:a.shoulder),
    elbow:map(torso,low?impact.elbows[i]:a.elbow),
-   hand:map(torso,(low?fists:readyFists)[i])
+   hand:map(blade,(low?fists:readyFists)[i])
   }));
+  if(diagonal){
+   bones[0].elbow=map(layers.crossArm,spec.arms[0].elbow);
+   bones[1].start=map(torso,[675,389]);
+   bones[1].elbow=map(torso,[701,443]);
+  }
   const drag=(lag[2]+lag[3]-hip-spine)*.57+(lag[0]-travel)*.16;
   layers.cape=part(add(waist,pt(low?18:16+lean*21,-20)),[674,498],lean*.34+drag*v.cloth/100,U);
+  if(greatsword){
+   const pull=clamp((lag[0]-travel)*.75+.5)-.5;
+   // The hem flips up on the cut and folds back on recoil. Limit its
+   // downward sweep at the floor as the legs compress.
+   const sweep=(.29*pull+.01*(lag[1]-drop))*v.cloth/100;
+   layers.cape.angle=Math.min(lean*.26+sweep,(8-drop)/100);
+   layers.cape.sx=1-.14*pull*v.cloth/100;
+  }
   const restFeet=[pt(restHip.x-63,Y),pt(restHip.x+82,Y)];
   const feet=[add(restFeet[0],pt(-step*v.step,-lift*7)),restFeet[1]];
-  return {layers,waist,restHip,feet,restFeet,arms:bones,high,tip:map(layers.weapon||torso,low?edge:spec.grip.tip),
+  const soles=greatsword?[[148,997],[958,1037]]:undefined;
+  return {layers,waist,restHip,feet,restFeet,soles,arms:bones,high,tip:map(high?layers.weapon:blade,low?edge:spec.grip.tip),
    grip:bones[0].hand,grips:bones.map(a=>a.hand),head:map(torso,low?impact.face:spec.face),scale:U,footLift:lift};
  }
  // Coordinates are measured on each of the two published drawings. In
@@ -399,7 +432,7 @@
    :s.enemy.kind==='slime'?slimePose(c,v,anchor,s.enemy.id==='ember_slime')
    :fighters[s.enemy.id]?fighterPose(s.enemy.id,c,lag,v,anchor,vibrate)
    :bosses[s.enemy.id]?bossPose(s.enemy.id,c.body,lag.body,v,anchor,vibrate,c.offsetX)
-   :mode==='B'?guardianKeys(c.body,lag.body,v,anchor,vibrate):guardianPose(c.body,lag.body,v,mode,anchor,c.paint,vibrate);
+   :mode==='B'?guardianKeys(c.body,lag.body,v,anchor,vibrate,s.style.greatsword):guardianPose(c.body,lag.body,v,mode,anchor,c.paint,vibrate);
   return {...c,hero,enemy,anchor};
  }
  function trace(s,t,v,mode,fx=false){

@@ -81,7 +81,7 @@
   function trimLayer(model,outline,key='body',source=false){
    const layer=model.parts[key],c=document.createElement('canvas');
    c.width=layer.image.width;c.height=layer.image.height;
-   const ctx=c.getContext('2d');ctx.translate(-layer.crop[0],-layer.crop[1]);
+   const ctx=c.getContext('2d');ctx.save();ctx.translate(-layer.crop[0],-layer.crop[1]);
    ctx.beginPath();for(const [x,y] of outline)ctx.lineTo(x,y);ctx.closePath();ctx.clip();
    if(model.id==='hero'){
     const cape=model.parts.cape;
@@ -89,6 +89,7 @@
    }
    if(source)ctx.drawImage(model.source,0,0);
    else ctx.drawImage(layer.image,...layer.crop.slice(0,2));
+   ctx.restore();
    model.parts[key]={...layer,image:c};
   }
   trimLayer(models.hero,[[682,135],[1070,135],[1070,660],[680,660],[602,510],[602,344],[682,330]]);
@@ -161,6 +162,33 @@
   trimLayer(models.enemy,[[400,255],[591,255],[580,402],[688,479],[679,611],[380,622],[352,447],[400,390]]);
   const strike=models.enemy.parts.strikePose;
   models.enemy.parts.impactBody=strike;
+  // Separate the grip from the chest for B+'s forward guard. Use the
+  // untouched strike drawing at contact, down to the tip of the sword.
+  models.enemy.parts.guardBlade=strike;
+  trimLayer(models.enemy,[[0,465],[783,495],[791,457],[804,439],[832,445],[845,466],[849,503],[902,503],
+   [930,519],[949,519],[962,498],[1005,496],[1020,518],[1070,519],[1120,546],
+   [1070,572],[1020,567],[997,578],[953,574],[948,561],[909,559],[898,584],[858,578],
+   [844,562],[846,638],[780,638],[780,569],[0,569]],'guardBlade');
+  models.enemy.parts.breastplate=strike;
+  trimLayer(models.enemy,[[610,110],[1120,110],[1120,480],[1012,526],[963,529],[935,513],
+   [857,512],[798,491],[682,504],[610,435]],'breastplate');
+  const parts=models.enemy.parts;
+  parts.crossBody=parts.breastplate;
+  trimLayer(models.enemy,[[605,110],[1120,110],[1120,422],[1082,464],[1040,460],[981,482],[941,524],[640,550]],'crossBody');
+  // The lowered sword hides the belt in the strike drawing. Continue the
+  // cuirass underneath the raised hands using its overhead projection.
+  for(const key of ['breastplate','crossBody']){
+   const layer=parts[key],ink=layer.image.getContext('2d');
+   ink.save();ink.translate(-layer.crop[0],-layer.crop[1]);
+   ink.globalCompositeOperation='destination-over';
+   if(key==='crossBody'){
+    const arm=parts.upper0;
+    ink.drawImage(arm.image,915,353,161,159);
+   }
+   ink.drawImage(models.enemy.source,416,474,161,154,797,454,188,175);
+   ink.restore();
+  }
+  parts.crossArm=parts.fore0;
   const c=document.createElement('canvas');c.width=strike.image.width;c.height=strike.image.height;
   const ctx=c.getContext('2d');
   ctx.translate(-strike.crop[0],-strike.crop[1]);
@@ -232,7 +260,7 @@
   band(hip.y-(q.legPivot?8:2),knee,bend,mid,0,W);
   for(let i=0;i<2;i++){
    const foot=sub(q.feet[i],q.restFeet[i]),left=i===0?0:hip.x;
-   if(i===0&&model.id==='guardian')foot.y+=8;
+   if(i===0&&model.id==='guardian'&&!q.soles)foot.y+=8;
    if(q.soles)foot.y+=Y-base.y-(q.soles[i][1]-layer.crop[1])*u;
    const right=i===0?hip.x:W;
    if(q.soles){
@@ -263,7 +291,11 @@
    c.drawImage(image,split,0,image.width-split,image.height,0,0,image.width-split,image.height);
    c.restore();return;
   }
-  const order=q.high?['cape','legs','upper1','body','fore1','upper0','fore0','weapon']:layers.impactBody?['cape','legs','impactBody']:layers.strikePose?['cape','legs','body','strikePose','upper1','fore1','upper0','fore0','weapon']:model.order;
+  const order=layers.crossArm?['cape','legs','crossBody','crossArm','guardBlade']
+   :layers.guardBlade?['cape','legs','breastplate','guardBlade']
+   :q.high?['cape','legs','upper1','body','fore1','upper0','fore0','weapon']
+   :layers.impactBody?['cape','legs','impactBody']
+   :layers.strikePose?['cape','legs','body','strikePose','upper1','fore1','upper0','fore0','weapon']:model.order;
   for(const id of order){
    if(id==='legs')legs(c,model,q);
    else if(layers[id])place(c,model.parts[id],layers[id]);

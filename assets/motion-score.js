@@ -26,7 +26,7 @@
  const clamp=x=>Math.min(1,Math.max(0,x));
  const smooth=x=>clamp(x)**2*(3-2*clamp(x));
  const mix=(x,y,t)=>x+(y-x)*t;
- function score({id='guardian',slide=true,bpm,elite=false,space=0,tempo=0,sequence='single',result='just',offset=0}={}){
+ function score({id='guardian',greatsword=false,slide=true,bpm,elite=false,space=0,tempo=0,sequence='single',result='just',offset=0}={}){
   const enemy=encounters.all.find(e=>e.id===id);
   if(!enemy||!Object.hasOwn(styles,id))throw Error('Unknown motion: '+id);
   // Match game.encounterBpm until a reviewer sets an explicit comparison tempo.
@@ -38,7 +38,7 @@
   // Simulated inputs, using the default unskilled windows. No result before settlement.
   const input=offset+(result==='parry'?-20:0);
   const delay=Math.max(0,['just','parry'].includes(result)?input:offset+31);
-  return {enemy:{...enemy,elite},style:styles[id],slide,effective,beat,hits,start:-1.5*beat-300,end:hits.at(-1)+920,delay,result,input};
+  return {enemy:{...enemy,elite},style:greatsword&&id==='guardian'?greatswordStyle:styles[id],slide,effective,beat,hits,start:-1.5*beat-300,end:hits.at(-1)+920,delay,result,input};
  }
  // Subtracting two accumulated hit times can put a 1.5 beat gap just above the cue.
  const isLink=(gap,beat)=>gap<=1.5*beat+1e-7;
@@ -74,7 +74,9 @@
     ['接触',0],['反動',110],['復帰',Math.min(350,(s.hits[index+1]-hit)*.55||350)]].map(([name,dt])=>({name,t:hit+dt}));
   }
   const atFrame=f=>-swing*(1-f**(150/v.curve));
-  const passing=mode==='B'?[...(short?[]:[['踏み込み',atFrame(.42)]]),
+  const passing=mode==='B'&&s.style.greatsword?[
+   ...(short?[]:[['踏み込み',atFrame(.31)]]),['大上段',atFrame(.51)],['中割り',atFrame(.72)],['打ち込み',atFrame(.91)]
+  ]:mode==='B'?[...(short?[]:[['踏み込み',atFrame(.42)]]),
    ['中割り',atFrame(.68)],['打ち込み',atFrame(.9)]]:[['中割り',-swing*.32]];
   return [...(short?[]:[['予備動作',-cue],['振りかぶり',-lift],['最大溜め',-swing-hold]]),
    [short?'追撃':'攻撃開始',-swing],
@@ -109,6 +111,14 @@
  // A short phrase borrows only the last two drawings and keeps both feet down.
  const sentinelStyle={slide:{full:42,short:28},hold:1.74,high:[-.52,11,.05,.13,0,0,0],link:[.16,3,.01,.02,.34,1,0],land:.56,
    step:[.08,4,.01,.04,.34,.52,.88],pass:[.55,-7,-.05,-.1,.57,1,0],drive:[.86,-4,-.09,-.16,.79,1,0]};
+ // B+ keeps the rear boot planted. The fifth channel selects a drawing:
+ // overhead, cocked, upright, diagonal, front guard, then the painted hit.
+ const greatswordStyle={
+  greatsword:true,hold:1.65,high:[-.54,-6,.14,.22,0,0,0],
+  link:[.13,1,.04,.06,.2,1,0],step:[.04,-3,-.055,-.09,.2,.52,1],
+  pass:[.51,-1,-.11,-.15,.38,1,0],diagonal:[.76,2,-.12,-.18,.55,1,0],
+  drive:[.93,5,-.095,-.13,.80,1,0]
+ };
  const styles={
   guardian:{hold:1.35,high:highB,link:linkB,land:.56,pass:uprightB,
    step:[.18,0,-.04,-.09,.08,.58,.96],drive:[.95,4,-.06,-.09,.68,1,0]},
@@ -149,6 +159,13 @@
  function keyCut(x,short,v,style){
   // Keep mirrored samples on the same side of a cut despite beat rounding.
   const frame=clamp(x)**(v.curve/150)+1e-10;
+  if(style.greatsword){
+   if(frame<(short?.33:.21))return short?style.link:style.high;
+   if(!short&&frame<.42)return style.step;
+   if(frame<.62)return style.pass;
+   if(frame<.82)return style.diagonal;
+   return style.drive;
+  }
   if(short){
    if(frame<.45)return style.link;
   }else{
@@ -225,6 +242,11 @@
   const rest=[0,0,0,0,B?.13:.095,0,0];
   const breath=Math.sin(B?Math.floor(t/100)*.4:t*(D?.005:.006))*smooth((prev?age-prev.finish:200)/160);
   let body=[0,breath*1.4,0,.018*breath,rest[4]+.009*breath,0,0];
+  const greatsword=B&&s.style.greatsword;
+  if(greatsword){
+   rest[4]=.75;
+   body[4]=rest[4]+breath*.006;
+  }
   const jump=B&&s.style.jump;
   if(jump)body[1]=0;
   const restShield=B?.48:D?.35:.38;
@@ -245,17 +267,37 @@
    else if(prev.reverse){
     // Reuse the exact cut. A follow-up rewinds to its planted stance.
     const rewind=clamp((age-prev.stop)/(prev.recoil-prev.stop));
-    if(rewind<1)body=cut(1-rewind,prev.short,mode,v,s.style);
+    // Adding a late offset to a fractional beat can overshoot the end of
+    // contact by a fraction of a nanosecond. Keep that sample at the shield.
+    if(greatsword&&age<=prev.stop+1e-7)body=contact;
+    else if(rewind<1)body=cut(1-rewind,prev.short,mode,v,s.style);
     else{
      const settle=clamp((age-prev.recoil)/(prev.finish-prev.recoil));
-     const pause=just?.27:0;
-     const r=heldTime(clamp((settle-pause)/(1-pause)),[0,.13,.57,.82,1],.28);
      const start=prev.short?followUp:raised;
-     body=track(r,[[0,...start],[.57,.05,5,.04,.03,chain?followUp[4]:.18,chain?1:0,0],[1,...back]]);
-     // Fall back under gravity after the mirrored hit. A short link
-     // remains airborne, ready to dive again.
-     if(jump)body[1]=mix(start[1],back[1],clamp((settle-pause)/((1-pause)*.57))**2);
+     if(greatsword){
+      // After the mirrored cut, hold the weight behind the planted heel.
+      // Stay high for a linked attack instead of dropping into front guard.
+      const peak=chain?followUp:start;
+      const release=heldTime(settle,[0,.16,.39,.56,.72,.86,1],.25);
+      body=track(release,[[0,...start],
+       [.16,peak[0]-.18*force,peak[1]-5*force,peak[2],peak[3]+.11*force,peak[4],peak[5],0],
+       [.39,...peak],[.56,.03,2,.01,-.12,chain?.2:.38,chain?1:.45,chain?0:.65],
+       [.72,.18,9,-.04,-.1,chain?.2:.55,chain?1:0,0],[.86,.09,5,0,-.04,chain?.2:.79,chain?1:0,0],[1,...back]]);
+     }else{
+      const pause=just?.27:0;
+      const r=heldTime(clamp((settle-pause)/(1-pause)),[0,.13,.57,.82,1],.28);
+      body=track(r,[[0,...start],[.57,.05,5,.04,.03,chain?followUp[4]:.18,chain?1:0,0],[1,...back]]);
+      // Fall back under gravity after the mirrored hit. A short link
+      // remains airborne, ready to dive again.
+      if(jump)body[1]=mix(start[1],back[1],clamp((settle-pause)/((1-pause)*.57))**2);
+     }
     }
+   }else if(greatsword){
+    const settle=heldTime(elapsed,[0,.16,.37,.6,.81,1],.32);
+    body=track(settle,[[0,...contact],
+     [.16,guard?.98:1.22,guard?9:14,-.12,guard?-.14:-.23,guard?1.012:1.05,1,0],
+     [.37,guard?.72:1.15,guard?7:12,-.09,-.14,guard?.91:1.03,1,0],
+     [.6,.46,8,-.07,-.1,chain?.55:.84,1,0],[.81,.12,4,0,-.05,chain?.38:.76,chain?1:.5,chain?0:.5],[1,...back]]);
    }else body=track(u,[[0,...contact],[.095,1.11,8,-.10,-.16,guard?1.008:1.025,1,0],
     [.29,.94-force*1.28,guard?11:6-force*11,-.07+force*.22,-.16+force*.37,bounce,1,0],
     [.56,chain?.34:.42,3,.045,-.05,chain?.56:.61,1,0],
@@ -284,10 +326,21 @@
   if(next&&until<=next.cue){
    const {cue,lift,hold,swing,short}=next;
    if(!short){
-    const time=B?heldTime(-until,[-cue,-mix(cue,lift,.4),-lift,-mix(lift,swing+hold,.47),-swing-hold,-swing],.27):-until;
-    // The cantor draws the palm straight from rest (.13) to the raised key (0).
-    const liftStroke=B && s.style.liftStroke != null ? s.style.liftStroke : .19;
-    const load=track(time,[[-cue,...rest],[-lift,-.26,10,.064,-.044,liftStroke,0,0],[-swing-hold,...raised],[-swing,...raised]]);
+    let load;
+    if(greatsword){
+     // Draw the blade in front of the helm before it goes behind the head.
+     const coil=-mix(cue,lift,.52),apex=-swing-hold;
+     const rows=[[-cue,...rest],[coil,.17,11,-.035,-.08,.86,0,0],
+      [-lift,-.08,8,-.04,-.08,.55,0,0],
+      [mix(-lift,apex,.34),-.33,1,-.06,-.1,.38,0,0],
+      [mix(-lift,apex,.66),-.48,-4,.035,.05,.2,0,0],[apex,...raised]];
+     load=track(heldTime(-until,rows.map(r=>r[0]),.3),rows);
+    }else{
+     const time=B?heldTime(-until,[-cue,-mix(cue,lift,.4),-lift,-mix(lift,swing+hold,.47),-swing-hold,-swing],.27):-until;
+     // The cantor draws the palm straight from rest (.13) to the raised key (0).
+     const liftStroke=B && s.style.liftStroke != null ? s.style.liftStroke : .19;
+     load=track(time,[[-cue,...rest],[-lift,-.26,10,.064,-.044,liftStroke,0,0],[-swing-hold,...raised],[-swing,...raised]]);
+    }
     if(jump){
      // Keep the squash and the apex on held drawings. Move the whole
      // silhouette through the ascent so it never stops halfway up.
