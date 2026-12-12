@@ -1,0 +1,181 @@
+/* Transport and inspection only. No game loop or save writer is loaded. */
+(function(S,paint){
+ 'use strict';
+ const $=id=>document.getElementById(id);
+ const modes={A:'現行',B:'キーポーズ',C:'骨格・IK',D:'ハイブリッド'};
+ const panels={},flags={},tune={...S.defaults};
+ const preferences=ParryPlayerSettings;
+ let prefs=preferences.normalize();
+ try{
+  prefs=preferences.normalize(JSON.parse(localStorage.getItem(preferences.KEY)));
+  const legacy=localStorage.getItem('parryTowerAudioOffset_v05');
+  const offset=localStorage.getItem('parryTowerInputOffset_v1')??(legacy===null?null:Number(legacy)-100);
+  if(offset!==null&&Number.isFinite(+offset))$('offset').value=Math.max(-180,Math.min(180,+offset));
+ }catch{}
+ let ready=false,mode='all',s,t=-33,keys=[],index=0;
+ let audio,playing=false,origin=0,base=0,raf=0,nodes=[],selectedHit=null;
+ const speed=()=>parseFloat($('speed').value);
+ const button=(parent,label,action)=>{
+  const el=document.createElement('button');el.textContent=label;el.onclick=action;$(parent).append(el);return el;
+ };
+ for(const [key,label] of Object.entries({all:'4方式',...modes})){
+  const option=button('modes',key==='all'?label:key,()=>{
+   mode=key;
+   for(const b of $('modes').children)b.setAttribute('aria-pressed',b===option);
+   $('stage').classList.toggle('single',mode!=='all');
+   for(const [k,p] of Object.entries(panels))p.fig.hidden=mode!=='all'&&mode!==k;
+   setMarks();render();
+  });
+  option.title=label;option.setAttribute('aria-pressed',key==='all');
+  if(key==='all')continue;
+  const fig=document.createElement('figure');
+  fig.innerHTML='<canvas width="574" height="322"></canvas><figcaption><b>'+key+'</b>'+label+'<span></span></figcaption>';
+  $('stage').append(fig);
+  const canvas=fig.querySelector('canvas');canvas.setAttribute('aria-label',label);
+  panels[key]={fig,ctx:canvas.getContext('2d'),caption:fig.querySelector('span'),cost:0};
+ }
+ function checks(parent,items){
+  for(const [id,label,initial=false] of items){
+   const wrap=document.createElement('label'),box=document.createElement('input');
+   box.type='checkbox';box.id=id;flags[id]=box.checked=initial;
+   box.onchange=()=>{flags[id]=box.checked;render();};
+   wrap.append(box,label);$(parent).append(wrap);
+  }
+ }
+ checks('effects',[['fx','全エフェクト',true],['shake','画面揺れ',prefs.shake],['flash','フラッシュ',prefs.flash]]);
+ checks('debug',[['bones','骨格'],['joints','関節'],['pivots','回転中心'],['mass','重心'],['path','武器の軌道'],
+  ['grip','握り位置'],['feet','足の接地'],['contact','盾との接触'],['bounds','外接矩形'],['onion','前後の姿勢'],
+  ['phase','フェーズ',true],['remain','着弾との差',true],['cost','描画負荷']]);
+ const sliders={};
+ for(const [id,[value,min,max,step,label]] of Object.entries(S.schema)){
+  const wrap=document.createElement('label'),slider=document.createElement('input'),out=document.createElement('output');
+  Object.assign(slider,{type:'range',value,min,max,step});
+  slider.oninput=()=>{tune[id]=+slider.value;out.value=slider.value;setMarks();render();};
+  wrap.append(label,out,slider);$('sliders').append(wrap);out.value=value;
+  sliders[id]={slider,out};
+ }
+ function apply(values){
+  Object.assign(tune,values);
+  for(const [k,{slider,out}] of Object.entries(sliders))slider.value=out.value=tune[k];
+  setMarks();render();
+ }
+ $('reset').onclick=()=>{apply(S.defaults);$('feedback').textContent='初期値に戻しました';};
+ $('save').onclick=()=>{
+  const a=document.createElement('a'),data={format:'parry-tower.motion/1',values:tune};
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+  a.download='guardian-motion.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500);
+ };
+ $('load').onclick=()=>$('file').click();
+ $('file').onchange=async()=>{
+  const file=$('file').files[0];if(!file)return;
+  try{apply(S.read(JSON.parse(await file.text())));$('feedback').textContent='読込完了　'+file.name;}
+  catch(err){$('feedback').textContent='読込失敗　'+err.message;}
+  $('file').value='';
+ };
+ function configure(){
+  const options={sequence:$('sequence').value,result:$('result').value,elite:$('elite').checked,space:+$('space').value};
+  for(const k of ['bpm','tempo','offset']){
+   const el=$(k);el.value=Math.max(+el.min,Math.min(+el.max,Math.round(+el.value)));
+   options[k]=+el.value;
+  }
+  s=S.score(options);
+  $('bpmOut').value=s.effective+' BPM';
+  $('seek').min=s.start;$('seek').max=s.end;
+  $('ticks').replaceChildren();
+  for(const hit of s.hits){
+   const tick=document.createElement('i');tick.style.left=(hit-s.start)/(s.end-s.start)*100+'%';$('ticks').append(tick);
+  }
+  selectedHit=null;t=Math.max(s.start,Math.min(s.end,t));index=nearest();setMarks();restart();
+ }
+ function nearest(){
+  return s.hits.reduce((n,h,i)=>Math.abs(h-t)<Math.abs(s.hits[n]-t)?i:n,0);
+ }
+ function setMarks(){
+  const ref=mode==='all'?'D':mode;
+  keys=S.marks(s,tune,index,ref);
+  $('keys').replaceChildren();
+  if(s.hits.length>1)for(const [i,h] of s.hits.entries())button('keys',(i+1)+'撃',()=>seek(h));
+  button('keys','待機',()=>seek(s.start));
+  for(const k of keys){
+   k.button=button('keys',k.name,()=>seek(k.t,index));k.button.title=Math.round(k.t-s.hits[index])+' ms';
+  }
+ }
+ function render(){
+  if(!ready)return;
+  const current=selectedHit??nearest();
+  if(index!==current){index=current;setMarks();}
+  const f=S.timing(s,t),delta=t-s.hits[index];
+  const diff=(delta>0?'+':'')+Math.round(delta)+' ms';
+  $('time').value=flags.remain?diff:'';
+  $('seek').value=t;
+  const active=keys.filter(k=>k.t<=t).at(-1);
+  for(const k of keys)k.button.classList.toggle('active',k===active);
+  for(const [key,p] of Object.entries(panels)){
+   if(p.fig.hidden)continue;
+   const start=performance.now();
+   const q=paint.render(p.ctx,s,t,tune,key,flags);
+   p.cost=p.cost*.86+(performance.now()-start)*.14;
+   p.caption.textContent=[flags.phase&&q.phase,flags.cost&&p.cost.toFixed(2)+' ms'].filter(Boolean).join('　');
+  }
+  $('status').textContent=(index+1)+' / '+s.hits.length+' 撃　'+(flags.remain&&f.until<Infinity?'次の着弾まで '+Math.ceil(f.until)+' ms　':'')+
+   (f.i&&f.age<s.delay?'判定待ち':f.i?'確定　'+$('result').selectedOptions[0].text:'予告は 1.5 拍前')+
+   (mode==='A'?'　現行の調整値を使用':'');
+ }
+ function cancel(){
+  cancelAnimationFrame(raf);
+  for(const n of nodes)n.stop();
+  nodes=[];
+ }
+ function schedule(){
+  if(!$('click').checked)return;
+  for(const [i,hit] of s.hits.entries()){
+   const k=S.keys(s,tune,i,'D');
+   for(const [time,hz] of [[hit,880],...(k.short?[]:[[hit-k.cue,330]])]){
+    if(time<base)continue;
+    const at=origin+(time-base)/1000/speed(),osc=audio.createOscillator(),gain=audio.createGain();
+    osc.frequency.value=hz;gain.gain.setValueAtTime(.08,at);gain.gain.exponentialRampToValueAtTime(.0001,at+.07);
+    osc.connect(gain).connect(audio.destination);osc.start(at);osc.stop(at+.08);nodes.push(osc);
+   }
+  }
+ }
+ function tick(){
+  if(!playing)return;
+  t=base+(audio.currentTime-origin)*1000*speed();
+  if(t>=s.end){
+   if(!$('loop').checked){seek(s.end);return;}
+   t=s.start+(t-s.start)%(s.end-s.start);restart();return;
+  }
+  render();raf=requestAnimationFrame(tick);
+ }
+ function restart(){
+  cancel();render();
+  if(playing){base=t;origin=audio.currentTime;schedule();raf=requestAnimationFrame(tick);}
+ }
+ function seek(value,hit=null){
+  selectedHit=hit;
+  playing=false;$('play').textContent='▶ 再生';t=Math.max(s.start,Math.min(s.end,value));restart();
+ }
+ $('play').onclick=async()=>{
+  if(playing){seek(t);return;}
+  audio??=new AudioContext();
+  await audio.resume();
+  if(t>=s.end)t=s.start;
+  selectedHit=null;playing=true;$('play').textContent='Ⅱ 停止';restart();
+ };
+ $('prev').onclick=()=>seek(t-1000/60);
+ $('next').onclick=()=>seek(t+1000/60);
+ $('hit').onclick=()=>seek(s.hits[index]);
+ $('seek').oninput=()=>seek(+$('seek').value);
+ for(const id of ['sequence','bpm','result','offset','tempo','elite','space'])$(id).onchange=configure;
+ $('speed').onchange=$('click').onchange=restart;
+ document.addEventListener('keydown',e=>{
+  if(!ready||e.target.matches('input,select,summary')||e.altKey||e.ctrlKey||e.metaKey)return;
+  const id={Space:'play',ArrowLeft:'prev',ArrowRight:'next'}[e.code];
+  if(id){e.preventDefault();$(id).click();}
+ });
+ configure();
+ Promise.all([ParryArtEdits.ready,ParryHeroPuppet.preload(),ParryEnemyPuppet.preload(s.enemy)]).then(([,h,e])=>{
+  if(!h||!e)throw Error('画像の読み込みに失敗しました');
+  ready=true;render();$('play').disabled=false;
+ }).catch(err=>{$('status').textContent=err.message;console.error(err);});
+})(MotionScore,MotionPaint);

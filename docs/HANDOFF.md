@@ -1,3 +1,9 @@
+# 2026-12-12　戦闘モーション研究所（採用判断待ち）
+
+`codex/motion-lab` は v1.2.0 から分けた試作。守護者と主人公の A〜D を [motion-lab.html](../motion-lab.html) で比較できる。[調査・手順・比較表・証跡](MOTION_RENEWAL_RESEARCH.md)を参照。本編入口、戦闘時計、判定、保存、工房と採用済み原画は無変更。main への統合・公開は未承認。
+
+全Node574件、画像8件、フォント2件、構文、生成一致、バランス試算、Chromeでの再生と画面幅・JSON・保存領域・工房を確認。次はスマートフォン実機で C と D の原譜3→4撃と盾の読みやすさを比較し、採否を確認。D は接触絵の兜に切替段差が残る。脚と重心は近似。実機負荷は未計測。
+
 # v1.2.0 本日の試練と誓約
 
 2026-12-10。デイリーラン・誓約1・新スキル11種をv1.2.0として本番公開済み。配信コミット `f77c3a7ac6b50389d68a63f3e6d1d404cc0aa1d6`、タグ `v1.2.0`。[本番](https://donald-shrimp.github.io/parry-tower/)、[変更内容](./V120.md)、[PR #49](https://github.com/donald-shrimp/parry-tower/pull/49)。
