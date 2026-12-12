@@ -422,27 +422,32 @@
   return {layers:{body,lobe},waist:map(body,g.waist),head:map(body,g.face),feet,restFeet:feet,
    grip,grips:[],arms:[],tip:map(lobe,tip),scale:u,footLift:Y-root.y};
  }
+ function shieldAnchor(v){
+  const brace=[3,3,-.04,-.13,0,0];
+  return heroPose(brace,brace,v,'B').contact;
+ }
  function sample(s,t,v,mode,fx=false){
   const c=S.channels(s,t,v,mode),lag=S.channels(s,t-64,v,mode);
   const hero=heroPose(c.hero,lag.hero,v,mode,c.follow);
-  const anchor=heroPose([3,3,-.04,-.13,0,0],lag.hero,v,mode).contact;
+  const anchor=shieldAnchor(v);
   const r=c.age-s.delay;
   const vibrate=fx&&r>0&&r<95?.012*Math.sin(r*.48)*Math.sin(Math.PI*r/95):0;
-  const enemy=s.enemy.id==='gem_slime'?gemPose(c,v,anchor)
-   :s.enemy.kind==='slime'?slimePose(c,v,anchor,s.enemy.id==='ember_slime')
-   :fighters[s.enemy.id]?fighterPose(s.enemy.id,c,lag,v,anchor,vibrate)
-   :bosses[s.enemy.id]?bossPose(s.enemy.id,c.body,lag.body,v,anchor,vibrate,c.offsetX)
+  const id=s.motionId||s.enemy.id;
+  const enemy=id==='gem_slime'?gemPose(c,v,anchor)
+   :s.enemy.kind==='slime'?slimePose(c,v,anchor,id==='ember_slime')
+   :fighters[id]?fighterPose(id,c,lag,v,anchor,vibrate)
+   :bosses[id]?bossPose(id,c.body,lag.body,v,anchor,vibrate,c.offsetX)
    :mode==='B'?guardianKeys(c.body,lag.body,v,anchor,vibrate,s.style.greatsword):guardianPose(c.body,lag.body,v,mode,anchor,c.paint,vibrate);
   return {...c,hero,enemy,anchor};
  }
  function trace(s,t,v,mode,fx=false){
   const segments=16;
-  const arm=s.enemy.id==='duelist'?S.channels(s,t,v,mode).lead:null;
+  const arm=(s.motionId||s.enemy.id)==='duelist'?S.channels(s,t,v,mode).lead:null;
   return Array.from({length:segments+1},(_,i)=>{
    const time=t-v.trail*(segments-i)/segments,q=sample(s,time,v,mode,fx);
    const blade=q.enemy.arms[arm];
    return {time,enemy:{tip:blade?.tip||q.enemy.tip,hand:blade?.hand||q.enemy.grip},hero:{tip:q.hero.tip,hand:q.hero.grip}};
   });
  }
- return {bosses,fighters,sample,trace,pt,add,sub,rot,len,dir,map,part,between,W,HEIGHT,Y,X,heroScale};
+ return {bosses,fighters,shieldAnchor,sample,trace,pt,add,sub,rot,len,dir,map,part,between,W,HEIGHT,Y,X,heroScale};
 });

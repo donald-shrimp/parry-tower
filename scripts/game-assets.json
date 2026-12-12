@@ -381,12 +381,34 @@
       }
     },
     {
+      "file": "motion-score.js",
+      "after": ["encounters.js", "combat-math.js"]
+    },
+    {
+      "file": "motion-poses.js",
+      "after": ["motion-score.js", "character-knight-puppet.js"]
+    },
+    {
+      "file": "motion-paint.js",
+      "after": ["motion-poses.js"]
+    },
+    {
+      "file": "combat-motion.js",
+      "after": ["motion-paint.js"],
+      "diagnose": true,
+      "module": {
+        "name": "combatMotion",
+        "global": "ParryCombatMotion"
+      }
+    },
+    {
       "file": "game.js",
       "diagnose": true,
       "after": [
         "ascension.js",
         "daily-trial.js",
-        "pixel-ui.js"
+        "pixel-ui.js",
+        "combat-motion.js"
       ]
     },
     {

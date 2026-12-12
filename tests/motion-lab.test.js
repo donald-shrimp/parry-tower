@@ -764,6 +764,6 @@ test('tuning bounds preserve contact and studio files cannot be imported as a la
   const q=M.sample(S.score(),0,{...v,lean,hip,step},mode);
   close(distance(q.hero.contact,q.enemy.tip),0);
  }
- for(const entry of ['index.html','dev.html','art-studio.html'])assert.doesNotMatch(fs.readFileSync(entry,'utf8'),/motion-(lab|poses|score|paint|baseline)/);
+ for(const entry of ['index.html','dev.html','art-studio.html'])assert.doesNotMatch(fs.readFileSync(entry,'utf8'),/motion-(lab|review|baseline)/);
  assert.doesNotMatch(fs.readFileSync('motion-lab.html','utf8'),/assets\/game\.js/);
 });

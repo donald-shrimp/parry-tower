@@ -1,4 +1,4 @@
-/* Lab only. Milliseconds relative to the first *scheduled* contact. */
+/* Shared pose timing. The lab simulates a phrase, gameplay supplies its live clock. */
 (function(root,factory){
  const api=typeof module==='object'?factory(require('./encounters'),require('./combat-math')):factory(root.ParryEncounters,root.ParryCombatMath);
  if(typeof module==='object')module.exports=api;
@@ -13,6 +13,8 @@
   recover:[420,300,620,10,'復帰 (ms)'],trail:[38,10,90,2,'残像 (ms)'],curve:[150,80,230,5,'加速曲線 (%)'],cloth:[100,0,150,5,'外套の遅れ (%)']
  };
  const defaults=Object.freeze(Object.fromEntries(Object.entries(schema).map(([k,[v]])=>[k,v])));
+ // Adopted slime-motion.json. Keep the original comparison preset available.
+ const adopted=Object.freeze({...defaults,load:57,swing:135});
  function read(data){
   if(data?.format!=='parry-tower.motion/1')throw Error('研究所用 JSON を選んでください');
   const next={};
@@ -40,6 +42,29 @@
   const delay=Math.max(0,['just','parry'].includes(result)?input:offset+31);
   return {enemy:{...enemy,elite},style:greatsword&&id==='guardian'?greatswordStyle:styles[id],slide,effective,beat,hits,start:-1.5*beat-300,end:hits.at(-1)+920,delay,result,input};
  }
+ // Only the most recent impact and the next scheduled attack are needed.
+ // Keep the actual enemy for its art and rhythm, even on a shared rig.
+ function live({enemy,beat,attackAt,span,opening,previous,now}){
+  const motionId=Object.hasOwn(styles,enemy.id)?enemy.id:enemy.sprite;
+  if(!Object.hasOwn(styles,motionId))return null;
+  const style=motionId==='guardian'?greatswordStyle:styles[motionId];
+  const current={enemy,motionId,style,slide:true,beat,firstIndex:enemy.index||0,
+   firstGap:opening?Infinity:span,hits:[attackAt],result:'contact',delay:0};
+  if(previous&&previous.at===attackAt){
+   // A finishing blow has no next attack.
+   current.result=previous.kind;current.delay=previous.delay;
+  }else if(now>=attackAt){
+   // The corrected input window is still open. Hold a neutral contact,
+   // without guessing which reaction will eventually be selected.
+   current.hits.push(attackAt+enemy.rhythm[current.firstIndex%enemy.rhythm.length]*beat);
+   current.delay=now-attackAt;
+  }else if(previous){
+   current.hits.unshift(previous.at);
+   current.firstGap=previous.gap;current.firstIndex=previous.index;
+   current.result=previous.kind;current.delay=previous.delay;
+  }
+  return current;
+ }
  // Subtracting two accumulated hit times can put a 1.5 beat gap just above the cue.
  const isLink=(gap,beat)=>gap<=1.5*beat+1e-7;
  function timing(s,t){
@@ -50,7 +75,7 @@
   return {i,last,next,age,until,span,windup:!isLink(span,s.beat),kind:i&&age>=s.delay?s.result:'contact'};
  }
  function keys(s,v,index,mode){
-  const hit=s.hits[index],gap=index?hit-s.hits[index-1]:Infinity,short=isLink(gap,s.beat);
+  const hit=s.hits[index],gap=index?hit-s.hits[index-1]:(s.firstGap??Infinity),short=isLink(gap,s.beat);
   const cue=1.5*s.beat;
   const swing=Math.min(v.swing*({B:1,C:1.24,D:1}[mode]||1),cue*.46,gap*.36);
   const hold=short?0:Math.min(v.hold*(mode==='B'?s.style.hold:1),cue*.29);
@@ -373,8 +398,8 @@
   }
   const offsetX=B&&s.slide&&s.style.slide?stageOffset(s.style.slide,f,prev,next,v):0;
   const recovering=prev&&age<prev.finish&&(!next||until>next.swing);
-  const lead=(recovering?i-1:i)%2;
+  const lead=((s.firstIndex||0)+(recovering?i-1:i))%2;
   return {body,hero,phase,paint,follow,counter,offsetX,lead,...f};
  }
- return {ids:Object.keys(styles),score,timing,keys,marks,channels,defaults,read,schema,clamp,smooth,mix,track};
+ return {ids:Object.keys(styles),score,live,adopted,timing,keys,marks,channels,defaults,read,schema,clamp,smooth,mix,track};
 });

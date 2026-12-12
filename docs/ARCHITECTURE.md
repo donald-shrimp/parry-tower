@@ -12,7 +12,9 @@ Canvas 2Dと素のJavaScript、HTML/CSS、Web Audioによる合成音、localSto
 | --- | --- |
 | `assets/game.js` | ラン状態、進行、戦闘の効果適用、画面・描画・入力、音声への要求。反撃は名前付き同期段階に整理済み。画面/描画/controllerは今後も段階的な抽出対象 |
 | `assets/encounters.js` / `enemy-motions.js` | 敵・階層・譜面・モーション定義 |
-| `assets/character-renderer.js` | 採用/legacy/比較用描画先の選択。world/local座標と重攻撃オーラの前後順を維持。時刻/姿勢/必要値を受け取り、戦闘状態・読込待ち・時計を所有しない |
+| `assets/combat-motion.js` | 本編の標準描画。音声時計に対応した着弾時刻、直前の判定・確定の遅れを受け、敵と主人公を同一時刻で描く。判定待ちは接触だけを示す。 |
+| `assets/motion-score.js` / `motion-poses.js` / `motion-paint.js` | 本編と研究所で共有する時間配分・姿勢・パーツ描画。[採用設定と共用する敵](MOTION_GUIDE.md)。比較・デバッグ表示の `motion-review.js` は研究所専用。 |
+| `assets/character-renderer.js` | 旧版・比較用描画先と代替表示の選択。world/local座標と重攻撃オーラの前後順を維持。時刻/姿勢/必要値を受け取り、戦闘状態・読込待ち・時計を所有しない |
 | `assets/shop-view.js` / `codex-view.js` | 読取専用の表示入力からHTMLと表示値を生成。DOM反映/スキン先読み/操作リスナー/購入と稽古資格の再検証はgame側 |
 | `assets/rewards-view.js` | 報酬/遺物/イベントスキル/所持遺物の表示。抽選済み候補と現在の説明値を読み取るだけで、取得/引き直し/交換/保存はgame側 |
 | `assets/room-view.js` | 分岐/休息/商人/イベントの表示。資格・強化対象・補正済み報酬額はgameが解決し、viewは文言とHTMLを生成する |

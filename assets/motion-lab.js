@@ -2,8 +2,8 @@
 (function(S,paint){
  'use strict';
  const $=id=>document.getElementById(id);
- const modes={A:'現行',B:'キーポーズ','B+':'大上段',C:'骨格・IK',D:'ハイブリッド'};
- const panels={},tabs={},flags={},tune={...S.defaults};
+ const modes={A:'旧版',B:'キーポーズ','B+':'大上段',C:'骨格・IK',D:'ハイブリッド'};
+ const panels={},tabs={},flags={},tune={...S.adopted};
  const opponent=$('enemy');
  for(const id of S.ids)opponent.add(new Option(S.score({id}).enemy.name,id));
  const requested=new URLSearchParams(location.search).get('enemy');
@@ -58,7 +58,8 @@
   ['grip','握り位置'],['feet','足の接地'],['contact','盾との接触'],['bounds','外接矩形'],['onion','前後の姿勢'],
   ['phase','フェーズ',true],['remain','着弾との差',true],['cost','描画負荷']]);
  const sliders={};
- for(const [id,[value,min,max,step,label]] of Object.entries(S.schema)){
+ for(const [id,[,min,max,step,label]] of Object.entries(S.schema)){
+  const value=tune[id];
   const wrap=document.createElement('label'),slider=document.createElement('input'),out=document.createElement('output');
   Object.assign(slider,{type:'range',value,min,max,step});
   slider.oninput=()=>{tune[id]=+slider.value;out.value=slider.value;setMarks();render();};
@@ -70,7 +71,7 @@
   for(const [k,{slider,out}] of Object.entries(sliders))slider.value=out.value=tune[k];
   setMarks();render();
  }
- $('reset').onclick=()=>{apply(S.defaults);$('feedback').textContent='初期値に戻しました';};
+ $('reset').onclick=()=>{apply(S.adopted);$('feedback').textContent='初期値に戻しました';};
  $('save').onclick=()=>{
   const a=document.createElement('a'),data={format:'parry-tower.motion/1',values:tune};
   a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
@@ -131,7 +132,7 @@
   }
   $('status').textContent=(index+1)+' / '+s.hits.length+' 撃　'+(flags.remain&&f.until<Infinity?'次の着弾まで '+Math.ceil(f.until)+' ms　':'')+
    (f.i?f.i+'撃目　'+(f.age<s.delay?'判定待ち':'確定　'+$('result').selectedOptions[0].text):'予告は 1.5 拍前')+
-   (mode==='A'?'　現行の調整値を使用':'');
+   (mode==='A'?'　旧版の調整値を使用':'');
  }
  function cancel(){
   cancelAnimationFrame(raf);

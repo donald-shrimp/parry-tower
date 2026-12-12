@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id),canvas=$('gameCanvas'),ctx=canvas.getCon
 const DEV_MODE=document.documentElement.dataset.parryDev==='true';
 let devPreviewSkin='normal';
 let beatContact=true,cueBeats=1.5,devTimingTrace={};
-const attackPresentation={opening:true,cues:new Map(),contact:null};
+const attackPresentation={opening:true,cues:new Map(),contact:null,previous:null};
 const splitContact=()=>cueBeats>0&&typeof window.ParryCombatSfx?.playContact==='function'&&typeof window.ParryCombatSfx?.playTail==='function';
 function presentContact(){
  if(!splitContact())return;
@@ -16,6 +16,7 @@ const MUSIC=window.ParryMusic;
 const VARIANT_MOTIONS=window.ParryEnemyMotions;
 // Adopted artwork and explicit comparison modes share one draw dispatcher.
 const artModes=window.ParryCharacterRenderer.modes(window.location?.search||'');
+const KEY_POSES=window.ParryCombatMotion;
 const COMBAT_ART=window.ParryCombatArt,KNIGHT_PUPPET=window.ParryKnightPuppet,CHARACTER_RIG=window.ParryCharacterRig;
 const ILLUSTRATED_ENABLED=artModes.illustrated,COMBAT_ART_ENABLED=artModes.impact,CHARACTER_RIG_ENABLED=artModes.rework;
 if(COMBAT_ART_ENABLED)document.documentElement.dataset.parryArt='impact';
@@ -201,7 +202,7 @@ function encounterBpm(enemy){
  return base+(enemy.elite?6:0)+(runSkinRules().randomTempo?game.skinTempoOffset||0:0)-game.tempoBpmReduction;
 }
 function startScore(enemy){
- attackPresentation.cues.clear();attackPresentation.contact=null;
+ attackPresentation.cues.clear();attackPresentation.contact=null;attackPresentation.previous=null;
  const beat=60/encounterBpm(enemy),boss=!!enemy.boss;
  const selected=DEV_MODE&&devMusicTheme!=='auto'?MUSIC?.get(devMusicTheme):MUSIC?.forEncounter(courseFloor(),enemy);
  const musicFloor=devMusicAudition&&boss?selected?.to||1:courseFloor();
@@ -1548,6 +1549,8 @@ function strikeResult(kind,at,effectAt=at){
  syncHUD();
 }
 function presentStrikeResult(kind,at,effectAt,e){
+ attackPresentation.previous={at,index:e.index,kind,delay:Math.max(0,effectAt-at),
+  gap:attackPresentation.opening?Infinity:game.attackSpan};
  game.lastInputTargetAt=inputTargetAt();
  game.attackResolved=true;
  game.lastImpactAt=at;
@@ -2372,7 +2375,7 @@ function drawHeroFrontFX(now,anchors,ultActive){
   ctx.restore();
  }
 }
-function hero(now){
+function hero(now,frame){
  const s=Math.min(w/550,h/470)*1.23,x=w*.28,y=h*.80;
  const since=now-(game.parryAnimAt||-99999);
  const beatParry=beatContact&&['parry','just'].includes(game.parryAnimKind);
@@ -2388,7 +2391,7 @@ function hero(now){
  const age=now-(impactAt??-99999),push=(age>=0&&age<160&&(contact||game.lastStrikeKind!=='miss')?Math.sin(Math.PI*age/160):0)*(contact?(contact.guard?.75:.45):(game.lastStrikeKind==='just'?1:game.lastStrikeKind==='guard'?.75:.45));
  const ultActive=(now-(game.lastUltimateAt??-99999))>=0&&(now-(game.lastUltimateAt??-99999))<520;
  const poseInput={lift,heldLift,push,action,hurt,guardHeld:game.guardHeld,lastStrikeKind:visibleKind,lastImpactAt:impactAt};
- const anchors=heroAnchors(now,poseInput,s,x,y,lift,push,hurt);
+ const anchors=frame?(lastHeroAnchors=KEY_POSES.anchors(frame,poseInput)):heroAnchors(now,poseInput,s,x,y,lift,push,hurt);
  drawHeroBehindFX(now,anchors,poseInput);
  const hasFort=lvl('fortitude')>0&&!!game.fortitudeReady;
  ctx.save();
@@ -2396,8 +2399,10 @@ function hero(now){
   const pulse=(.8+.2*Math.sin(now/180)).toFixed(2);
   ctx.filter=`drop-shadow(0 0 4px rgba(255,190,70,${pulse})) drop-shadow(0 0 10px rgba(235,105,15,${pulse}))`;
  }
- let drawn=characterRenderer.heroWorld(ctx,{illustrated:useIllustratedArt()&&!game.artFallback,legacy:legacyVisualEnabled()},
-  {width:w,height:h,e:game.enemy,m:game.enemy?motionFor(game.enemy):undefined,now,skin:visualSkin(),counterTint:PR.extraEnabled(permanent,'slashTint')?PR.extraOption(permanent,'slashTint'):null,
+ const tint=PR.extraEnabled(permanent,'slashTint')?PR.extraOption(permanent,'slashTint'):null;
+ if(frame)KEY_POSES.hero(ctx,frame,tint,!ultActive);
+ let drawn=!!frame||characterRenderer.heroWorld(ctx,{illustrated:useIllustratedArt()&&!game.artFallback,legacy:legacyVisualEnabled()},
+  {width:w,height:h,e:game.enemy,m:game.enemy?motionFor(game.enemy):undefined,now,skin:visualSkin(),counterTint:tint,
    counterWave:!ultActive,attackAt:game.attackAt,attackSpan:game.attackSpan,lastImpactAt:impactAt,
    lastDeflectAt:game.lastDeflectAt,lastStrikeKind:visibleKind,pose:poseInput});
  if(!drawn){
@@ -2458,7 +2463,7 @@ function drawSampledHeavyAura(sampled,e,now,front){
  const eh=(s?.height||174)*scale,ew=(s?s.height*(s.motion==='slime'?.57:.29):48)*scale;
  drawHeavyAuraC(ax,ay,l.ground,ew,eh,scale,q?.charge||0,sampled.t?.p||0,now,front);
 }
-function enemy(now){
+function enemy(now,frame){
  let e=game.enemy;if(!e)return;
  let opening=attackPresentation.opening,attackAt=game.attackAt,span=game.attackSpan||1900,lastImpactAt=game.lastImpactAt;
  // The blade follows through on time even while a corrected late input can
@@ -2473,6 +2478,7 @@ function enemy(now){
  const presentedKind=splitContact()?(['just','parry'].includes(shownResult)?shownResult:'contact'):(awaitingInput?'':game.lastStrikeKind);
  const d=attackAt-now;
  const isHeavy=game.mode==='combat'&&CombatMath.strongAttack(e,opening,span/(score.beat*1000));
+ if(frame)return KEY_POSES.enemy(ctx,frame,isHeavy,drawHeavyAuraC);
  if(characterRenderer.enemyWorld(ctx,
   {illustrated:useIllustratedArt()&&!game.artFallback,legacy:legacyVisualEnabled(),heavy:isHeavy},
   {e,m,now,width:w,height:h,attackAt,attackSpan:span,lastImpactAt,lastDeflectAt:game.lastDeflectAt,lastStrikeKind:presentedKind},
@@ -2623,7 +2629,12 @@ function enemy(now){
  if(isHeavy)drawHeavyAuraC(x,y,ground,48*scale,140*scale,scale,charge,p,now,true);
 }
 
+function useKeyPoses(){
+ return KEY_POSES&&cueBeats===1.5&&beatContact&&useIllustratedArt()&&!game.artFallback&&
+  game.enemy&&KNIGHT_PUPPET?.readyFor(game.enemy)&&window.ParryHeroPuppet?.skinReady?.(visualSkin());
+}
 function clashPosition(){
+ if(useKeyPoses())return KEY_POSES.clash(w,h);
  if(useIllustratedArt()&&KNIGHT_PUPPET?.readyFor(game.enemy)){
   const l=KNIGHT_PUPPET.layout(w,h,game.enemy,motionFor(game.enemy));
   return {x:l.hitX,y:l.hitY,scale:l.base};
@@ -2688,7 +2699,7 @@ function drawClashFX(now){
  ctx.restore();
 }
 
-function drawUltimateFX(now){
+function drawUltimateFX(now,frame){
  // 案C：刹那暗転・一閃（空間断裂）＋十字フレア＋衝撃波リング
  const age=now-(game.lastUltimateAt??-99999);
  if(age<0||age>520)return;
@@ -2696,7 +2707,7 @@ function drawUltimateFX(now){
  const scale=lastHeroAnchors?.scale||(Math.min(w/550,h/470)*1.23);
  const gripX=lastHeroAnchors?.grip?.x??(w*.28);
  const m=game.enemy?motionFor(game.enemy):undefined;
- const target=(useIllustratedArt()&&!game.artFallback&&game.enemy&&KNIGHT_PUPPET?.counterTarget?.({e:game.enemy,m,now,width:w,height:h,attackAt:game.attackAt,attackSpan:game.attackSpan||1900,lastImpactAt:game.lastImpactAt,lastDeflectAt:game.lastDeflectAt,lastStrikeKind:game.lastStrikeKind}))||{x:w*.72,y:h*.58};
+ const target=frame?frame.l.world(frame.target):(useIllustratedArt()&&!game.artFallback&&game.enemy&&KNIGHT_PUPPET?.counterTarget?.({e:game.enemy,m,now,width:w,height:h,attackAt:game.attackAt,attackSpan:game.attackSpan||1900,lastImpactAt:game.lastImpactAt,lastDeflectAt:game.lastDeflectAt,lastStrikeKind:game.lastStrikeKind}))||{x:w*.72,y:h*.58};
  ctx.save();ctx.globalCompositeOperation='lighter';ctx.lineCap='round';
  // Outer cyan glow line
  ctx.strokeStyle='#5ce1ff';ctx.shadowColor='#38d6ff';ctx.shadowBlur=28;
@@ -2772,10 +2783,12 @@ function drawBonusSamples(now){
   }else for(const [i,combo]of [10,25,50].entries()){COMBAT_ART.comboAura(c,{now,combo,x:30+i*60,y:57,scale:.35});c.fillText(combo+' COMBO',30+i*60,72);}
  }
 }
-function drawComboGlow(now){
+function drawComboGlow(now,frame){
  if(!game.enemy||!PR.extraEnabled(permanent,'comboGlow'))return;
  let x=w*.28,y=h*.80,scale=Math.min(w/550,h/470)*1.23;
- if(useIllustratedArt()&&KNIGHT_PUPPET?.readyFor(game.enemy)){
+ if(frame){
+  x=frame.l.heroX;y=frame.l.ground;scale=frame.l.heroScale;
+ }else if(useIllustratedArt()&&KNIGHT_PUPPET?.readyFor(game.enemy)){
   const l=KNIGHT_PUPPET.layout(w,h,game.enemy,motionFor(game.enemy)),whole=window.ParryArtEdits?.whole('hero')||{x:0,y:0,scale:1};
   const unit=window.ParryHeroPuppet?.SCALE||.16;
   x=l.heroX+whole.x*unit*l.heroScale;y=l.ground+whole.y*unit*l.heroScale;scale=l.heroScale*whole.scale;
@@ -2787,7 +2800,14 @@ function drawScreen(now){ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h
  if(game.artLoading){ctx.restore();textDraw('立ち絵を読み込み中…',w*.5,h*.5,Math.min(20,w*.05),'#cfdff5');return;}
  const ultAge=now-(game.lastUltimateAt??-99999);
  if(preferences.flash&&ultAge>=0&&ultAge<260){ctx.save();ctx.fillStyle=`rgba(3,6,18,${.72*(1-ultAge/260)})`;ctx.fillRect(0,0,w,h);ctx.restore();}
- const poseTime=combatPoseTime(now);enemy(poseTime);drawComboGlow(poseTime);hero(poseTime);ctx.restore();if(ultAge<0||ultAge>=520)drawClashFX(now);drawUltimateFX(now);
+ // One sample for both actors. B/B+ already hold contact on the score clock.
+ const frame=useKeyPoses()?KEY_POSES.frame({enemy:game.enemy,now,width:w,height:h,skin:visualSkin(),
+  attackAt:game.attackAt,span:game.attackSpan,beat:score.beat*1000,
+  opening:attackPresentation.opening,previous:attackPresentation.previous}):null;
+ const poseTime=frame?now:combatPoseTime(now);
+ enemy(poseTime,frame);drawComboGlow(poseTime,frame);hero(poseTime,frame);ctx.restore();
+ if(ultAge<0||ultAge>=520)drawClashFX(now);
+ drawUltimateFX(now,frame);
  const boss=game.enemy?.boss;
  if(game.mode==='combat'&&game.nextFloorHint&&now-game.nextFloorHintAt<1300){
   ctx.globalAlpha=clamp(1-(now-game.nextFloorHintAt-500)/800,0,1);

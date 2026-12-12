@@ -255,7 +255,9 @@
   if(debug)debugDraw(ctx,q);edits?.end(ctx);return true;
  }
  function syncLayers(){const stamp=root.ParryArtEdits?.maskStamp('knight')||'';if(status==='ready'&&maskStamp!==stamp){layers=prepare(image,plumeSource);maskStamp=stamp;}}
- function editModel(){
+ function editModel(e){
+  const variant=variantFor(e);
+  if(variant)return variant.editModel();
   if(status!=='ready')return null;syncLayers();
   const labels={weapon:'剣・手・前腕',swordUpper:'剣腕の肩鎧・上腕',legs:'下半身',plumeTail:'赤い飾り布',body:'胴・兜',shieldUpper:'盾腕の上腕',shieldFore:'盾腕の前腕',shield:'盾'};
   return {id:'knight',name:'錆びた騎士',width:WIDTH,height:HEIGHT,origin:ORIGIN,unit:SCALE,source:image,order:ORDER,

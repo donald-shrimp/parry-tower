@@ -275,11 +275,12 @@
   edits?.end(ctx);return true;
  }
  function syncLayers(){const stamp=root.ParryArtEdits?.maskStamp('hero')||'';if(status==='ready'&&maskStamp!==stamp){layers=prepare(image);skinLayers.clear();maskStamp=stamp;}}
- function editModel(){
+ function editModel(skin='normal'){
   if(status!=='ready')return null;syncLayers();
+  const active=skinLayers.get(skinId(skin))||layers;
   const labels={cape:'マント',legs:'下半身',shield:'盾と左腕',body:'胴・兜',upperArm:'剣腕の肩鎧・上腕',forearm:'剣腕の肘から手首',weapon:'剣と握り手・手首'};
   return {id:'hero',name:'主人公',width:WIDTH,height:HEIGHT,origin:ORIGIN,unit:SCALE,source:image,order:ORDER,
-   parts:Object.fromEntries(ORDER.map(key=>[key,{image:layers[key],crop:layerCrops[key]||CROPS[key],mask:MASKS[key]||null,label:labels[key]}]))};
+   parts:Object.fromEntries(ORDER.map(key=>[key,{image:active[key],crop:layerCrops[key]||CROPS[key],mask:MASKS[key]||null,label:labels[key]}]))};
  }
  function drawHero(ctx,data){
   if(status!=='ready'||!data?.layout||!skinReady(data.skin))return false;
@@ -364,5 +365,5 @@
  }
  if(root?.document&&(root.ParryPixelArt?.adopted||/(?:^|[?&])art=illustrated(?:&|$)/.test(root.location?.search||'')))preload();
  return Object.freeze({SOURCE,SKIN_SOURCE,SKIN_IDS,skinId,preloadSkin,skinReady,WIDTH,HEIGHT,SCALE,ORIGIN,PIVOTS,MASKS,CROPS,ORDER,PRIORITY,sourceUrl,preload,status:()=>status,ready:()=>status==='ready',
-  armAngles,armExtension,pose,placements,drawCutout,drawHero,drawReference,compareIdle,drawParts,bounds,editModel});
+  armAngles,armExtension,pose,placements,drawCutout,drawHero,drawReference,compareIdle,drawParts,bounds,editModel,drawChick,drawClocks});
 });

@@ -5,6 +5,9 @@ const root=path.join(__dirname,'../..');
 const readProjectFile=file=>fs.readFileSync(path.join(root,file),'utf8');
 
 function makeHarness(seed={},devMode=false,artMode='',devSearch='?floor=21&enemy=cantor%3Anormal',artGate=null,failRunSave=false){
+ const keyPoses=artMode==='keyposes';
+ if(keyPoses)artMode='adopted';
+ let lastMotion=null;
  let clock=10000,animation=null,randomOverride=null;const clickers=new Map(),storage=new Map(Object.entries(seed));
  let calendarTime=Date.parse('2026-12-07T05:00:00Z');
  class Calendar extends Date{static now(){return calendarTime;}}
@@ -130,6 +133,15 @@ function makeHarness(seed={},devMode=false,artMode='',devSearch='?floor=21&enemy
  if(window.ParryCombatArt){const art=window.ParryCombatArt;window.ParryCombatArt={...art,
   counterSlash(ctx,data){const out=art.counterSlash(ctx,data);if(out)bonusArtEvents.push({kind:'slashTint',tint:data.tint?.id||null});return out;},
   comboAura(ctx,data){const out=art.comboAura(ctx,data);if(out)bonusArtEvents.push({kind:'comboGlow',tier:out.tier,combo:data.combo});return out;}};}
+ if(keyPoses){
+  // In the browser, window and globalThis are the same object.
+  Object.assign(context,window);
+  for(const name of ['motion-score','motion-poses','motion-paint','combat-motion']){
+   vm.runInNewContext(readProjectFile('assets/'+name+'.js'),context,{filename:name+'.js'});
+  }
+  const renderer=window.ParryCombatMotion;
+  window.ParryCombatMotion={...renderer,frame(data){return lastMotion=renderer.frame(data);}};
+ }
  if(artGate)window.ParryKnightPuppet=artGate;
  vm.runInNewContext(readProjectFile('assets/character-renderer.js'),context,{filename:'character-renderer.js'});
  // Test-only instrumentation lives in the VM, not in the shipped game or its public debug API.
@@ -265,6 +277,7 @@ function makeHarness(seed={},devMode=false,artMode='',devSearch='?floor=21&enemy
   readyArt:async(e)=>{await window.ParryCombatArt?.preload();await window.ParryKnightPuppet?.preload(e);await new Promise(resolve=>setImmediate(resolve));},
   illustratedStatus:()=>({hero:!!window.ParryHeroPuppet?.ready(),knight:!!window.ParryKnightPuppet?.ready()}),
   bonusArtEvents:()=>bonusArtEvents.map(e=>({...e})),
+  motion:()=>lastMotion,
   artDrawCounts:()=>({...artDrawCounts}),
   metalEvents:()=>metalEvents.map(e=>({...e})),heroPose:()=>lastHeroPose,heroSkin:()=>lastHeroSkin,enemySample:()=>lastEnemySample,
   contactEvents:()=>contactEvents.map(e=>({...e})),tailEvents:()=>tailEvents.map(e=>({...e})),
