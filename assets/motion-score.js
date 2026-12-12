@@ -124,7 +124,7 @@
    step:[.04,-23,.02,.06,.34,0,0],pass:[.38,-13,-.03,-.14,.57,0,0],drive:[.79,-4,-.06,-.2,.79,0,0]},
   sentinel:{hold:1.52,high:[-.34,6,.05,.09,0,0,0],link:[.04,-3,.02,.03,.34,1,0],land:.5,
    step:[.08,-4,-.01,-.02,.34,.66,.87],pass:[.45,-14,-.04,-.11,.57,1,0],drive:[.79,1,-.09,-.18,.79,1,0]},
-  cantor:{slide:{full:84,short:44},hold:1.95,high:[-.4,-4,.02,.13,0,0,0],link:[.1,-4,0,.03,.34,0,0],land:.59,
+  cantor:{slide:{full:84,short:44},liftStroke:.07,hold:1.95,high:[-.4,-4,.02,.13,0,0,0],link:[.1,-4,0,.03,.34,0,0],land:.59,
    step:[.09,-6,.02,.05,.34,0,0],pass:[.48,0,-.02,-.11,.57,0,0],drive:[.8,4,-.07,-.18,.79,0,0]},
   clockwork:{slide:{full:71,short:42},hold:1.32,high:[-.37,6,.03,.085,0,0,0],link:[.08,5,.01,-.04,.34,1,0],land:.55,
    step:[.04,3,0,-.045,.34,.55,.75],pass:[.43,4,-.04,-.11,.57,1,0],drive:[.78,5,-.08,-.13,.79,1,0]}
@@ -241,7 +241,9 @@
    const {cue,lift,hold,swing,short}=next;
    if(!short){
     const time=B?heldTime(-until,[-cue,-mix(cue,lift,.4),-lift,-mix(lift,swing+hold,.47),-swing-hold,-swing],.27):-until;
-    const load=track(time,[[-cue,...rest],[-lift,-.26,10,.064,-.044,.19,0,0],[-swing-hold,...raised],[-swing,...raised]]);
+    // The cantor draws the palm straight from rest (.13) to the raised key (0).
+    const liftStroke=B && s.style.liftStroke != null ? s.style.liftStroke : .19;
+    const load=track(time,[[-cue,...rest],[-lift,-.26,10,.064,-.044,liftStroke,0,0],[-swing-hold,...raised],[-swing,...raised]]);
     // In a fast score the next cue may already be active when a late input settles.
     const blendStart=B&&prev?Math.max(0,(prev.reverse?prev.recoil:prev.stop)-(f.span-cue)):0;
     const w=smooth((cue-until-blendStart)/Math.max(1,Math.min(130,cue-lift-blendStart)));

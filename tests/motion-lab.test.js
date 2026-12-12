@@ -92,13 +92,41 @@ test('a diving claw and a palm thrust stay airborne with cloth attached to the b
   const high=at(-155),hit=at(0);
   assert.ok(high.waist.x-hit.waist.x>120);
   if(id==='wraith')assert.ok(hit.tip.y-high.tip.y>110);
-  else assert.ok(hit.tip.y-high.tip.y<50);
+  else{
+   // The palm now starts at face height. The body still slides horizontally,
+   // and the last drawing carries the hand forward into the shield.
+   assert.ok(Math.abs(hit.waist.y-high.waist.y)<12);
+   const drive=at(-10);
+   assert.ok(drive.tip.x-hit.tip.x>Math.abs(hit.tip.y-drive.tip.y));
+  }
   for(const t of [-155,-60,-33,-12,0,59,120,320]){
    const q=at(t);
    assert.deepEqual(q.feet,[]);
    for(const key of ['tail','cape','backArm','offhand']){
     if(g.parts[key])close(distance(M.map(q.layers.body,g.parts[key].pivot),q.layers[key].at),0);
    }
+  }
+ }
+});
+test('cantor folds the palm towards the hood without crossing the chest or resetting mid-lift',()=>{
+ const s=S.score({id:'cantor',sequence:'chart'});
+ for(const i of [0,2]){
+  const {hit,short,lift,swing,hold}=S.keys(s,v,i,'B');
+  const arm=t=>M.sample(s,t,v,'B').enemy;
+  if(!short){
+   let reach=Infinity;
+   for(let t=hit-lift;t<=hit-swing-hold;t+=2){
+    const {start,hand}=arm(t).arms[0];
+    assert.ok(start.x-hand.x<=reach+1e-6);
+    reach=start.x-hand.x;
+   }
+  }
+  for(const {name,t} of S.marks(s,v,i,'B')){
+   if(!['最大溜め','踏み込み','追撃','中割り','反動'].includes(name))continue;
+   const e=arm(t),{start,elbow,hand}=e.arms[0];
+   assert.ok(hand.x<elbow.x && elbow.x<start.x && elbow.y>start.y,name);
+   assert.ok(M.map(e.layers.weapon,[383,683]).x<start.x,name+' cuff');
+   if(name!=='中割り')assert.ok(hand.y<start.y,name+' palm');
   }
  }
 });
