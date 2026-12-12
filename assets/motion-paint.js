@@ -74,12 +74,12 @@
   model.parts.body={image:fabric,crop:[0,0]};
  }
  function prepare(enemy){
-  if(revision===ParryArtEdits.revision&&models?.enemy.id===enemy.id)return;
-  models={hero:H.editModel(),enemy:E.editModel(enemy)};
+  if(revision===ParryArtEdits.revision&&models?.opponent===enemy.id)return;
+  models={opponent:enemy.id,hero:H.editModel(),enemy:enemy.id==='knight'?ParryKnightPuppet.editModel():E.editModel(enemy)};
   // The studio masks leave a few outline pixels owned by the torso. Keep those
   // pixels with their moving cloth, and cover the shoulder hole from the same cape.
-  function trimBody(model,outline){
-   const layer=model.parts.body,c=document.createElement('canvas');
+  function trimLayer(model,outline,key='body',source=false){
+   const layer=model.parts[key],c=document.createElement('canvas');
    c.width=layer.image.width;c.height=layer.image.height;
    const ctx=c.getContext('2d');ctx.translate(-layer.crop[0],-layer.crop[1]);
    ctx.beginPath();for(const [x,y] of outline)ctx.lineTo(x,y);ctx.closePath();ctx.clip();
@@ -87,13 +87,27 @@
     const cape=model.parts.cape;
     ctx.drawImage(cape.image,260-cape.crop[0],466-cape.crop[1],280,165,604,358,233,148);
    }
-   ctx.drawImage(layer.image,...layer.crop.slice(0,2));
-   model.parts.body={...layer,image:c};
+   if(source)ctx.drawImage(model.source,0,0);
+   else ctx.drawImage(layer.image,...layer.crop.slice(0,2));
+   model.parts[key]={...layer,image:c};
   }
-  trimBody(models.hero,[[682,135],[1070,135],[1070,660],[680,660],[602,510],[602,344],[682,330]]);
+  trimLayer(models.hero,[[682,135],[1070,135],[1070,660],[680,660],[602,510],[602,344],[682,330]]);
   revision=ParryArtEdits.revision;
+  if(enemy.id==='knight'){
+   // The old shield rim crosses the waist cut. Keep it off both the
+   // stationary leg and the moving torso. Recover the rust-coloured
+   // pixels on the crossguard that the plume's colour mask took out.
+   const knight=models.enemy;
+   trimLayer(knight,[[397,214],[615,217],[684,323],[724,350],[718,407],[756,476],
+    [876,581],[858,630],[445,630],[522,530],[451,491],[424,357]]);
+   trimLayer(knight,[[380,620],[1445,620],[1445,1088],[0,1088],[0,864],[336,835]],'legs');
+   trimLayer(knight,[[777,313],[806,287],[833,280],[850,248],[873,246],[849,209],[866,185],
+    [895,185],[906,215],[1445,0],[1445,163],[956,282],[987,311],[965,349],[939,338],
+    [919,301],[897,327],[905,439],[873,480],[799,478],[800,416],[842,337],[793,339]],'weapon',true);
+   return;
+  }
   if(belts[enemy.id])return plates(models.enemy);
-  if(M.fighters[enemy.id]){
+  if(M.fighters[models.enemy.id]){
    // Reveal the sleeve concealed behind the dagger. The studio's foreground
    // mask owns most of these pixels when the arm is folded.
    const model=models.enemy;
@@ -121,7 +135,7 @@
     for(const [x,y] of [[787,544],[935,613],[1065,675],[1151,702],[1104,733],[982,690],[885,631]])ink.lineTo(x,y);
     ink.closePath();ink.clip();ink.drawImage(model.source,0,0);
     model.parts.cape={image:cloth,crop:[0,0]};
-    trimBody(model,[[383,78],[611,78],[719,233],[827,282],[854,550],[863,560],[390,560]]);
+    trimLayer(model,[[383,78],[611,78],[719,233],[827,282],[854,550],[863,560],[390,560]]);
    }
    if(!E.specs[model.id].lobe)lining(model);
    if(model.id==='rogue'){
@@ -134,7 +148,7 @@
    }
    return;
   }
-  trimBody(models.enemy,[[400,255],[591,255],[580,402],[688,479],[679,611],[380,622],[352,447],[400,390]]);
+  trimLayer(models.enemy,[[400,255],[591,255],[580,402],[688,479],[679,611],[380,622],[352,447],[400,390]]);
   const strike=models.enemy.parts.strikePose;
   models.enemy.parts.impactBody=strike;
   const c=document.createElement('canvas');c.width=strike.image.width;c.height=strike.image.height;
@@ -252,7 +266,9 @@
  function shadow(c,a){
   const planted=a.feet.length===2;
   const p=planted?between(...a.feet,.5):a.waist;
-  c.fillStyle='#04091a99';c.beginPath();c.ellipse(p.x,Y+1,planted?len(sub(...a.feet))*.59:34,4,0,0,7);c.fill();
+  const radius=planted?len(sub(...a.feet))*.59:34;
+  const lift=a.layers?.lobe?a.footLift:0;
+  c.fillStyle='#04091a99';c.beginPath();c.ellipse(p.x,Y+1,radius*(1-lift/200),4,0,0,7);c.fill();
  }
  // Join successive *drawn* keys along the change in blade direction.
  // This arc only paints the smear. No intermediate limbs are rendered.
@@ -312,7 +328,7 @@
    c.restore();
   }
   if(t<1&&q.enemy.layers&&q.enemy.feet.length){
-   const foot=q.enemy.feet[0];
+   const foot=q.enemy.layers.lobe?pt(q.enemy.feet[0].x,Y):q.enemy.feet[0];
    for(let i=0;i<7;i++)circle(c,add(foot,pt((i-4)*10*t,-(i%3+1)*5*Math.sin(t*3))),2*(1-t),'#bfb6a782',true);
   }
  }

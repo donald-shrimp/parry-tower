@@ -127,7 +127,13 @@
   cantor:{slide:{full:84,short:44},liftStroke:.07,hold:1.95,high:[-.4,-4,.02,.13,0,0,0],link:[.1,-4,0,.03,.34,0,0],land:.59,
    step:[.09,-6,.02,.05,.34,0,0],pass:[.48,0,-.02,-.11,.57,0,0],drive:[.8,4,-.07,-.18,.79,0,0]},
   clockwork:{slide:{full:71,short:42},hold:1.32,high:[-.37,6,.03,.085,0,0,0],link:[.08,5,.01,-.04,.34,1,0],land:.55,
-   step:[.04,3,0,-.045,.34,.55,.75],pass:[.43,4,-.04,-.11,.57,1,0],drive:[.78,5,-.08,-.13,.79,1,0]}
+   step:[.04,3,0,-.045,.34,.55,.75],pass:[.43,4,-.04,-.11,.57,1,0],drive:[.78,5,-.08,-.13,.79,1,0]},
+  knight:{hold:1.46,high:[-.53,6,.06,.13,0,0,0],link:[.28,-5,.02,.06,.34,1,0],land:.53,
+   step:[.08,-6,.01,.05,.34,.52,1],pass:[.58,-5,-.07,-.08,.57,1,0],drive:[.86,3,-.08,-.14,.79,1,0]},
+  ember_slime:{jump:true,slide:{rest:38,full:116,short:69},hold:1.15,high:[-.21,-73,0,0,0,0,0],link:[.04,-47,0,0,.34,0,0],land:.5,
+   step:[.16,-66,0,0,.34,0,0],pass:[.48,-43,0,0,.57,0,0],drive:[.62,-15,0,0,.79,0,0]},
+  molten_sentinel:{slide:{full:42,short:28},hold:1.74,high:[-.52,11,.05,.13,0,0,0],link:[.16,3,.01,.02,.34,1,0],land:.56,
+   step:[.08,4,.01,.04,.34,.52,.88],pass:[.55,-7,-.05,-.1,.57,1,0],drive:[.86,-4,-.09,-.16,.79,1,0]}
  };
  const contact=[1,6,-.085,-.14,1,1,0];
  // Exposure times are relative to the scheduled strike. The curve moves
@@ -189,6 +195,8 @@
   const rest=[0,0,0,0,B?.13:.095,0,0];
   const breath=Math.sin(B?Math.floor(t/100)*.4:t*(D?.005:.006))*smooth((prev?age-prev.finish:200)/160);
   let body=[0,breath*1.4,0,.018*breath,rest[4]+.009*breath,0,0];
+  const jump=B&&s.style.jump;
+  if(jump)body[1]=0;
   const restShield=B?.48:D?.35:.38;
   let follow=0,counter=0,hero=[0,breath*.9,0,restShield,0,0],phase='待機',paint=0;
   const brace=[3,3,-.04,-.13,0,0],raised=B?s.style.high:high;
@@ -216,6 +224,9 @@
      const r=heldTime(clamp((settle-pause)/(1-pause)),[0,.13,.57,.82,1],.28);
      const start=prev.short?followUp:raised;
      body=track(r,[[0,...start],[.57,.05,5,.04,.03,chain?followUp[4]:.18,chain?1:0,0],[1,...back]]);
+     // Fall back under gravity after the mirrored hit. A short link
+     // remains airborne, ready to dive again.
+     if(jump)body[1]=mix(start[1],back[1],clamp((settle-pause)/((1-pause)*.57))**2);
     }
    }else body=track(u,[[0,...contact],[.095,1.11,8,-.10,-.16,guard?1.008:1.025,1,0],
     [.29,.94-force*1.28,guard?11:6-force*11,-.07+force*.22,-.16+force*.37,bounce,1,0],
@@ -244,6 +255,12 @@
     // The cantor draws the palm straight from rest (.13) to the raised key (0).
     const liftStroke=B && s.style.liftStroke != null ? s.style.liftStroke : .19;
     const load=track(time,[[-cue,...rest],[-lift,-.26,10,.064,-.044,liftStroke,0,0],[-swing-hold,...raised],[-swing,...raised]]);
+    if(jump){
+     // Keep the squash and the apex on held drawings. Move the whole
+     // silhouette through the ascent so it never stops halfway up.
+     const rise=clamp((lift-until)/(lift-swing-hold));
+     load[1]=raised[1]*(1-(1-clamp((rise-.38)/.62))**2);
+    }
     // In a fast score the next cue may already be active when a late input settles.
     const blendStart=B&&prev?Math.max(0,(prev.reverse?prev.recoil:prev.stop)-(f.span-cue)):0;
     const w=smooth((cue-until-blendStart)/Math.max(1,Math.min(130,cue-lift-blendStart)));

@@ -26,8 +26,13 @@
    attackSpan:Number.isFinite(f.span)?f.span:4*s.beat,lastImpactAt:recent?f.last+4000:-99999,
    lastDeflectAt:success&&resolved>=0?f.last+s.delay+4000:-99999,
    lastStrikeKind:['just','parry'].includes(f.kind)?f.kind:'contact'};
-  const {q,l,x,t:clock}=E.sample(data),scale=l.enemyScale,hs=l.heroScale/scale;
-  const h=H.pose(pose),enemyRoot=pt(X+(x-l.heroX)/scale,Y+q.float),heroRoot=pt(X+h.slide*hs,Y);
+  const id=e.sprite||e.id,knight=K.supports(e);
+  const {q,l,x,t:clock}=knight?K.sample(data):E.sample(data);
+  // The production knight uses a wider stage and a smaller enemy scale.
+  // Frame the whole scene at the ordinary enemy camera scale, including
+  // the debug points, so neither the sword nor the hero leaves the canvas.
+  const scale=knight?l.base:l.enemyScale,zoom=l.enemyScale/scale,hs=l.heroScale/scale;
+  const h=H.pose(pose),enemyRoot=pt(X+(x-l.heroX)/scale,Y+(q.float||0)),heroRoot=pt(X+h.slide*hs,Y);
   function points(id,placed,rest,time,u,origin,scale){
    const parts=edits.placements(id,placed,rest,time,u),whole=edits.whole(id);
    return (key,[x,y]=parts[key].pivot)=>{
@@ -36,17 +41,22 @@
     return add(origin,pt((whole.x*u+a.x*whole.scale)*scale,(whole.y*u+a.y*whole.scale)*scale));
    };
   }
-  const spec=E.specs[e.id],k=spec.keyPose,P=H.PIVOTS;
-  const g=points(e.id,q.placements,E.pose(spec).placements,q.editTime,E.unit(spec),enemyRoot,1);
+  const spec=knight?M.fighters.knight.rig:E.specs[id],k=spec.keyPose,P=H.PIVOTS;
+  const g=knight?points(id,K.placements(q),K.placements(K.pose()),q.editTime,K.SCALE,enemyRoot,zoom)
+   :points(id,q.placements,E.pose(spec).placements,q.editTime,E.unit(spec),enemyRoot,1);
   const p=points('hero',H.placements(h),H.placements(H.pose()),h.action?h.phase*240:0,H.SCALE,heroRoot,hs);
   const strike=q.keyFrame==='contact',part=strike?'strikePose':'body',src=strike?k:spec;
   const arms=(spec.arms||[]).map((a,i)=>strike?{start:g(part,k.shoulders[i]),elbow:g(part,k.elbows[i]),hand:g(part,k.wrists[i])}
    :{start:g(a.upper,a.shoulder),elbow:g(a.fore,a.elbow),hand:g(spec.grip?'weapon':a.fore,a.hand)});
+  if(knight){
+   const a=K.PIVOTS;
+   arms.push({start:g('shieldUpper',a.shieldShoulder),elbow:g('shieldFore',a.shieldElbow),hand:g('shield',a.shieldHand)});
+  }
   const active=q.active||0,blade=spec.arms?.[active];
   const grip=spec.lobe?g('lobe',spec.lobe.pivot):arms[active].hand;
   const tip=strike?g(part,k.tip):spec.grip?g('weapon',spec.grip.tip)
    :spec.lobe?g('lobe',spec.lobe.tip):spec.lance?g(spec.lance.part,spec.lance.tip):g(blade.fore,blade.tip);
-  const soles=M.fighters[e.id]?.feet||M.bosses[e.id]?.solesReady||[[150,1037],[960,1037]];
+  const soles=M.fighters[id]?.feet||M.bosses[id]?.solesReady||[[150,1037],[960,1037]];
   const enemy={waist:g(part,src.waist),arms,grips:arms.map(a=>a.hand),grip,head:g(part,src.face),tip,
    feet:spec.float?[]:soles.map(xy=>g(spec.lobe?'body':'legs',xy))};
   const hero={waist:p('body',P.waist),head:p('body',[913,319]),tip:p('weapon',P.tip),grip:p('weapon',P.grip),
@@ -60,8 +70,12 @@
    else{
     ctx.save();ctx.translate(l.heroX+h.slide*l.heroScale,l.ground);ctx.scale(l.heroScale,l.heroScale);
     if(only!=='enemy')H.drawCutout(ctx,h);ctx.restore();
-    ctx.save();ctx.translate(x,l.ground+q.float*scale);ctx.scale(scale,scale);
-    if(only!=='hero')E.drawCutout(ctx,e,{...q,bladeGhost:null,readyBladeGhost:null});ctx.restore();
+    ctx.save();ctx.translate(x,l.ground+(q.float||0)*scale);ctx.scale(l.enemyScale,l.enemyScale);
+    if(only!=='hero'){
+     if(knight)K.drawCutout(ctx,q);
+     else E.drawCutout(ctx,e,{...q,bladeGhost:null,readyBladeGhost:null});
+    }
+    ctx.restore();
    }
    ctx.restore();
   }

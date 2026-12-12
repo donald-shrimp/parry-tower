@@ -37,7 +37,8 @@ const bossCharts={
  ironwarden:[2,1,2],dirgekeeper:[3,1.5,1.5],timewarden:[1,2,1]
 };
 const charts={...bossCharts,rogue:[1.5,1.5,2],duelist:[2,1.5,1.5],slime:[4,4,4],
- wraith:[3,2,2],sentinel:[3,2,3],cantor:[3,1.5,2.5],clockwork:[2,1,3]};
+ wraith:[3,2,2],sentinel:[3,2,3],cantor:[3,1.5,2.5],clockwork:[2,1,3],
+ knight:[2,2,3],ember_slime:[4,2,2],molten_sentinel:[3,2,1.5]};
 test('roster selection follows each production score, including the 1.5 beat boundary',()=>{
  assert.deepEqual(S.ids,['guardian',...Object.keys(charts)]);
  assert.throws(()=>S.score({id:'unknown'}));
@@ -202,8 +203,71 @@ test('slime covers the gap with its body and bunches up against the shield',()=>
   close(distance(e.tip,M.map(e.layers.lobe,g.lobe.tip)),0);
  }
 });
+test('knight clears the helm with a rigid grip and keeps the near shield on the arm',()=>{
+ const k=require('../assets/character-knight-puppet').PIVOTS;
+ for(const result of results){
+  const s=S.score({id:'knight',sequence:'rapid',bpm:180,result});
+  const at=t=>M.sample(s,t,v,'B').enemy;
+  const ready=at(-155),pass=at(-33),hit=at(0);
+  assert.ok(ready.tip.x>ready.head.x+130 && pass.tip.y<pass.head.y-65);
+  assert.ok(hit.tip.y-pass.tip.y>160);
+  assert.ok(ready.arms[1].hand.y<hit.arms[1].hand.y-20);
+  for(let t=s.start;t<s.end;t+=4){
+   const e=at(t),[far,near]=e.arms,l=e.layers;
+   close(distance(M.map(l.swordUpper,k.swordElbow),l.weapon.at),0);
+   close(distance(M.map(l.weapon,k.grip),far.hand),0);
+   close(distance(M.map(l.weapon,k.tip),e.tip),0);
+   close(distance(M.map(l.body,k.shieldShoulder),near.start),0);
+   close(distance(M.map(l.shieldUpper,k.shieldElbow),M.map(l.shieldFore,k.shieldElbow)),0);
+   close(distance(M.map(l.shieldFore,k.shieldHand),M.map(l.shield,k.shieldHand)),0);
+   close(distance(M.map(l.body,l.plumeTail.pivot),l.plumeTail.at),0);
+   close(distance(e.feet[1],ready.feet[1]),0);
+   const a=M.sub(far.start,far.elbow),b=M.sub(far.hand,far.elbow);
+   assert.ok(a.x*b.y-a.y*b.x>0);
+  }
+ }
+});
+test('ember slime springs off the floor, hangs once and lands with the whole body',()=>{
+ const s=S.score({id:'ember_slime'}),k=S.keys(s,v,0,'B'),at=t=>M.sample(s,t,v,'B').enemy;
+ const high=at(-k.swing-k.hold),hit=at(0);
+ assert.ok(at(-k.lift).layers.body.sy<.6);
+ assert.ok(high.footLift>70 && high.waist.x-hit.waist.x>180);
+ close(high.footLift,at(-k.swing).footLift);
+ let last=0;
+ for(let t=-k.lift;t<-k.swing-k.hold;t+=4){
+  const e=at(t);
+  if(last>0)assert.ok(e.footLift>last);
+  last=e.footLift;
+ }
+ for(const dt of [-55,-33,-12,0]){
+  const e=at(dt);
+  assert.ok(e.footLift<last);
+  last=e.footLift;
+ }
+ for(const t of [-k.lift,0,k.finish])close(at(t).feet[0].y,M.Y);
+ assert.ok(hit.layers.body.sy>1.15 && hit.layers.lobe.sx<.6);
+ for(let t=s.start;t<s.end;t+=4){
+  const e=at(t);
+  for(const foot of e.feet)close(foot.y+e.footLift,M.Y);
+  close(distance(M.map(e.layers.body,E.specs.slime.lobe.pivot),e.grip),0);
+ }
+});
+test('molten sentinel raises the shield and shortens the last windup without flipping the arm',()=>{
+ const s=S.score({id:'molten_sentinel',sequence:'chart'}),hit=s.hits[3];
+ const at=t=>M.sample(s,t,v,'B').enemy;
+ assert.ok(S.keys(s,v,3,'B').short);
+ assert.ok(at(-155).layers.guard.angle>at(-900).layers.guard.angle+.4);
+ assert.ok(at(hit-95).tip.y>at(-95).tip.y+70);
+ assert.ok(at(hit-33).tip.y>at(hit).tip.y+40);
+ for(let t=s.start;t<s.end;t+=4){
+  const e=at(t),a=e.arms[0],b=M.sub(a.start,a.elbow),c=M.sub(a.hand,a.elbow);
+  assert.ok(b.x*c.y-b.y*c.x<0);
+  close(distance(M.map(e.layers.upper,E.specs.sentinel.arms[0].elbow),e.layers.weapon.at),0);
+  assert.ok(e.tip.y<=M.Y-7 && M.map(e.layers.guard,[221,967]).y<=M.Y-3);
+ }
+});
 test('each new attack keeps a passing pose and reverses its strike after the shield hold',()=>{
- for(const id of Object.keys(M.fighters))for(const result of ['just','parry']){
+ for(const id of Object.keys(charts).filter(id=>!bossCharts[id]))for(const result of ['just','parry']){
   for(const sequence of ['single','chart','rapid'])for(const bpm of [86,200]){
    const s=S.score({id,sequence,bpm,result});
    for(const [i,h] of s.hits.entries()){
@@ -266,7 +330,7 @@ test('horizontal travel translates the entire figure without changing the hit or
  for(const id of S.ids)for(const result of results){
   const options={id,result,sequence:'chart'},on=S.score(options),off=S.score({...options,slide:false});
   const distances={dirgekeeper:[55,33],timewarden:[72,45],rogue:[92,55],slime:[109,74],
-   wraith:[74,40],cantor:[84,44],clockwork:[71,42]}[id]||[0,0];
+   wraith:[74,40],cantor:[84,44],clockwork:[71,42],ember_slime:[116,69],molten_sentinel:[42,28]}[id]||[0,0];
   assert.deepEqual(on.hits,off.hits);
   const back=M.sample(off,off.start,v,'B').enemy.feet[1];
   for(const [index,hit] of on.hits.entries()){
@@ -278,7 +342,7 @@ test('horizontal travel translates the entire figure without changing the hit or
     assert.deepEqual(a.hero,b.hero);
     if(!added)assert.deepEqual(a.enemy,b.enemy);
     const dx=a.enemy.waist.x-b.enemy.waist.x;
-    if(back&&id!=='slime')close(distance(b.enemy.feet[1],back),0);
+    if(back&&on.enemy.kind!=='slime')close(distance(b.enemy.feet[1],back),0);
     const points=e=>[e.tip,e.head,e.grip,...e.feet];
     const before=points(b.enemy);
     for(const [i,p] of points(a.enemy).entries()){

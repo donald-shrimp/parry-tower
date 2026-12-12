@@ -2,9 +2,9 @@
 (function(root,factory){
  if(typeof module==='object'){
   require('./character-enemy-data');
-  module.exports=factory(require('./motion-score'),require('./character-enemy-puppet'),require('./character-hero-puppet'));
- }else root.MotionPoses=factory(root.MotionScore,root.ParryEnemyPuppet,root.ParryHeroPuppet);
-})(globalThis,function(S,E,H){
+  module.exports=factory(require('./motion-score'),require('./character-enemy-puppet'),require('./character-hero-puppet'),require('./character-knight-puppet'));
+ }else root.MotionPoses=factory(root.MotionScore,root.ParryEnemyPuppet,root.ParryHeroPuppet,root.ParryKnightPuppet);
+})(globalThis,function(S,E,H,K){
  'use strict';
  const {mix,clamp,smooth,track}=S;
  const pt=(x,y)=>({x,y}),add=(a,b)=>pt(a.x+b.x,a.y+b.y),sub=(a,b)=>pt(a.x-b.x,a.y-b.y);
@@ -209,7 +209,17 @@
  }
  // These originals have no dedicated contact drawing. Keep each painted
  // forearm, glove and blade rigid. Angles are offsets from the original PNG.
+ const kp=K.PIVOTS;
+ const knightRig={origin:K.ORIGIN,waist:kp.waist,face:[520,340],parts:{},
+  arms:[{upper:'swordUpper',fore:'weapon',shoulder:kp.swordShoulder,elbow:kp.swordElbow,hand:kp.grip,tip:kp.tip}]};
  const fighters={
+  knight:{scale:.176,stance:342,feet:[kp.frontFoot,kp.rearFoot],rig:knightRig,
+   // The far arm passes behind the helm. Keep all turns on the same arc.
+   keys:[[0,-.5,.23,.21],[.13,0,0,0],[.19,.12,.18,.055],[.34,-.91,-.45,.12],
+    [.57,-1.52,-1.34,0],[.79,-2.16,-2.24,-.16],[1,-2.61,0,-.28]]},
+  molten_sentinel:{scale:.152,stance:326,feet:[[479,1009],[1090,1009]],rig:E.specs.sentinel,
+   keys:[[0,-1.16,-.87,.36],[.13,0,0,0],[.19,-.52,-.25,.26],[.34,-.32,.06,.29],
+    [.57,.51,1.04,.22],[.79,1.22,2.13,.18],[1,1.54,0,.12]]},
   rogue:{scale:.142,feet:[[409,998],[1156,1047]],stance:306,shoulder:[668,315],
    // Stroke, sleeve, dagger, free arm. Pull the open hand beneath the thrust.
    keys:[[0,-.23,-.09,.14],[.13,0,0,0],[.19,-.14,.12,.08],[.34,.24,.21,-.32],
@@ -240,7 +250,7 @@
     [.57,-.52,-.1,.06,.93],[.79,-.31,-.12,.24,.53],[1,-.16,0,.36,0]]}
  };
  function fighterPose(id,c,lag,v,contact,vibration){
-  const g=E.specs[id],b=fighters[id],u=b.scale;
+  const b=fighters[id],g=b.rig||E.specs[id],u=b.scale;
   const [travel,drop,hip,spine,stroke,step,lift]=c.body;
   // Keep the same sword through impact and its reverse. Change lead only
   // when both hands are back in guard, or the next cut has begun.
@@ -302,6 +312,15 @@
    shield.at.y-=Math.max(0,map(shield,[221,967]).y-Y+4);
    shield.at.x+=stroke*10;
   }
+  if(id==='knight'){
+   // Carry all three near-side pieces on one shoulder. The crest stays
+   // anchored to the helmet even when the free end trails the turn.
+   const shield=part(map(body,kp.shieldShoulder),kp.shieldShoulder,lean+angles[2],u);
+   layers.shieldUpper=layers.shieldFore=layers.shield=shield;
+   bones.push({start:shield.at,elbow:map(shield,kp.shieldElbow),hand:map(shield,kp.shieldHand)});
+   const crest=[586,216];
+   layers.plumeTail=part(map(body,crest),crest,lean+drag*.62,u);
+  }
   if(g.gear)attach('gear',-angles[3]*1.64);
   const restFeet=(b.feet||[]).map(([x])=>pt(restHip.x+(x-g.waist[0])*u,Y));
   const feet=g.float?[]:[add(restFeet[0],pt(-step*v.step,-lift*8)),restFeet[1]];
@@ -311,14 +330,18 @@
  }
  // Carry the whole mass along the floor. Fold the lobe into the front
  // edge as the body surges, then bunch up vertically against the shield.
- function slimePose(c,v,contact){
+ function slimePose(c,v,contact,jumping){
   const g=E.specs.slime,b=fighters.slime,u=b.scale;
   const [travel,drop,,,stroke]=c.body;
   const heightAtHit=1.18,lengthAtHit=.52;
   const width=h=>1+(1-h)*.46,thickness=x=>1+(1-x)*(x<1?.16:.6);
-  const [height,stretch,turn]=track(stroke,[[0,.63,.53,.08],[.13,1,.86,0],[.19,.81,.72,-.09],
+  // Compress on the lift key, rise to the held apex, then dive as a mass.
+  const [height,stretch,turn]=track(stroke,jumping?
+   [[0,1.02,.46,-.4],[.13,1,.86,0],[.19,.55,.58,.12],[.34,.92,.54,-.55],
+    [.57,.83,.58,-.43],[.79,.97,.54,.16],[1,heightAtHit,lengthAtHit,0],[1.025,1.26,.46,0]]:
+   [[0,.63,.53,.08],[.13,1,.86,0],[.19,.81,.72,-.09],
    [.34,.83,.51,.13],[.57,.94,.53,.43],[.79,.82,.55,.56],[1,heightAtHit,lengthAtHit,0],[1.025,1.23,.49,0]]);
-  const sy=height-(drop-6*travel)*.002,sx=width(sy);
+  const sy=jumping?height:height-(drop-6*travel)*.002,sx=width(sy);
   const {pivot,tip}=g.lobe,vector=sub(pt(...tip),pt(...pivot));
   const dy=contact.y-Y-(pivot[1]-g.origin[1])*u*heightAtHit;
   const edge=pt(vector.x*lengthAtHit,vector.y*thickness(lengthAtHit));
@@ -327,13 +350,13 @@
   const x=contact.x+reach+(g.origin[0]-pivot[0])*u*width(heightAtHit);
   // Preserve clearance for the broad leading edge even at zero step.
   const advance=Math.max(52,38+v.step*v.transfer/100);
-  const root=pt(x+c.offsetX+(1-travel)*advance,Y);
+  const root=pt(x+c.offsetX+(1-travel)*advance,Y+(jumping?Math.min(0,drop):0));
   const body={...part(root,g.origin,0,u),sx,sy};
   const grip=map(body,pivot);
   const lobe={...part(grip,pivot,turn+smooth((stroke-.79)/.21)*endAngle,u),sx:stretch,sy:thickness(stretch)};
   const feet=b.feet.map(p=>map(body,p));
   return {layers:{body,lobe},waist:map(body,g.waist),head:map(body,g.face),feet,restFeet:feet,
-   grip,grips:[],arms:[],tip:map(lobe,tip),scale:u,footLift:0};
+   grip,grips:[],arms:[],tip:map(lobe,tip),scale:u,footLift:Y-root.y};
  }
  function sample(s,t,v,mode,fx=false){
   const c=S.channels(s,t,v,mode),lag=S.channels(s,t-64,v,mode);
@@ -341,7 +364,7 @@
   const anchor=heroPose([3,3,-.04,-.13,0,0],lag.hero,v,mode).contact;
   const r=c.age-s.delay;
   const vibrate=fx&&r>0&&r<95?.012*Math.sin(r*.48)*Math.sin(Math.PI*r/95):0;
-  const enemy=s.enemy.id==='slime'?slimePose(c,v,anchor)
+  const enemy=s.enemy.kind==='slime'?slimePose(c,v,anchor,s.enemy.id==='ember_slime')
    :fighters[s.enemy.id]?fighterPose(s.enemy.id,c,lag,v,anchor,vibrate)
    :bosses[s.enemy.id]?bossPose(s.enemy.id,c.body,lag.body,v,anchor,vibrate,c.offsetX)
    :mode==='B'?guardianKeys(c.body,lag.body,v,anchor,vibrate):guardianPose(c.body,lag.body,v,mode,anchor,c.paint,vibrate);

@@ -199,7 +199,7 @@
   tabs[tabs[mode].hidden?'B':mode].click();
   $('status').textContent='採用済みの原画を読み込み中…';
   try{
-   const [,h,e]=await Promise.all([ParryArtEdits.ready,ParryHeroPuppet.preload(),ParryEnemyPuppet.preload(s.enemy)]);
+   const [,h,e]=await Promise.all([ParryArtEdits.ready,ParryHeroPuppet.preload(),(ParryKnightPuppet.supports(s.enemy)?ParryKnightPuppet:ParryEnemyPuppet).preload(s.enemy)]);
    if(ticket!==loading)return;
    if(!h||!e)throw Error('画像の読み込みに失敗しました');
    ready=true;render();$('play').disabled=false;
