@@ -100,3 +100,33 @@ test('actual game loop preserves hit times and judgement with corrected input',a
   }
  }
 });
+
+test('live camera preserves desktop scale, stays fixed through attacks and places the flash on the shield',()=>{
+ const window={};
+ require('node:vm').runInNewContext(fs.readFileSync('assets/combat-motion.js','utf8'),{
+  window,MotionScore:S,MotionPoses:M,MotionPaint:{prepare(){}},ParryHeroPuppet:{skinReady:()=>true}
+ });
+ const camera=window.ParryCombatMotion;
+ for(const [viewport,width,height] of [[320,292,384],[390,362,468],[900,680,441],[1280,1126,575]]){
+  window.innerWidth=viewport;
+  const base=Math.min((width-10)/M.W,(height*.8-8)/M.Y);
+  for(const enemy of E.all){
+   const sample=now=>camera.frame({enemy,now,width,height,beat:500,attackAt:2000,span:2000,opening:true});
+   const {l,q}=sample(2000),spark=camera.clash(width,height,enemy);
+   if(viewport>760)close(l.scale,base);
+   else if(enemy.id==='knight')assert.ok(l.scale>base*1.10);
+   const center=M.between(q.hero.waist,q.enemy.waist,.5);
+   assert.ok(l.world(center).x>width/2+(center.x-M.W/2)*base,enemy.id);
+   close(l.world(q.enemy.tip).x,spark.x);close(l.world(q.hero.contact).y,spark.y);
+   close(l.world({x:M.X,y:M.Y}).y,height*.8);
+   for(const t of [200,1450,1800,1870,1910,1960,1980,1990,2000]){
+    const frame=sample(t);
+    close(frame.l.x,l.x);close(frame.l.scale,l.scale);
+    for(const actor of [frame.q.hero,frame.q.enemy]){
+     const p=l.world(actor.tip);
+     assert.ok(p.x>2&&p.x<width-2&&p.y>2&&p.y<height-2,enemy.id+' '+viewport+' '+t);
+    }
+   }
+  }
+ }
+});
