@@ -85,7 +85,10 @@ function makeHarness(seed={},devMode=false,artMode='',devSearch='?floor=21&enemy
   documentElement:{dataset:{parryDev:devMode?'true':'false'}},
   createElement(tag){if(tag==='canvas')return {getContext:()=>ctx};return {tag,children:[],value:'',label:'',textContent:'',appendChild(x){this.children.push(x)}}},
   getElementById(id){if(!el.has(id))throw new Error('Unknown DOM id: '+id);return el.get(id)},
-  addEventListener:(type,listener)=>{documentListeners[type]=listener},querySelectorAll:()=>[],hidden:false
+  addEventListener(type,listener){
+   const previous=documentListeners[type];
+   documentListeners[type]=previous?event=>{previous(event);listener(event);}:listener;
+  },querySelectorAll:()=>[],hidden:false
  };
  const context={
   window,document,localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>{if(failRunSave&&k==='parryTowerRun_v1')throw new Error('quota');storage.set(k,v)},removeItem:k=>storage.delete(k)},

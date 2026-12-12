@@ -9,7 +9,7 @@
 <!-- BEGIN GENERATED GAME STYLES -->
 <link rel="stylesheet" href="./assets/style.css?v=v1.2.0&r=3a23afc59c15">
 <link rel="stylesheet" href="./assets/menu-layout.css?v=v1.2.0&r=eb16e47c4be5">
-<link rel="stylesheet" href="./assets/pixel-theme.css?v=v1.2.0&r=ba1b35d8cdeb">
+<link rel="stylesheet" href="./assets/pixel-theme.css?v=v1.2.0&r=27c79128a2b3">
 <!-- END GENERATED GAME STYLES -->
 </head>
 <body>
@@ -29,7 +29,9 @@
       <div><div class="barhead"><span id="enemyBarName">敵</span><strong id="enemyHpText">—</strong></div><div class="progress"><i class="enemyfill" id="enemyHpFill" style="width:0%"></i></div></div>
      </div>
     </div>
-    <div class="practice-tools" id="practiceTools" hidden><span>稽古相手</span><select id="practiceEnemy" aria-label="遭遇済みの稽古相手を選択"></select></div><div class="arena" id="arena"><div id="tutorialGuide" class="tutorial-guide" hidden><strong id="tutorialTitle"></strong><span id="tutorialText"></span><button type="button" id="tutorialNext" hidden>次へ</button><button type="button" id="tutorialSkip">案内を終える</button></div><canvas id="gameCanvas" aria-label="パリィの塔の戦闘画面。短押しでパリィ、長押しでガード"></canvas>
+    <div class="practice-tools" id="practiceTools" hidden><span>稽古相手</span><select id="practiceEnemy" aria-label="遭遇済みの稽古相手を選択"></select></div><div class="arena" id="arena"><div id="tutorialGuide" class="tutorial-guide" hidden><strong id="tutorialTitle"></strong><span id="tutorialText" aria-live="polite"></span>
+      <div id="tutorialCount" class="tutorial-count" aria-hidden="true"><b>3</b><b>2</b><b>1</b><b id="tutorialBeatLabel">ガード</b></div>
+      <button type="button" id="tutorialNext" hidden>案内を閉じる</button><button type="button" id="tutorialSkip">案内を終える</button></div><canvas id="gameCanvas" aria-label="パリィの塔の戦闘画面。短押しでパリィ、長押しでガード"></canvas>
      <div class="cover" id="titleCover"><div class="modal"><p class="title-kicker">PARRY TOWER</p><h2 class="title-logo">パリィ<span class="title-no">の</span>塔</h2><div class="records" id="titleRecords"></div><div class="actionrow"><button class="primary" id="continueBtn" hidden>つづきから →</button><button class="primary" id="startBtn">塔に挑戦する →</button><button class="secondary" id="tutorialBtn">チュートリアル</button><button class="secondary" id="practiceBtn"><span class="menu-button-icon"><img class="pixel-icon" src="./assets/pixel-ui/icons/ui/book.png?v=v1.2.0" width="20" height="20" alt=""></span> 図鑑・稽古場</button><button class="secondary" id="upgradeOpenBtn"><span class="menu-button-icon"><img class="pixel-icon" src="./assets/pixel-ui/icons/ui/bag.png?v=v1.2.0" width="20" height="20" alt=""></span> ショップ</button></div></div></div>
      <section class="daily-starter" id="dailyStarter" aria-labelledby="dailyStarterHeading" hidden>
       <strong id="dailyStarterHeading">初期装備</strong><ul id="dailyStarterItems"></ul>
@@ -153,21 +155,37 @@
        <div id="upgradeList" class="upgrade-list"></div>
       </div></div>
      <div class="cover" id="settingsCover" hidden><div class="modal settings-modal">
-      <div class="upgrade-top"><h2>設定</h2><button type="button" class="secondary" id="settingsCloseBtn">閉じる</button></div>
+      <div class="upgrade-top"><h2 id="settingsHeading">設定</h2><button type="button" class="secondary" id="settingsCloseBtn">閉じる</button></div>
       <label class="settings-volume" for="bgmVolume">BGM <output id="bgmVolumeValue">100%</output><input id="bgmVolume" type="range" min="0" max="200" step="5" value="100"></label>
       <label class="settings-volume" for="sfxVolume">効果音 <output id="sfxVolumeValue">100%</output><input id="sfxVolume" type="range" min="0" max="200" step="5" value="100"></label>
       <div class="settings-switches"><button class="secondary" id="audioBtn" type="button" aria-label="音声の切り替え">♫ SOUND ON</button><label><input id="screenShake" type="checkbox" checked>画面の揺れ</label><label><input id="screenFlash" type="checkbox" checked>フラッシュ</label></div>
       <section class="timing-calibration"><h3>タイミング調整</h3>
+       <div id="tutorialSetup" hidden>
+        <p>音とタップのずれを測り、あなたのリズムにパリィの判定を合わせます。</p>
+        <p>「3・2・1・GO」は聞くだけ。<strong>次の音から</strong>、1拍ずつ16回タップしよう。</p>
+       </div>
        <label for="latencySlider" class="latency-title">入力補正 <strong id="latencyValue">+0ms</strong></label><input id="latencySlider" class="latency-slider" type="range" min="-180" max="180" step="5" value="0">
        <small class="latency-note">＋：遅めの入力 / −：早めの入力</small>
        <div class="calibration-pulse" id="calibrationPulse" aria-hidden="true">♫</div>
        <div class="actionrow"><button type="button" class="secondary" id="calibrationStart">おすすめ補正を測る</button><button type="button" class="primary" id="calibrationTap" disabled>拍に合わせてタップ</button></div>
+       <progress id="tutorialProgress" max="16" value="0" hidden aria-label="測定できたタップ数"></progress>
        <p id="calibrationStatus" role="status">3 → 2 → 1 → GO のあと、16回タップ。</p>
        <div class="actionrow"><button type="button" class="secondary" id="calibrationTry" hidden>候補で試す</button><button type="button" class="primary" id="calibrationApply" hidden>この補正を保存</button><button type="button" class="secondary" id="calibrationCancel" hidden>やめる</button></div>
+       <button type="button" class="secondary" id="tutorialNoOffset" hidden>調整せずにガードへ</button>
       </section>
       <p id="saveStatus" class="smallnote" role="status"></p>
      </div></div>
      <div class="cover" id="confirmCover" hidden><div class="modal" role="dialog" aria-modal="true" aria-labelledby="newRunHeading"><h2 id="newRunHeading">新しく挑戦する？</h2><p id="newRunMessage">今の中断データを置き換え、1Fから始めます。</p><div class="actionrow"><button type="button" class="primary" id="newRunConfirm">新しく始める</button><button type="button" class="secondary" id="newRunCancel">戻る</button></div></div></div>
+     <div class="cover" id="tutorialTimingCover" hidden>
+      <div class="modal timing-lesson" role="dialog" aria-modal="true" aria-labelledby="timingLessonTitle">
+       <div class="modal-kicker">ガード成功！</div>
+       <h2 id="timingLessonTitle">いつ押す？</h2>
+       <p>スライムが縮んだら、まだ待とう。<br>狙うのは、さっき<strong>盾に当たった瞬間</strong>。</p>
+       <div class="tutorial-count" data-beat="4"><b>3</b><b>2</b><b>1</b><b>タップ</b></div>
+       <p>指を離して「3・2・1」。<strong>次の拍</strong>に1回タップ！<br>指が画面に触れた瞬間で決まるよ。</p>
+       <button type="button" class="primary" id="tutorialPractice">パリィを練習する</button>
+      </div>
+     </div>
      <div class="cover" id="pauseCover" hidden><div class="modal pause-modal" role="dialog" aria-modal="true" aria-labelledby="pauseHeading">
       <div class="modal-symbol modal-kicker">PAUSED</div><h2 id="pauseHeading">一時停止</h2>
       <div class="pause-content">
@@ -243,7 +261,7 @@
 <script src="./assets/motion-poses.js?v=v1.2.0&r=f6e06b5bd393" defer></script>
 <script src="./assets/motion-paint.js?v=v1.2.0&r=1db3538fedb6" defer></script>
 <script src="./assets/combat-motion.js?v=v1.2.0&r=c9a14fa1ad69" defer></script>
-<script src="./assets/game.js?v=v1.2.0&r=f25c8b187a28" defer></script>
+<script src="./assets/game.js?v=v1.2.0&r=cbd9e5ba6bc1" defer></script>
 <!-- END GENERATED GAME SCRIPTS -->
 </body>
 </html>

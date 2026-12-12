@@ -174,18 +174,27 @@ const audio=window.ParryAudioSession.create({
 });
 const {score,stopScore,scheduleScore,effectDestination,steelDestination}=audio;
 applyAudioPreferences();
-let latencyOffset=0;try{
+// A saved zero is also a completed calibration. Never infer setup state from its magnitude.
+let latencyOffset=0,offsetConfigured=false;
+try{
  const currentResult=saves.readText(OFFSET_KEY);
  if(!currentResult.ok)throw currentResult.error;
  const legacyResult=saves.readText(LEGACY_OFFSET_KEY);
  if(!legacyResult.ok)throw legacyResult.error;
  const current=currentResult.value,legacy=legacyResult.value;
- if(current!==null&&Number.isFinite(Number(current)))latencyOffset=clamp(Number(current),-180,180);
- else if(legacy!==null&&Number.isFinite(Number(legacy)))latencyOffset=clamp(Number(legacy)-PARRY_STARTUP,-180,180);
+ const valid=value=>value!=null&&String(value).trim()!==''&&Number.isFinite(Number(value));
+ offsetConfigured=valid(current)||valid(legacy);
+ if(valid(current))latencyOffset=clamp(Number(current),-180,180);
+ else if(valid(legacy))latencyOffset=clamp(Number(legacy)-PARRY_STARTUP,-180,180);
  // Preserve saved input centers: presentation changes do not require another offset conversion.
 }catch(e){}
 $('latencySlider').value=latencyOffset;$('latencyValue').textContent=(latencyOffset>=0?'+':'')+latencyOffset+'ms';
-$('latencySlider').addEventListener('input',e=>{latencyOffset=Number(e.target.value);$('latencyValue').textContent=(latencyOffset>=0?'+':'')+latencyOffset+'ms';saves.writeText(OFFSET_KEY,latencyOffset); });
+function setInputOffset(value){
+ latencyOffset=value;offsetConfigured=true;
+ $('latencySlider').value=String(value);$('latencyValue').textContent=(value>=0?'+':'')+value+'ms';
+ return saves.writeText(OFFSET_KEY,value).ok;
+}
+$('latencySlider').addEventListener('input',e=>setInputOffset(Number(e.target.value)));
 function playMusicStep(ac,step,at){
  if(!audioEnabled)return;
  MUSIC?.playStep(ac,{
@@ -352,6 +361,7 @@ function setMode(mode){
   renderBuild();
  }
  if(hasRun)syncHUD();
+ $('tutorialTimingCover').hidden=true;
  const covers={settings:'settings',confirm:'confirm',title:'title',modeSelect:'modeSelect',dailyResult:'dailyResult',reward:'reward',relic:'relic',route:'route',room:'room',routeSkill:'routeSkill',gameover:'death',pause:'pause',codex:'codex',upgrade:'upgrade'};
  for(const name of Object.values(covers))$(name+'Cover').hidden=name!==covers[mode];
  $('pauseBtn').hidden=!hasRun;
@@ -687,6 +697,22 @@ function createGameController(){
  }
  function confirmStart(){
   if(!pendingStart)return;
+  // Preserve the old run until the player actually enters the tutorial.
+  if(pendingStart.tutorial&&!offsetConfigured){
+   pauseAt=performance.now();
+   configureTutorialSetup(true);
+   setMode('settings');
+   $('calibrationStart').focus();
+   return;
+  }
+  beginPendingRun();
+ }
+ function finishTutorialSetup(){
+  if(!pendingStart?.tutorial||game.mode!=='settings')return;
+  cancelCalibration();configureTutorialSetup(false);
+  beginPendingRun();
+ }
+ function beginPendingRun(){
   const {tutorial,daily,ascension}=pendingStart;pendingStart=null;
   if(daily&&daily.day!==Daily.dayAt()){openModeSelect();return;}
   removeCheckpoint(!!daily);start(false,null,{tutorial,skinEffects:true,daily,ascension});
@@ -738,6 +764,7 @@ function createGameController(){
  }
  function closeSettings(){
   cancelCalibration();
+  if(pendingStart?.tutorial){configureTutorialSetup(false);cancelStart();return;}
   setMode(settingsReturn);
   if(settingsReturn==='title')syncContinue();
  }
@@ -842,7 +869,7 @@ function createGameController(){
  }
  return Object.freeze({
   openModeSelect,closeModeSelect,changeOath,requestMain,requestStart,confirmStart,cancelStart,requestDaily,retryDaily,restoreCheckpoint,
-  openSettings,closeSettings,title,start,startPractice,pauseForClock,togglePause,
+  openSettings,closeSettings,finishTutorialSetup,title,start,startPractice,pauseForClock,togglePause,
   pausedAt:()=>pauseAt
  });
 }
@@ -881,7 +908,17 @@ function syncSettingsSaveStatus(){
  // Keep this read after the controls render; Dev and save failure skip it entirely.
  $('saveStatus').textContent=DEV_MODE?'Devの変更は保存しません。':saveFailed?'このブラウザに保存できません。':readCheckpoint()?'中断データをこのブラウザに保存しています。':'進行はこのブラウザに自動保存します。';
 }
+function configureTutorialSetup(active){
+ $('settingsCover').dataset.tutorial=String(active);
+ $('settingsHeading').textContent=active?'拍の自動調整':'設定';
+ $('settingsCloseBtn').textContent=active?'戻る':'閉じる';
+ $('tutorialSetup').hidden=$('tutorialNoOffset').hidden=!active;
+ $('calibrationStart').textContent=active?'音を鳴らして始める':'おすすめ補正を測る';
+ $('calibrationApply').textContent=active?(DEV_MODE?'適用してガードへ':'保存してガードへ'):'この補正を保存';
+ $('calibrationStatus').textContent=active?'あとから「設定」でも調整できます。':'3 → 2 → 1 → GO のあと、16回タップ。';
+}
 function cancelCalibration(){
+ $('tutorialProgress').hidden=true;$('tutorialProgress').value=0;
  for(const node of calibrationNodes)try{node.stop()}catch(e){}calibrationNodes=[];calibration=null;
  $('calibrationTap').disabled=true;$('calibrationStart').disabled=false;
  for(const id of ['calibrationTry','calibrationApply','calibrationCancel'])$(id).hidden=true;
@@ -895,8 +932,15 @@ function calibrationTone(at,frequency=880){
 }
 function startCalibration(){
  cancelCalibration();
- if(!audioEnabled||preferences.sfx===0){$('calibrationStatus').textContent='効果音の音量を上げて、SOUND ONで測ってください。';return}
+ const guided=$('settingsCover').dataset.tutorial==='true';
+ if(!audioEnabled||preferences.sfx===0){
+  $('calibrationStatus').textContent=guided?'音がオフです。「戻る」から設定で音を有効にするか、調整せずに進めます。':'効果音の音量を上げて、SOUND ONで測ってください。';return;
+ }
  if(!audio.prepareScore()){$('calibrationStatus').textContent='音を再生できません。もう一度お試しください。';return}
+ if(guided){
+  $('tutorialProgress').hidden=false;
+  $('calibrationStart').textContent='もう一度測る';
+ }
  audioClock.reset();const start=audio.context.currentTime+1;
  calibration={kind:'measure',start,targets:Array.from({length:CALIBRATION_COUNT_IN+CALIBRATION_SAMPLES},(_,i)=>start+i*.5),used:new Set(),errors:[],result:null};
  for(const [i,t]of calibration.targets.entries())calibrationTone(t,i%4===0?1046:784);
@@ -915,7 +959,7 @@ function calibrationTap(){
   const delta=error-c.result.candidate,kind=Math.abs(delta)<=getPerfectWindow()?'just':Math.abs(delta)<=getParryWindow()?'parry':'guard';
   $('calibrationStatus').textContent=(kind==='just'?'JUST!':kind==='parry'?'PARRY!':delta<0?'早め':'遅め')+' · '+Math.abs(Math.round(delta))+'ms（候補での試し打ち）';
   if(kind!=='guard')window.ParryCombatSfx?.play(audio.context,kind,audio.context.currentTime,steelDestination());
- }else{c.errors.push(error);$('calibrationStatus').textContent=c.errors.length+' / '+CALIBRATION_SAMPLES+' 回測定';}
+ }else{c.errors.push(error);$('tutorialProgress').value=c.errors.length;$('calibrationStatus').textContent=c.errors.length+' / '+CALIBRATION_SAMPLES+' 回測定';}
 }
 function updateCalibration(){
  if(!calibration||game.mode!=='settings'||!audio.context)return;
@@ -932,6 +976,15 @@ function updateCalibration(){
   c.kind='result';c.result=PREF.recommend(c.errors);$('calibrationTap').disabled=true;$('calibrationStart').disabled=false;
   $('calibrationStatus').textContent=c.result?'おすすめ '+(c.result.candidate>=0?'+':'')+c.result.candidate+'ms · '+c.result.count+'回の入力から測定'+(c.result.clamped?'（調整範囲の上限・下限に合わせています）':''):'入力が少ないか、ばらつきが大きいため測れませんでした。もう一度試してください。';
   $('calibrationTry').hidden=!c.result;$('calibrationApply').hidden=!c.result;
+  if($('settingsCover').dataset.tutorial==='true'){
+   $('tutorialProgress').hidden=true;$('calibrationCancel').hidden=true;
+   if(c.result){
+    const ms=c.result.candidate;
+    const adjustment=ms?Math.abs(ms)+'ms'+(ms>0?'遅く':'早く')+'します。':'そのままにします。';
+    $('calibrationStatus').textContent=c.result.count+'回のタップを測定。判定のタイミングを'+adjustment;
+   }
+   $(c.result?'calibrationApply':'calibrationStart').focus();
+  }
  }else if(c.kind==='try'&&audio.context.currentTime>c.start+3.6){c.kind='result';$('calibrationStart').disabled=false;$('calibrationTap').disabled=true;}
 }
 function tryCalibration(){
@@ -944,19 +997,60 @@ function tryCalibration(){
  $('calibrationStatus').textContent='候補の補正で拍に合わせて試し打ち。保存するまで今の補正は変わりません。';$('calibrationTap').focus?.();
  $('calibrationTry').hidden=false;$('calibrationApply').hidden=false;$('calibrationCancel').hidden=false;
 }
-function syncTutorial(){
- const active=!!game.tutorial&&game.floor===1&&['combat','loading','pause'].includes(game.mode);
- $('tutorialGuide').hidden=!active;if(!active)return;
- const step=game.tutorialStep||0;
- const rows=[['まずはガード','画面を押したまま、敵の攻撃を盾で受けよう。'],['次はパリィ','敵が来る拍に合わせて短く押す。盾を戻してから、もう一度。'],['ぴったりならジャスト！','光と音が変わったら大成功。ジャストは必須ではないよ。倒したら2Fへ！']];
- $('tutorialTitle').textContent=rows[Math.min(2,step)][0];$('tutorialText').textContent=rows[Math.min(2,step)][1];$('tutorialNext').hidden=step!==2||game.tutorialFinishing;
+// A short delay lets the guard land before the reading break. Never persist a wall-clock deadline.
+let tutorialLessonAt=null;
+function syncTutorial(hint=''){
+ const active=game.tutorial&&!game.tutorialFinishing&&game.floor===1&&game.mode==='combat';
+ $('tutorialGuide').hidden=!active;
+ if(!active){tutorialLessonAt=null;return;}
+ const step=game.tutorialStep;
+ const rows=[
+  ['① ガード','今から戦闘画面を長押し。敵が盾に当たるまで離さないで。'],
+  ['② パリィ','3・2・1の次の拍で、戦闘画面を1回タップ！'],
+  ['パリィ成功！','あとは自由に戦おう。ぴったり押せたらジャスト！ 敵を倒して2Fへ。']
+ ];
+ $('tutorialTitle').textContent=tutorialLessonAt!==null?'ガード成功！':rows[step][0];
+ $('tutorialText').textContent=hint||rows[step][1];
+ $('tutorialBeatLabel').textContent=step?'タップ':'ガード';
+ $('tutorialCount').hidden=step===2||tutorialLessonAt!==null;
+ $('tutorialNext').hidden=step!==2;
+ $('tutorialSkip').hidden=step===2;
 }
-function tutorialResult(kind){
+function tutorialResult(kind,effectAt){
  if(!game.tutorial||game.floor!==1)return;
- if(!game.tutorialStep&&kind==='guard')game.tutorialStep=1;
- else if(game.tutorialStep===1&&['just','parry'].includes(kind))game.tutorialStep=2;
- else if(game.tutorialStep>=2&&['just','parry'].includes(kind))game.tutorialFinishing=true;
- syncTutorial();
+ const parried=kind==='just'||kind==='parry';
+ let hint='';
+ if(game.tutorialStep===0){
+  if(kind==='guard'){
+   game.tutorialStep=1;tutorialLessonAt=effectAt+450;
+   hint='指を離そう。';
+  }else if(parried)hint='今のはパリィ！ 今度は早めに押して、そのまま長押ししよう。';
+ }else if(game.tutorialStep===1){
+  if(parried)game.tutorialStep=2;
+  else if(kind==='guard')hint='盾を下ろそう。指を離して、次は当たる拍で短くタップ。';
+  else if(game.lastAttemptDelta<0)hint='少し早いよ。敵が盾に当たる拍まで待とう。';
+ }else if(parried)game.tutorialFinishing=true;
+ syncTutorial(hint);
+}
+function updateTutorial(now){
+ if(game.mode!=='combat'||!game.tutorial||game.tutorialStep===2)return;
+ if(tutorialLessonAt!==null){
+  if(now<tutorialLessonAt)return;
+  checkpoint();
+  // Use the ordinary pause/resume path to restart on a fresh four-beat count.
+  togglePause();
+  $('pauseCover').hidden=true;$('tutorialTimingCover').hidden=false;
+  $('settingsBtn').disabled=true;$('pauseBtn').disabled=true;
+  $('tutorialPractice').focus();
+  return;
+ }
+ // Guard follows physical contact. A tap follows the player's calibrated input target.
+ const tap=game.tutorialStep===1,beat=score.beat*1000;
+ const until=(tap?inputTargetAt():game.attackAt)-now;
+ const previous=tap?game.lastInputTargetAt:game.lastImpactAt;
+ const count=$('tutorialCount');
+ const index=now-previous<180&&now>=previous?4:clamp(4-Math.ceil(until/beat),0,4);
+ if(count.dataset.beat!==String(index))count.dataset.beat=String(index);
 }
 // The 4F/8F rooms replace ordinary combat on each ten-floor route cycle.
 function enterFloor(at=performance.now()){
@@ -1530,7 +1624,7 @@ function trialStrike(kind,e){
 }
 // Resolve each phase synchronously; every damaging follow-up can end combat immediately.
 function strikeResult(kind,at,effectAt=at){
- tutorialResult(kind);
+ tutorialResult(kind,effectAt);
  const e=game.enemy;
  if(!e||game.mode!=='combat')return;
  presentStrikeResult(kind,at,effectAt,e);
@@ -2099,6 +2193,7 @@ function tap(releasedEnough=true){
  // 衝突後に押しても次の攻撃の『早すぎ』にならない。直前の攻撃への遅れとして扱う。
  if(game.lastStrikeKind==='miss'&&t-game.lastImpactAt>=0&&t-game.lastImpactAt<220&&!game.lateReported&&Math.abs(t-inputTargetAt())>getParryWindow()){
   game.lateReported=true;
+  if(game.tutorial&&game.tutorialStep===1)syncTutorial('少し遅いよ。「3・2・1」のリズムで、次の拍にタップしよう。');
   feedback('遅い '+Math.round(t-game.lastInputTargetAt)+'ms','#f7ca8e');
   return;
  }
@@ -2875,6 +2970,7 @@ function frame(now){
  if(DEV_MODE&&devMusicAudition)scheduleScore();
  if(($('deathCover').inert||$('dailyResultCover').inert)&&now>=game.deathInputUnlockAt)syncDeathInputLock(now);
  if(!['settings','pause','title','modeSelect','reward','gameover','upgrade'].includes(mode))update(now,dt);
+ if(game.tutorial)updateTutorial(now);
  drawScreen(['settings','pause'].includes(game.mode)?gameController.pausedAt():now);
  updateCalibration();syncBeatMeter(now);
  if(['combat','phase','victory'].includes(game.mode))syncHUD();
@@ -2952,7 +3048,14 @@ $('calibrationTap').addEventListener('pointerdown',e=>{if(e.button!==undefined&&
 $('calibrationTap').addEventListener('click',e=>{if(!e?.detail)calibrationTap()});
 $('calibrationCancel').addEventListener('click',()=>{cancelCalibration();$('calibrationStatus').textContent='元の補正を保っています。';});
 $('calibrationTry').addEventListener('click',tryCalibration);
-$('calibrationApply').addEventListener('click',()=>{if(!calibration?.result)return;latencyOffset=calibration.result.candidate;$('latencySlider').value=String(latencyOffset);$('latencyValue').textContent=(latencyOffset>=0?'+':'')+latencyOffset+'ms';saves.writeText(OFFSET_KEY,latencyOffset);cancelCalibration();$('calibrationStatus').textContent='補正を保存しました。';});
+$('calibrationApply').addEventListener('click',()=>{
+ if(!calibration?.result)return;
+ const saved=setInputOffset(calibration.result.candidate);
+ if($('settingsCover').dataset.tutorial==='true'){gameController.finishTutorialSetup();return;}
+ cancelCalibration();$('calibrationStatus').textContent=saved?'補正を保存しました。':'保存できないため、今回はこの補正を使います。';
+});
+$('tutorialNoOffset').addEventListener('click',gameController.finishTutorialSetup);
+$('tutorialPractice').addEventListener('click',()=>{if(!$('tutorialTimingCover').hidden)togglePause();});
 $('startBtn').addEventListener('click',openModeSelect);
 $('modeBackBtn').addEventListener('click',closeModeSelect);
 $('oathDown').addEventListener('click',()=>changeOath(-1));
