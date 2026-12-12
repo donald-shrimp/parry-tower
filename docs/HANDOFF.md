@@ -1,3 +1,11 @@
+# 2026-12-12　戦闘モーション研究所（採用判断待ち）
+
+`codex/motion-lab` の [ドラフトPR #50](https://github.com/donald-shrimp/parry-tower/pull/50) で開発中。[研究所](../motion-lab.html)で鐘楼の守護者はA〜D、ほか6体は現行AとキーポーズBを選べる。本編・判定・保存・工房・採用済み原画は無変更。統合と公開は未承認。
+
+次は[前版と今回のB比較動画](motion/charge.mp4)で4体の突進を評価してもらう。最初の[残響スライム](motion/slime-charge.png)は胴の移動を44pxから188pxへ伸ばし、盾にぶつかる瞬間に突起を畳んで上へ膨らませる。影の暗殺者、弔鐘の司祭、時の監視者も水平移動を強めた。「B 前後スライド」で追加移動を切り替えられる。[制作方針と計測](MOTION_GUIDE.md) ・ [研究記録](MOTION_RENEWAL_RESEARCH.md)。
+
+Node 589件、生成一致。Chromeで4体の原譜全16着弾の盾との重なり、全員のAと変更対象外の動きの前版との1,536枚一致、320・390・1280px幅、等速とスロー、動画の再生を確認。スマホ実機は未検証。守護者C・Dの腕の折り返しは比較用に残している。
+
 # v1.2.0 本日の試練と誓約
 
 2026-12-10。デイリーラン・誓約1・新スキル11種をv1.2.0として本番公開済み。配信コミット `f77c3a7ac6b50389d68a63f3e6d1d404cc0aa1d6`、タグ `v1.2.0`。[本番](https://donald-shrimp.github.io/parry-tower/)、[変更内容](./V120.md)、[PR #49](https://github.com/donald-shrimp/parry-tower/pull/49)。

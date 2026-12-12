@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:,">
+<title>モーション研究所 | パリィの塔</title>
+<link rel="stylesheet" href="assets/motion-lab.css">
+</head>
+<body>
+<header>
+ <svg viewBox="0 0 32 36" width="34" height="38" aria-hidden="true" fill="currentColor"><path fill-rule="evenodd" d="M4 1h6v5h4V1h5v5h4V1h6v10h-3v17h3v5H4v-5h3V11H4zm9 15v12h7V16l-3-4h-1z"/></svg>
+ <div><small>PARRY TOWER　/　MOTION LAB</small><h1>モーション研究所</h1></div>
+ <a href="art-studio.html" target="_blank" rel="noopener">キャラクター工房 ↗</a>
+</header>
+<main>
+<section class="player">
+ <div class="bar">
+  <h2><select id="enemy" aria-label="対戦相手"></select> <span>×</span> 主人公</h2>
+  <div class="buttons">
+   <span id="slideOption" hidden><label><input type="checkbox" id="slide" checked>B 前後スライド</label></span>
+   <nav id="modes" aria-label="表示方式"></nav>
+  </div>
+ </div>
+ <div id="stage"></div>
+ <div class="deck">
+  <div class="bar">
+   <div class="buttons">
+    <button id="prev" aria-label="1コマ戻す" title="1コマ戻す (←)">◀Ⅰ</button>
+    <button id="play" class="primary" disabled>▶ 再生</button>
+    <button id="next" aria-label="1コマ進む" title="1コマ進む (→)">Ⅰ▶</button>
+    <select id="speed" aria-label="再生速度"><option>0.1×</option><option>0.25×</option><option>0.5×</option><option selected>1×</option><option>2×</option></select>
+    <label><input type="checkbox" id="loop" checked>ループ</label>
+   </div>
+   <div class="buttons"><output id="time"></output><button id="hit">着弾へ</button></div>
+  </div>
+  <div class="rail"><div id="ticks"></div><input type="range" id="seek" step="any" aria-label="再生位置"></div>
+  <div class="buttons" id="keys"></div>
+  <p id="status" role="status">採用済みの原画を読み込み中…</p>
+ </div>
+</section>
+<aside>
+ <section><h2>再生条件 <output id="bpmOut"></output></h2>
+  <div class="pair">
+   <label>攻撃<select id="sequence"><option value="single">単発</option><option value="chart">原譜 4撃</option><option value="rapid">1拍 × 3撃</option></select></label>
+   <label>結果<select id="result"><option value="just">ジャスト</option><option value="parry">パリィ</option><option value="guard">ガード</option><option value="miss">被弾</option></select></label>
+   <label>基準 BPM<input type="number" id="bpm" min="72" max="200" value="136"></label>
+   <label>入力補正 (ms)<input type="number" id="offset" min="-180" max="180" value="0"></label>
+   <label>時空補正<select id="space"><option value="0">なし</option><option value="-12">−12 BPM</option><option value="12">＋12 BPM</option></select></label>
+   <label>速度低下 Lv<input id="tempo" type="number" min="0" max="6" value="0"></label>
+  </div>
+  <div class="checks"><label><input id="elite" type="checkbox">精鋭 ＋6</label><label><input id="click" type="checkbox">予告・着弾音</label></div>
+ </section>
+ <section><h2>演出</h2><div class="checks" id="effects"></div></section>
+ <details open><summary>解析表示</summary><div id="debug" class="checks"></div><p>水色は主人公、金色は敵。重心は推定値です。接触点は盾を○、剣先を＋で示します。</p></details>
+ <details><summary id="tuneTitle">モーション調整　B〜D</summary>
+  <div id="sliders"></div>
+  <div class="buttons"><button id="save">JSON 保存</button><button id="load">読込</button><button id="reset">初期値</button></div>
+  <input hidden id="file" type="file" accept=".json,application/json">
+  <p id="feedback" role="status">調整はこのページ内だけに適用します。</p>
+ </details>
+ <p>Space で再生・一時停止　/　← → で 1/60 秒ずつ移動。比較時のキーポーズは B 基準です。</p>
+</aside>
+</main>
+<script src="assets/encounters.js"></script>
+<script src="assets/combat-art.js"></script>
+<script src="assets/character-art-defaults.js"></script>
+<script src="assets/character-edit.js"></script>
+<script src="assets/character-style.js"></script>
+<script src="assets/character-hero-puppet.js"></script>
+<script src="assets/character-enemy-data.js"></script>
+<script src="assets/character-enemy-puppet.js"></script>
+<script src="assets/character-knight-puppet.js"></script>
+<script src="assets/player-settings.js"></script>
+<script src="assets/progression.js"></script>
+<script src="assets/combat-math.js"></script>
+<script src="assets/motion-score.js"></script>
+<script src="assets/motion-poses.js"></script>
+<script src="assets/motion-baseline.js"></script>
+<script src="assets/motion-paint.js"></script>
+<script src="assets/motion-lab.js"></script>
+</body></html>

@@ -1,0 +1,470 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
+const S=require('../assets/motion-score'),M=require('../assets/motion-poses');
+const E=require('../assets/character-enemy-puppet'),H=require('../assets/character-hero-puppet');
+const {makeHarness}=require('./helpers/game-harness');
+const modes=['B','C','D'],results=['just','parry','guard','miss'],v=S.defaults;
+const distance=(a,b)=>M.len(M.sub(a,b));
+function close(a,b,epsilon=1e-6){assert.ok(Math.abs(a-b)<epsilon,`${a} vs ${b}`);}
+
+test('actual guardian judgement, target and hit grid agree with lab scenarios',()=>{
+ for(const elite of [false,true])for(const tempo of [0,6])for(const result of results){
+  const g=makeHarness({},true);
+  const offset=elite?70:0;
+  g.dev().launch(5,'guardian:'+(elite?'elite':'normal'),true,'normal',false,tempo,'onehalf',offset);
+  const s=S.score({sequence:'chart',elite,tempo,result,offset}),start=g.state().attackAt;
+  for(const [i,hit] of s.hits.entries()){
+   const at=g.state().attackAt,timing=g.bloodTest().timingInfo();
+   close(at-start,hit);close(timing.target-at,offset);close(timing.windupLead,1.5*s.beat);
+   assert.equal(timing.parryWindow,31);
+   assert.equal(timing.windup,!S.keys(s,v,i,'C').short);
+   if(result==='guard'){g.clock(at-150);g.hold();}
+   if(['parry','just'].includes(result)){g.clock(at+s.input);g.parry();}
+   for(const mode of modes){
+    const q=M.sample(s,hit,v,mode);
+    assert.equal(q.kind,s.delay?'contact':result);
+    close(distance(q.enemy.tip,q.hero.contact),0);
+    assert.equal(M.sample(s,hit+s.delay+.001,v,mode).kind,result);
+   }
+   g.frame(at+s.delay+.01);
+   if(result==='guard')g.release();
+   assert.equal(g.state().lastStrikeKind,result);
+  }
+ }
+});
+
+const bossCharts={
+ ironwarden:[2,1,2],dirgekeeper:[3,1.5,1.5],timewarden:[1,2,1]
+};
+const charts={...bossCharts,rogue:[1.5,1.5,2],duelist:[2,1.5,1.5],slime:[4,4,4]};
+test('roster selection follows each production score, including the 1.5 beat boundary',()=>{
+ assert.deepEqual(S.ids,['guardian',...Object.keys(charts)]);
+ assert.throws(()=>S.score({id:'unknown'}));
+ for(const [id,gaps] of Object.entries(charts))for(const result of results){
+  const g=makeHarness({},true);
+  g.dev().launch(5,id+':normal',true,'normal',false,0,'onehalf',0);
+  const s=S.score({id,result,sequence:'chart'}),start=g.state().attackAt;
+  assert.equal(s.enemy.id,id);
+  for(const [i,hit] of s.hits.entries()){
+   const at=g.state().attackAt;
+   close(at-start,hit);
+   const key=S.keys(s,v,i,'B');
+   assert.equal(key.short,!g.bloodTest().timingInfo().windup);
+   if(i)close(hit-s.hits[i-1],s.beat*gaps[i-1]);
+   if(result==='guard'){g.clock(at-150);g.hold();}
+   if(['just','parry'].includes(result)){g.clock(at+s.input);g.parry();}
+   const q=M.sample(s,hit,v,'B');
+   close(distance(q.hero.contact,q.enemy.tip),0);
+   g.frame(at+s.delay+.01);
+   if(result==='guard')g.release();
+   assert.equal(g.state().lastStrikeKind,result);
+  }
+ }
+ for(let bpm=72;bpm<=200;bpm++){
+  const s=S.score({id:'dirgekeeper',bpm,sequence:'chart'});
+  for(const i of [2,3]){
+   assert.ok(S.keys(s,v,i,'B').short);
+   assert.ok(!S.timing(s,s.hits[i]-10).windup);
+  }
+ }
+});
+test('the same painted forearm connects elbow, fist and tip without reversing the elbow bend',()=>{
+ for(const id of ['rogue','duelist'])for(const result of results){
+  const s=S.score({id,result,sequence:'chart'}),g=E.specs[id];
+  for(let t=s.start;t<s.end;t+=4){
+   const e=M.sample(s,t,v,'B').enemy;
+   for(const [i,a] of g.arms.entries()){
+    const bone=e.arms[i],upper=e.layers[a.upper],fore=e.layers[a.fore];
+    close(distance(M.map(upper,a.elbow),fore.at),0);
+    close(distance(M.map(fore,a.hand),e.grips[i]),0);
+    close(distance(M.map(fore,a.tip),bone.tip),0);
+    const x=M.dir(M.sub(bone.start,bone.elbow)),y=M.dir(M.sub(bone.hand,bone.elbow));
+    const angle=Math.atan2(Math.sin(x-y),Math.cos(x-y))*(i?-1:1);
+    assert.ok(angle>.35&&angle<Math.PI-.05,id+' elbow '+i+' at '+t);
+   }
+  }
+ }
+});
+test('alternating blades pass through one shared guard and never draw a trail across hands',()=>{
+ const s=S.score({id:'duelist',sequence:'rapid',bpm:200});
+ for(const [i,h] of s.hits.entries()){
+  const k=S.keys(s,v,i,'B'),at=t=>M.sample(s,t+h,v,'B').enemy;
+  for(const t of [-33,-12,0,k.recoil])assert.equal(at(t).active,i%2);
+  if(i===2)continue;
+  const before=at(k.finish-.001),after=at(k.finish+.001);
+  for(let arm=0;arm<2;arm++)close(distance(before.arms[arm].tip,after.arms[arm].tip),0,.01);
+  for(const f of M.trace(s,h+k.finish+10,v,'B')){
+   const blade=M.sample(s,f.time,v,'B').enemy.arms[(i+1)%2];
+   close(distance(f.enemy.tip,blade.tip),0);close(distance(f.enemy.hand,blade.hand),0);
+  }
+ }
+});
+test('slime covers the gap with its body and bunches up against the shield',()=>{
+ const s=S.score({id:'slime'}),g=E.specs.slime,at=t=>M.sample(s,t,v,'B').enemy;
+ const loaded=at(-150),hit=at(0);
+ assert.ok(loaded.layers.body.sy<.65&&at(-12).layers.body.sy<.9&&hit.layers.body.sy>1.15);
+ assert.ok(hit.layers.lobe.sx<.6);
+ // The centre travels at least as far as the leading edge. The final
+ // drawing must not bridge a stationary body to the shield with a long tip.
+ const travel=loaded.waist.x-hit.waist.x;
+ assert.ok(travel>180&&travel>=loaded.tip.x-hit.tip.x);
+ assert.ok(hit.head.x-hit.tip.x<45);
+ for(const fps of [30,60,120]){
+  let previous=hit.waist.x;
+  for(let n=1;n*1000/fps<v.swing;n++){
+   const x=at(-n*1000/fps).waist.x;
+   assert.ok(x>previous);
+   previous=x;
+  }
+ }
+ for(let t=s.start;t<s.end;t+=5){
+  const e=at(t);
+  for(const foot of e.feet)close(foot.y,M.Y);
+  close(distance(M.map(e.layers.body,g.lobe.pivot),e.layers.lobe.at),0);
+  close(distance(e.tip,M.map(e.layers.lobe,g.lobe.tip)),0);
+ }
+});
+test('each new attack keeps a passing pose and reverses its strike after the shield hold',()=>{
+ for(const id of Object.keys(M.fighters))for(const result of ['just','parry']){
+  for(const sequence of ['single','chart','rapid'])for(const bpm of [86,200]){
+   const s=S.score({id,sequence,bpm,result});
+   for(const [i,h] of s.hits.entries()){
+    const k=S.keys(s,v,i,'B'),at=t=>M.sample(s,h+t,v,'B').enemy;
+    const pass=at(-k.swing*.33);
+    assert.ok(distance(pass.tip,at(-k.swing*.13).tip)>10);
+    for(const progress of [.12,.35,.65,.88]){
+     const a=at(-k.swing*progress),b=at(k.stop+progress*(k.recoil-k.stop));
+     for(const key of ['tip','grip','waist','head'])close(distance(a[key],b[key]),0);
+    }
+    for(const extreme of [1,2]){
+     const tune=Object.fromEntries(Object.entries(S.schema).map(([key,data])=>[key,data[extreme]]));
+     const q=M.sample(s,h,tune,'B');
+     close(distance(q.enemy.tip,q.hero.contact),0);
+    }
+   }
+  }
+ }
+});
+test('three readable attacks descend, rise and thrust into the same shield',()=>{
+ for(const id of Object.keys(bossCharts)){
+  const s=S.score({id}),at=t=>M.sample(s,t,v,'B').enemy;
+  const hit=at(0),hold=at(-120),pass=at(-33),drive=at(-12);
+  const localArms=e=>e.arms.map(a=>[a.start,a.elbow,a.hand].map(p=>M.sub(p,e.waist)));
+  const held=localArms(hold),later=localArms(at(-99));
+  for(let i=0;i<2;i++)for(let j=0;j<3;j++)close(distance(held[i][j],later[i][j]),0);
+  assert.deepEqual(hit.arms,at(32).arms);
+  assert.ok(drive.layers.readyBody&&hit.layers.impactBody);
+  assert.ok(distance(drive.tip,hit.tip)>15);
+  if(id==='ironwarden')assert.ok(hit.tip.y-hold.tip.y>130);
+  if(id==='dirgekeeper')assert.ok(hold.tip.y-hit.tip.y>40&&drive.tip.y>hit.tip.y);
+  if(id==='timewarden'){
+   assert.ok(hold.tip.x>pass.tip.x&&pass.tip.x>drive.tip.x&&drive.tip.x>hit.tip.x);
+   assert.ok(hold.tip.x-hit.tip.x>50&&Math.abs(hold.tip.y-hit.tip.y)<20);
+  }
+ }
+});
+test('new B poses at 30, 60 and 120 Hz keep the contact grid and suppress early results',()=>{
+ for(const id of Object.keys(charts)){
+  const scenarios=results.map(result=>S.score({id,sequence:'chart',result,bpm:180,offset:100}));
+  const s=scenarios[0];
+  for(const fps of [30,60,120]){
+   const seen=[];
+   for(let n=0;s.start+n*1000/fps<s.end;n++){
+    const t=s.start+n*1000/fps,q=M.sample(s,t,v,'B',true);
+    if(q.i>seen.length){seen.push(q.last);assert.ok(q.age<1000/fps+1e-6);}
+    if(q.age<80){
+     for(const scenario of scenarios){
+      const frame=M.sample(scenario,t,v,'B',true);
+      assert.equal(frame.kind,'contact');
+      assert.deepEqual(frame.enemy,q.enemy);
+     }
+    }
+   }
+   assert.deepEqual(seen,s.hits);
+  }
+ }
+});
+test('horizontal travel translates the entire figure without changing the hit or the other actors',()=>{
+ for(const id of S.ids)for(const result of results){
+  const options={id,result,sequence:'chart'},on=S.score(options),off=S.score({...options,slide:false});
+  const distances={dirgekeeper:[55,33],timewarden:[72,45],rogue:[92,55],slime:[109,74]}[id]||[0,0];
+  assert.deepEqual(on.hits,off.hits);
+  const back=M.sample(off,off.start,v,'B').enemy.feet[1];
+  for(const [index,hit] of on.hits.entries()){
+   const k=S.keys(on,v,index,'B'),added=distances[Number(k.short)];
+   let last=added;
+   for(const dt of [-95,-55,-33,-12,-.01,0,32,55,k.recoil,230]){
+    const a=M.sample(on,hit+dt,v,'B'),b=M.sample(off,hit+dt,v,'B');
+    assert.equal(a.kind,b.kind);
+    assert.deepEqual(a.hero,b.hero);
+    if(!added)assert.deepEqual(a.enemy,b.enemy);
+    const dx=a.enemy.waist.x-b.enemy.waist.x;
+    if(id!=='slime')close(distance(b.enemy.feet[1],back),0);
+    const points=e=>[e.tip,e.head,e.grip,...e.feet];
+    const before=points(b.enemy);
+    for(const [i,p] of points(a.enemy).entries()){
+     close(p.x-before[i].x,dx);close(p.y,before[i].y);
+    }
+    if(dt===-95)close(dx,added);
+    if(dt<=0){assert.ok(dx<=last+1e-6&&dx>=0);last=dx;}
+    if(dt===0||dt===32)close(dx,0);
+    if(dt===0)close(distance(a.enemy.tip,a.hero.contact),0);
+    if(dt===k.recoil&&k.reverse)close(dx,added);
+   }
+  }
+ }
+});
+test('shortening the step preserves shield clearance and a long step leaves room for the cape',()=>{
+ for(const id of ['slime','dirgekeeper','timewarden','rogue']){
+  const s=S.score({id,slide:false,sequence:'chart'});
+  for(const hip of [50,100,135])for(const hit of s.hits){
+   const tune={...v,hip,lean:hip,step:0,transfer:50};
+   const before=M.sample(s,hit-.01,tune,'B'),impact=M.sample(s,hit,tune,'B');
+   assert.ok(before.enemy.tip.x-before.anchor.x>6);
+   close(distance(impact.enemy.tip,impact.hero.contact),0);
+  }
+ }
+ const s=S.score({id:'timewarden'}),tune={...v,step:32,transfer:125};
+ const back=t=>M.sample(s,-95,t,'B').enemy.waist.x;
+ close(back(tune),back(v),1);
+});
+test('stage motion carries a held drawing horizontally between keys and back without drifting',()=>{
+ for(const id of ['dirgekeeper','timewarden','rogue','slime']){
+  const s=S.score({id,sequence:'chart'}),at=t=>M.sample(s,t,v,'B');
+  const rest=id==='slime'?50:0;
+  close(at(s.start).offsetX,rest);
+  const k=S.keys(s,v,0,'B');
+  close(at(-k.swing-k.hold).offsetX,at(-k.swing).offsetX);
+  for(const hit of s.hits){
+   const a=at(hit-17),b=at(hit-5);
+   assert.deepEqual(a.body,b.body);
+   const dx=b.offsetX-a.offsetX;
+   assert.ok(dx<-4);
+   const points=e=>[e.waist,e.head,e.tip,...e.feet,...e.arms.flatMap(x=>[x.start,x.elbow,x.hand])];
+   const before=points(a.enemy);
+   for(const [i,p] of points(b.enemy).entries()){
+    close(p.x-before[i].x,dx);close(p.y,before[i].y);
+   }
+   if(id==='rogue')close(a.enemy.layers.cape.at.x+dx,b.enemy.layers.cape.at.x);
+   else if(id==='slime')close(a.enemy.layers.lobe.at.x+dx,b.enemy.layers.lobe.at.x);
+   else close(a.enemy.hem,b.enemy.hem);
+   close(at(hit).offsetX,0);close(at(hit+33).offsetX,0);
+  }
+  close(at(s.end).offsetX,rest);
+ }
+});
+test('new B poses preserve painted grips, grounded feet and mirrored recoil at different tempos',()=>{
+ for(const [id,art] of Object.entries(M.bosses))for(const result of ['just','parry']){
+  for(const bpm of [86,136,200]){
+   const s=S.score({id,result,bpm,sequence:'chart',elite:true,offset:55});
+   const actor=t=>M.sample(s,t,v,'B').enemy;
+   for(const [i,hit] of s.hits.entries()){
+    const k=S.keys(s,v,i,'B');
+    if(!k.reverse){
+     assert.ok(k.stop<s.delay);
+     const pending=M.sample(s,hit+s.delay-.1,v,'B');
+     assert.equal(pending.kind,'contact');
+     close(distance(pending.enemy.tip,pending.anchor),0);
+     continue;
+    }
+    for(let j=0;j<=40;j++){
+     const f=j/40,a=actor(hit-f*k.swing),b=actor(hit+k.stop+f*(k.recoil-k.stop));
+     const layer=a.layers.readyBody||a.layers.impactBody;
+     for(let n=0;n<2;n++){
+      close(distance(M.map(layer,(a.layers.readyBody?art.ready:art.strike)[n]),a.arms[n].hand),0);
+      close(distance(a.arms[n].hand,b.arms[n].hand),0);
+     }
+     close(distance(a.tip,b.tip),0);close(a.feet[1].y,M.Y);
+     for(let n=0;n<2;n++)close(distance(a.feet[n],b.feet[n]),0);
+     assert.ok(a.tip.y>0&&a.tip.y<M.Y);
+     if(k.short)assert.equal(a.footLift,0);
+    }
+   }
+  }
+ }
+});
+
+test('shared presentation until settlement, distinct body reactions with all effects off',()=>{
+ for(const mode of modes){
+  const samples=results.map(result=>S.score({result,offset:120}));
+  for(const time of [-1,0,80]){
+   const frames=samples.map(s=>M.sample(s,time,v,mode));
+   for(const f of frames){assert.equal(f.kind,'contact');assert.deepEqual(f.hero,frames[0].hero);assert.deepEqual(f.enemy,frames[0].enemy);}
+  }
+  const poses=results.map(result=>M.sample(S.score({result}),150,v,mode));
+  assert.equal(new Set(poses.map(q=>q.hero.waist.x)).size,4);
+  assert.equal(new Set(poses.map(q=>q.enemy.tip.y)).size,4);
+ }
+ assert.equal(new Set(modes.map(m=>M.sample(S.score(),-48,v,m).enemy.tip.x)).size,3);
+});
+test('render sampling at 30/60/120 Hz never moves the score or leaks frame history',()=>{
+ for(const bpm of [90,136,200])for(const space of [-12,0,12])for(const mode of modes){
+  const s=S.score({sequence:'rapid',bpm,space}),expected=s.hits.map((_,i)=>i*60000/(bpm+space));
+  const reference=M.sample(s,0,v,mode);
+  for(const fps of [30,60,120]){
+   const seen=[];
+   for(let n=0;n/fps*1000<s.end-s.start;n++){
+    const t=s.start+n*1000/fps,q=M.sample(s,t,v,mode);
+    if(q.i>seen.length){seen.push(q.last);assert.ok(q.age<1000/fps+1e-6);}
+   }
+   assert.deepEqual(seen,expected);
+   assert.deepEqual(M.sample(s,0,v,mode),reference);
+  }
+ }
+});
+test('rigid blade, shoulder seams, forearm lengths and planted back foot over fast links',()=>{
+ const g=E.specs.guardian;
+ for(const mode of modes)for(const result of results)for(const offset of [0,180]){
+  const s=S.score({sequence:'rapid',bpm:200,result,offset});
+  const rest=M.sample(s,s.start,v,mode);
+  for(let t=-470;t<1120;t+=5){
+   const {hero,enemy}=M.sample(s,t,v,mode);
+   for(const [i,bone] of enemy.arms.entries()){
+    const arm=g.arms[i],l=enemy.layers;
+    if(l.impactBody){
+     const p=l.impactBody;
+     close(distance(M.map(p,g.keyPose.shoulders[i]),bone.start),0);
+     close(distance(M.map(p,g.keyPose.elbows[i]),bone.elbow),0);
+     close(distance(M.map(p,[[989,539],[878,539]][i]),bone.hand),0);
+    }else{
+     const fist=mode==='B'?[[580,205],[429,223]][i]:arm.hand;
+     close(distance(M.map(l.weapon,fist),bone.hand),0);
+     close(distance(M.map(l[arm.upper],arm.elbow),bone.elbow),0);
+     close(distance(M.map(l[arm.fore],fist),bone.hand),0,.001);
+     close(distance(M.map(l[arm.upper],arm.shoulder),bone.start),0);
+     if(!enemy.high||i===0)close(distance(M.map(l.body,arm.shoulder),bone.start),0);
+    }
+    if(mode==='B'){
+     const u=M.sub(bone.start,bone.elbow),w=M.sub(bone.hand,bone.elbow);
+     const angle=Math.acos((u.x*w.x+u.y*w.y)/M.len(u)/M.len(w))*180/Math.PI;
+     assert.ok(angle>60&&angle<150,'folded or straight elbow at '+t);
+     assert.ok(distance(bone.start,enemy.waist)<48&&bone.start.y<enemy.waist.y-18);
+    }
+   }
+   close(distance(enemy.feet[1],rest.enemy.feet[1]),0);
+   close(distance(hero.feet[0],rest.hero.feet[0]),0);
+   close(distance(M.map(hero.layers.forearm,H.PIVOTS.wrist),hero.layers.weapon.at),0);
+   close(distance(M.map(hero.layers.upperArm,H.PIVOTS.elbow),hero.layers.forearm.at),0);
+  }
+ }
+});
+test('follow-up stays continuous at boundaries except for the deliberate B impact cut',()=>{
+ for(const mode of modes)for(const result of results)for(const offset of [0,100,180]){
+  const s=S.score({sequence:'rapid',result,bpm:200,offset});
+  for(const [i,at] of s.hits.entries()){
+   const k=S.keys(s,v,i,mode);
+   if(i)assert.ok(k.short);
+   for(const time of [at,at-k.swing,at+k.stop,at+k.finish,at+s.delay]){
+    const a=M.sample(s,time-.0001,v,mode),b=M.sample(s,time+.0001,v,mode);
+    if(mode==='B'&&(time===at||k.reverse&&time===at+k.stop)){
+     const [strike,brace]=time===at?[a,b]:[b,a];
+     close(distance(brace.enemy.tip,brace.anchor),0);
+     assert.ok(strike.enemy.tip.y<brace.anchor.y-20);
+     assert.ok(distance(strike.enemy.waist,brace.enemy.waist)<3);
+     assert.ok(distance(strike.enemy.grip,brace.enemy.grip)<10);
+     close(distance(a.hero.contact,b.hero.contact),0,.01);
+     continue;
+    }
+    for(const actor of ['hero','enemy'])for(const p of ['waist','grip','tip'])assert.ok(distance(a[actor][p],b[actor][p])<.02,mode+' '+result+' '+time+' '+p);
+   }
+  }
+ }
+});
+test('B holds the loaded, upright and shield-push poses on the audio timeline',()=>{
+ const s=S.score(),at=t=>M.sample(s,t,v,'B');
+ for(const [a,b] of [[-210,-110],[-37,-22],[0,32],[85,171]]){
+  at(a).body.forEach((x,i)=>close(x,at(b).body[i]));
+  close(distance(at(a).enemy.tip,at(b).enemy.tip),0);
+ }
+ assert.deepEqual(at(52).hero.waist,at(105).hero.waist);
+ assert.ok(at(52).hero.contact.x>at(0).hero.contact.x);
+ assert.equal(at(50).phase,'弾き返し');
+ assert.ok(at(50).enemy.tip.y<40);
+});
+test('B exposes only authored drawings, lands on the beat and skips the windup step on links',()=>{
+ for(const curve of [80,150,230]){
+  const s=S.score({sequence:'rapid'}),tune={...v,curve};
+  for(const [i,hit] of s.hits.entries()){
+   const k=S.keys(s,tune,i,'B'),drawings=new Set();
+   for(let j=0;j<240;j++){
+    const q=M.sample(s,hit-k.swing*(1-j/240),tune,'B');
+    drawings.add(JSON.stringify(q.enemy.arms));
+    if(i){
+     assert.ok(q.enemy.high||q.enemy.layers.impactBody);
+     assert.equal(q.enemy.footLift,0);
+     assert.equal(q.body[5],1);
+    }
+    assert.ok(q.enemy.tip.y<q.anchor.y-20);
+   }
+   assert.equal(drawings.size,i?3:4);
+   close(distance(M.sample(s,hit,tune,'B').enemy.tip,M.sample(s,hit,tune,'B').hero.contact),0);
+  }
+ }
+});
+test('B chart 3 to 4 keeps the raised grip until a brief upright drawing, then strikes',()=>{
+ for(const result of results){
+  const s=S.score({sequence:'chart',result}),hit=s.hits[3];
+  const at=dt=>M.sample(s,hit+dt,v,'B').enemy;
+  const link=at(-95),passing=at(-33);
+  assert.ok(link.high&&passing.high);
+  assert.ok(link.tip.x>passing.tip.x+50);
+  assert.deepEqual(passing.arms,M.sample(s,-33,v,'B').enemy.arms);
+  for(let dt=-160;dt<-52.25;dt++)assert.deepEqual(at(dt).arms,link.arms);
+  for(let dt=-52;dt<=-19;dt++)assert.deepEqual(at(dt).arms,passing.arms);
+  assert.ok(at(-18).layers.impactBody);
+  assert.ok(at(-18).tip.y<at(0).tip.y-60);
+  if(result==='just'||result==='parry'){
+   // Returning from the third parry must not flash the rotated impact art.
+   for(let dt=-220;dt<-160;dt++)assert.ok(at(dt).high);
+  }
+ }
+});
+test('B retraces its own full cut or short follow-up after a confirmed parry',()=>{
+ for(const result of ['parry','just'])for(const sequence of ['rapid','chart']){
+  for(const [bpm,offset] of [[136,0],[200,90],[218,180]]){
+   const s=S.score({result,sequence,bpm,offset});
+   for(const [i,hit] of s.hits.entries()){
+    const k=S.keys(s,v,i,'B');
+    if(!k.reverse){assert.ok(k.stop<s.delay);continue;}
+    assert.ok(k.stop>=s.delay);
+    assert.ok(k.recoil-k.stop<k.swing);
+    if(!i&&bpm===136)close(k.swing/(k.recoil-k.stop),result==='just'?2:1.6);
+    for(let j=0;j<=40;j++){
+     const f=j/40;
+     const before=M.sample(s,hit-f*k.swing,v,'B').enemy;
+     const after=M.sample(s,hit+k.stop+f*(k.recoil-k.stop),v,'B').enemy;
+     for(const key of ['waist','head','tip','grip'])close(distance(before[key],after[key]),0);
+     for(const n of [0,1]){
+      close(distance(before.feet[n],after.feet[n]),0);
+      close(distance(before.arms[n].hand,after.arms[n].hand),0);
+     }
+    }
+   }
+  }
+ }
+ for(const result of ['guard','miss'])assert.equal(S.keys(S.score({result}),v,0,'B').reverse,false);
+});
+test('trail uses the actual blade history, including contact and recoil',()=>{
+ for(const mode of modes)for(const t of [-26,0,44,214]){
+  const s=S.score(),frames=M.trace(s,t,v,mode,true);
+  close(frames.at(-1).time,t);close(frames[0].time,t-v.trail);
+  for(const f of frames)for(const actor of ['hero','enemy']){
+   const l=M.sample(s,f.time,v,mode,true)[actor].layers;
+   const tip=actor==='hero'?H.PIVOTS.tip:l.impactBody?[33,528]:E.specs.guardian.grip.tip;
+   close(distance(f[actor].tip,M.map(l.impactBody||l.weapon,tip)),0);
+  }
+ }
+});
+test('tuning bounds preserve contact and studio files cannot be imported as a lab preset',()=>{
+ const data={format:'parry-tower.motion/1',values:v};
+ assert.deepEqual(S.read(JSON.parse(JSON.stringify(data))),v);
+ assert.deepEqual(S.read(require('../assets/motion-preset.json')),v);
+ assert.throws(()=>S.read(require('../assets/character-art/studio-project.json')));
+ assert.throws(()=>S.read({...data,values:{...v,step:999}}));
+ for(const lean of [50,130])for(const hip of [50,135])for(const step of [0,32])for(const mode of modes){
+  const q=M.sample(S.score(),0,{...v,lean,hip,step},mode);
+  close(distance(q.hero.contact,q.enemy.tip),0);
+ }
+ for(const entry of ['index.html','dev.html','art-studio.html'])assert.doesNotMatch(fs.readFileSync(entry,'utf8'),/motion-(lab|poses|score|paint|baseline)/);
+ assert.doesNotMatch(fs.readFileSync('motion-lab.html','utf8'),/assets\/game\.js/);
+});

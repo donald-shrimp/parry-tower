@@ -1,0 +1,18 @@
+{
+  "format": "parry-tower.motion/1",
+  "values": {
+    "load": 42,
+    "hold": 100,
+    "swing": 95,
+    "hip": 100,
+    "lean": 100,
+    "step": 21,
+    "transfer": 100,
+    "stop": 33,
+    "kick": 100,
+    "recover": 420,
+    "trail": 38,
+    "curve": 150,
+    "cloth": 100
+  }
+}
