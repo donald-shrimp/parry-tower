@@ -139,6 +139,8 @@ function makeHarness(seed={},devMode=false,artMode='',devSearch='?floor=21&enemy
   comboAura(ctx,data){const out=art.comboAura(ctx,data);if(out)bonusArtEvents.push({kind:'comboGlow',tier:out.tier,combo:data.combo});return out;}};}
  if(keyPoses){
   // In the browser, window and globalThis are the same object.
+  ctx.filter='none';
+  window.ParryFilterPaint=require('../../assets/filter-paint-core');
   Object.assign(context,window);
   for(const name of ['motion-score','motion-poses','motion-paint','combat-motion']){
    vm.runInNewContext(readProjectFile('assets/'+name+'.js'),context,{filename:name+'.js'});
@@ -260,6 +262,7 @@ function makeHarness(seed={},devMode=false,artMode='',devSearch='?floor=21&enemy
   bloodHealAmount:CombatMath.bloodHealAmount,
   setSkill:(id,level)=>{game.lv[id]=level},
   gainSkill:id=>gainSkillLevel(id),
+  shake:()=>shake,
   setHp:hp=>{game.hp=hp},
   setMaxHp:hp=>{game.maxHp=hp},
   setEnemyHp:hp=>{game.enemy.hp=hp;game.enemy.maxHp=Math.max(game.enemy.maxHp,hp)},

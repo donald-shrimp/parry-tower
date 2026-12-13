@@ -60,6 +60,7 @@
    current.delay=now-attackAt;
   }else if(previous){
    current.hits.unshift(previous.at);
+   current.secondGap=span;
    current.firstGap=previous.gap;current.firstIndex=previous.index;
    current.result=previous.kind;current.delay=previous.delay;
   }
@@ -67,20 +68,28 @@
  }
  // Subtracting two accumulated hit times can put a 1.5 beat gap just above the cue.
  const isLink=(gap,beat)=>gap<=1.5*beat+1e-7;
+ // The previous hit is fixed, but the next hit tracks the audio clock.
+ // Use the authored interval for poses and recovery, not the drifting
+ // difference between two clock readings at the 1.5-beat boundary.
+ function gapAt(s,i){
+  if(i===0)return s.firstGap??Infinity;
+  if(i===1&&s.secondGap!=null)return s.secondGap;
+  return (s.hits[i]??Infinity)-s.hits[i-1];
+ }
  function timing(s,t){
   let i=0;
   while(i<s.hits.length&&s.hits[i]<=t)i++;
   const last=s.hits[i-1]??-Infinity,next=s.hits[i]??Infinity;
-  const age=t-last,until=next-t,span=i?next-last:4*s.beat;
+  const age=t-last,until=next-t,span=i?gapAt(s,i):4*s.beat;
   return {i,last,next,age,until,span,windup:!isLink(span,s.beat),kind:i&&age>=s.delay?s.result:'contact'};
  }
  function keys(s,v,index,mode){
-  const hit=s.hits[index],gap=index?hit-s.hits[index-1]:(s.firstGap??Infinity),short=isLink(gap,s.beat);
+  const hit=s.hits[index],gap=gapAt(s,index),short=isLink(gap,s.beat);
   const cue=1.5*s.beat;
   const swing=Math.min(v.swing*({B:1,C:1.24,D:1}[mode]||1),cue*.46,gap*.36);
   const hold=short?0:Math.min(v.hold*(mode==='B'?s.style.hold:1),cue*.29);
   const lift=cue-(cue-swing-hold)*v.load/100;
-  const nextGap=(s.hits[index+1]??Infinity)-hit;
+  const nextGap=gapAt(s,index+1);
   const budget=isLink(nextGap,s.beat)?.62:.68;
   const stop=Math.max(v.stop,Math.min(s.delay,nextGap*budget-130));
   const finish=Math.min(stop+v.recover,nextGap*budget);

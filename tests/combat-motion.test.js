@@ -48,6 +48,85 @@ test('all 26 live opponents use their own chart, palette identity and correct ri
  }
 });
 
+test('live links use the score interval even when audio clock drift straddles 1.5 beats',()=>{
+ const beat=60000/137,at=10000;
+ for(const def of E.all)for(const beats of [1,1.5,2]){
+  const enemy={...def,index:1},span=beat*beats;
+  const previous={at,index:0,kind:'just',gap:Infinity,delay:0};
+  for(const age of [140,span-155]){
+   const now=at+age;
+   const samples=[0,-.09,.08].map(drift=>{
+    const attackAt=at+span+drift;
+    const s=S.live({enemy,now,beat,span,previous,attackAt,opening:false});
+    const q=M.sample(s,now,S.adopted,'B');
+    close(q.until,attackAt-now);
+    close(q.age,age);
+    assert.equal(S.keys(s,S.adopted,1,'B').short,beats<=1.5,def.id);
+    assert.equal(q.windup,beats>1.5);
+    close(S.keys(s,S.adopted,0,'B').finish,Math.min(S.adopted.stop+S.adopted.recover,span*(beats<=1.5?.62:.68)));
+    return q;
+   });
+   if(beats===1.5)for(const q of samples.slice(1)){
+    assert.equal(q.phase,samples[0].phase);
+    for(const part of ['waist','tip'])close(M.len(M.sub(q.enemy[part],samples[0].enemy[part])),0);
+   }
+  }
+ }
+});
+
+test('fatal damage clears camera shake before the first regular or daily result frame',()=>{
+ for(const daily of [false,true]){
+  const g=makeHarness();
+  if(daily){g.press('startBtn');g.press('dailyStartBtn');}else g.startMain();
+  const run=g.bloodTest();
+  run.incoming(1);
+  assert.ok(run.shake()>0);
+  run.setHp(1);run.incoming(9999);
+  assert.equal(g.state().mode,daily?'dailyResult':'gameover');
+  assert.equal(run.shake(),0);
+  for(const dt of [16,33,100,1000]){
+   g.frame(g.now+dt);assert.equal(run.shake(),0);
+  }
+ }
+});
+
+test('key pose preparation tints only the original forge layers once, never the shared guardian',async()=>{
+ const g=makeHarness({},true,'keyposes'),ctx=g.el.get('gameCanvas').getContext('2d');
+ const filters=[];
+ Object.defineProperty(ctx,'filter',{get:()=>'none',set:value=>filters.push(value)});
+ for(const id of ['guardian','forge_master','guardian','frost_priest']){
+  const e=E.byId[id];
+  await g.readyArt(e);
+  filters.length=0;
+  g.dev().launch(5,id+':normal',true,'normal',true,0,'onehalf',0);
+  await g.readyArt(e);
+  g.frame(g.now+16);
+  assert.equal(g.motion().s.enemy.id,id);
+  const tint='hue-rotate(-30deg) saturate(145%)';
+  assert.equal(filters.includes(tint),id==='forge_master',id);
+  filters.length=0;
+  g.frame(g.state().attackAt);
+  assert.ok(!filters.includes(tint));
+ }
+});
+
+test('forge colour survives without Canvas filters and preserves transparency',async()=>{
+ const g=makeHarness({},true,'keyposes'),ctx=g.el.get('gameCanvas').getContext('2d');
+ await g.readyArt(E.byId.forge_master);
+ g.dev().launch(5,'forge_master:normal',true,'normal',true,0,'onehalf',0);
+ await g.readyArt(E.byId.forge_master);
+ delete ctx.filter;
+ const samples=[];
+ ctx.getImageData=()=>({data:new Uint8ClampedArray([225,170,55,190])});
+ ctx.putImageData=image=>samples.push([...image.data]);
+ g.frame(g.now+16);
+ assert.ok(samples.length>0);
+ for(const [r,g,b,a] of samples){
+  assert.ok(r>225&&g<150&&b<90);
+  assert.equal(a,190);
+ }
+});
+
 test('live B+ matches the lab through the short fourth hit and finishing blow',()=>{
  const lab=S.score({sequence:'chart',greatsword:true,offset:70}),v=S.adopted;
  const hits=lab.hits.map(t=>t+12345);

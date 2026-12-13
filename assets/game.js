@@ -342,6 +342,8 @@ function bindChoicePanels(){
  }
 }
 function setMode(mode){
+ // The battle update that decays shake stops behind the results screen.
+ if(mode==='gameover'||mode==='dailyResult')shake=0;
  if(mode==='combat'&&game.artLoading)mode='loading';
  if(mode!=='combat')clearGuardInput();
  game.mode=mode;

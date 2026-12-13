@@ -73,6 +73,25 @@
   c.drawImage(body.image,...body.crop.slice(0,2));
   model.parts.body={image:fabric,crop:[0,0]};
  }
+ // Forge Master shares the guardian's cached drawings but keeps its original
+ // hue shift. Colour private copies once, including the derived strike layers.
+ function tintLayers(parts,{hueRotate,saturation}){
+  for(const layer of new Set(Object.values(parts))){
+   const image=layer.image,c=document.createElement('canvas');
+   c.width=image.width;c.height=image.height;
+   const ctx=c.getContext('2d');
+   if('filter' in ctx){
+    ctx.filter='hue-rotate('+hueRotate+'deg) saturate('+saturation+'%)';
+    ctx.drawImage(image,0,0);
+   }else{
+    ctx.drawImage(image,0,0);
+    const pixels=ctx.getImageData(0,0,c.width,c.height),paint=root.ParryFilterPaint;
+    pixels.data.set(paint.colourPixels(pixels.data,{...paint.filter(),hue:hueRotate,saturation,preserveInk:false}));
+    ctx.putImageData(pixels,0,0);
+   }
+   layer.image=c;
+  }
+ }
  function prepare(enemy,skin='normal'){
   if(revision===ParryArtEdits.revision&&models?.opponent===enemy.id&&models.skin===skin)return;
   const knightRig=ParryKnightPuppet.supports(enemy);
@@ -197,6 +216,7 @@
   for(const [x,y] of [[632,110],[1030,110],[1012,353],[954,415],[945,498],[910,505],[866,492],[819,454],[735,420],[652,400]])ctx.lineTo(x,y);
   ctx.closePath();ctx.clip();ctx.drawImage(strike.image,...strike.crop.slice(0,2));
   models.enemy.parts.strikePose={...strike,image:c};
+  if(enemy.palette&&!root.ParryPixelArt.paletteApplied(enemy))tintLayers(parts,enemy.palette);
  }
  function line(c,points,color,width=1,fill=false){
   c.beginPath();points.forEach((p,i)=>i?c.lineTo(p.x,p.y):c.moveTo(p.x,p.y));

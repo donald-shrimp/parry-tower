@@ -393,8 +393,11 @@
       "after": ["motion-score.js", "character-knight-puppet.js"]
     },
     {
+      "file": "filter-paint-core.js"
+    },
+    {
       "file": "motion-paint.js",
-      "after": ["motion-poses.js"]
+      "after": ["motion-poses.js", "filter-paint-core.js"]
     },
     {
       "file": "combat-motion.js",
