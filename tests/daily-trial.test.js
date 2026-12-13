@@ -3,7 +3,7 @@ const assert=require('node:assert/strict'),test=require('node:test');
 const Daily=require('../assets/daily-trial.js');
 const CP=require('../assets/run-checkpoint.js'),P=require('../assets/encounters.js');
 const Relics=require('../assets/relics.js'),{SKILLS}=require('../assets/skills.js');
-const {makeHarness}=require('./helpers/game-harness.js');
+const {makeReturningHarness:makeHarness}=require('./helpers/game-harness.js');
 const META='parryTowerPrototype_v1',PERMANENT='parryTowerPermanent_v1',BOOK='parryTowerBestiary_v1';
 const DAY='2026-12-07';
 const stored=(g,key)=>JSON.parse(g.storage.get(key));

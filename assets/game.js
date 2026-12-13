@@ -353,7 +353,7 @@ function setMode(mode){
  $('battleFooter').hidden=!hasRun;
  $('dailyStarter').hidden=!(game.daily&&game.floor===1&&mode==='combat');
  $('comboHud').hidden=mode!=='combat';
- $('practiceTools').hidden=!game.practice;
+ $('practiceTools').hidden=!game.practice||game.tutorial;
  $('practiceEnemy').disabled=mode!=='combat';
  $('exitPracticeBtn').hidden=!game.practice||mode!=='pause';
  $('suspendBtn').hidden=!!game.practice;
@@ -380,7 +380,7 @@ function syncHUD(){
  $('floorNumber').textContent=game.practice?'稽古':game.daily?floorLabel+' / '+Daily.FLOORS+'F':floorLabel+'F';
  const enemyBadge=game.practice?'':enemy?.rare?'RARE':enemy?.boss?(enemy.elite?'ELITE BOSS':'BOSS'):enemy?.elite?'ELITE':'';
  $('floorBadge').textContent=game.ascension?Oaths.label(game.ascension)+(enemyBadge?' · '+enemyBadge:''):enemyBadge;
- $('zoneLabel').textContent=game.practice?'稽古場':currentZone().name;
+ $('zoneLabel').textContent=game.introDaily?'本日の試練・練習':game.practice?'稽古場':currentZone().name;
  $('enemyName').textContent=enemy?.name||'塔の入口';
  $('enemyBarName').textContent=enemy?.name||'敵';
  $('comboLabel').textContent=game.combo||0;
@@ -673,6 +673,14 @@ function renderModeSelect(ascension=0){
  if(best)$('dailyBest').textContent='今日の自己ベスト '+best.floors+'F踏破 · JUST '+formatDailyRate(best);
  return today;
 }
+// Daily attempts have their own results and never increment the main run counter.
+function firstChallenge(){
+ if(DEV_MODE||meta.runs>0)return false;
+ return [1,2].every(version=>{
+  const results=saves.readJson(Daily.resultKey({version})).value;
+  return Object.keys(Daily.readResults(results,version)).length===0;
+ });
+}
 // Shared run/menu operations. These private navigation fields never enter a saved run.
 function createGameController(){
  let clockPausedPhase=false,pauseAt=0,settingsReturn='title',pendingStart=null,shownDaily=null,selectedOath=0;
@@ -699,7 +707,8 @@ function createGameController(){
  function requestStart({tutorial=false,daily=null,ascension=0}={}){
   if(ascension>maxUnlockedAscension())return;
   const previous=!DEV_MODE&&readCheckpoint(!!daily);
-  pendingStart={tutorial,daily,ascension,returnMode:game.mode};
+  const intro=game.mode==='modeSelect'&&firstChallenge();
+  pendingStart={tutorial:tutorial||intro,daily,ascension,returnMode:game.mode};
   if(previous){
    $('newRunMessage').textContent=daily
     ?previous.game.daily.day+'の試練（'+previous.game.floor+'F）の中断データを置き換えます。'
@@ -729,7 +738,18 @@ function createGameController(){
  function beginPendingRun(){
   const {tutorial,daily,ascension}=pendingStart;pendingStart=null;
   if(daily&&daily.day!==Daily.dayAt()){openModeSelect();return;}
+  // Keep the scored course and both checkpoints untouched during the warm-up.
+  if(tutorial&&daily){
+   start(true,'slime:normal',{tutorial:true,introDaily:daily});
+   return;
+  }
   removeCheckpoint(!!daily);start(false,null,{tutorial,skinEffects:true,daily,ascension});
+ }
+ function enterDailyAfterLesson(){
+  if(!game.introDaily||game.mode!=='combat')return;
+  stopScore();clearGuardInput();
+  pendingStart={daily:game.introDaily,tutorial:false,ascension:0};
+  beginPendingRun();
  }
  function cancelStart(){
   const {returnMode,daily,tutorial}=pendingStart||{};pendingStart=null;
@@ -800,8 +820,10 @@ function createGameController(){
   const daily=devOptions?.daily,kit=daily?Daily.kit(daily):null;
   const runSkin=DEV_MODE?devPreviewSkin:permanent.equippedSkin,runEffects=!daily&&(DEV_MODE?!!devOptions?.skinEffects:true);
   if(DEV_MODE){if(score.active&&(devMusicAudition||score.music!=='crypt'))stopScore();devMusicAudition=false;devMusicTheme=MUSIC?.get(devOptions?.musicId)?devOptions.musicId:'auto';}
-  if(practice&&((!book.seen[practiceKey]&&!(DEV_MODE&&devOptions?.allowUnseenPractice))||!P.findByKey(practiceKey)))return;
-  if(practice)populatePracticeEnemies(practiceKey,DEV_MODE&&devOptions?.allowUnseenPractice);
+  if(practice&&!devOptions?.introDaily){
+   if((!book.seen[practiceKey]&&!(DEV_MODE&&devOptions?.allowUnseenPractice))||!P.findByKey(practiceKey))return;
+   populatePracticeEnemies(practiceKey,DEV_MODE&&devOptions?.allowUnseenPractice);
+  }
   const initialLevels=kit?Object.fromEntries(kit.skills.map(id=>[id,1])):practice?{}:PR.initialLevels(permanent,SKILLS);
   const sealedSkillIds=practice||daily?[]:PR.activeSeals(permanent,SKILLS);
   const bonuses=Object.fromEntries(
@@ -821,6 +843,7 @@ function createGameController(){
    extraRerolls:practice||daily?0:PR.value(permanent,'extraReroll'),
    bonuses,legacyVisual:PR.extraEnabled(permanent,'legacyVisual'),tutorial:!!devOptions?.tutorial
   },t);
+  if(devOptions?.introDaily)game.introDaily=devOptions.introDaily;
   if(!practice&&daily?.version!==1)game.trialSkills=RunState.createTrialSkills();
   if(daily){
    Object.assign(game,{daily,relics:[kit.relic],rewardDraw:0});
@@ -884,7 +907,7 @@ function createGameController(){
  }
  return Object.freeze({
   openModeSelect,closeModeSelect,changeOath,requestMain,requestStart,confirmStart,cancelStart,requestDaily,retryDaily,restoreCheckpoint,
-  openSettings,closeSettings,finishTutorialSetup,title,start,startPractice,pauseForClock,togglePause,
+  openSettings,closeSettings,finishTutorialSetup,enterDailyAfterLesson,title,start,startPractice,pauseForClock,togglePause,
   pausedAt:()=>pauseAt
  });
 }
@@ -1036,12 +1059,13 @@ function syncTutorial(hint='',guards=game.guards){
  const rows=[
   ['① ガード　'+guards+' / '+TUTORIAL_GUARDS,'戦闘画面を長押しして、盾に当たる音を'+TUTORIAL_GUARDS+'回聞こう。'],
   ['② パリィ','3・2・1の次の拍で、戦闘画面を1回タップ！'],
-  ['パリィ成功！','あとは自由に戦おう。ぴったり押せたらジャスト！ 敵を倒して2Fへ。']
+  ['パリィ成功！',game.introDaily?'練習はここまで。本日の試練を1Fから始めよう。':'あとは自由に戦おう。ぴったり押せたらジャスト！ 敵を倒して2Fへ。']
  ];
  $('tutorialTitle').textContent=tutorialLessonAt!==null?'ガード成功！　'+guards+' / '+TUTORIAL_GUARDS:rows[step][0];
  $('tutorialText').textContent=hint||rows[step][1];
  $('tutorialBeatLabel').textContent=step?'タップ':'ガード';
  $('tutorialCount').hidden=step===2||tutorialLessonAt!==null;
+ $('tutorialNext').textContent=game.introDaily?'試練を始める':'案内を閉じる';
  $('tutorialNext').hidden=step!==2;
  $('tutorialSkip').hidden=step===2;
 }
@@ -1062,7 +1086,7 @@ function tutorialResult(kind,effectAt){
   if(parried)game.tutorialStep=2;
   else if(kind==='guard')hint='盾を下ろそう。指を離して、次は当たる拍で短くタップ。';
   else if(game.lastAttemptDelta<0)hint='少し早いよ。敵が盾に当たる拍まで待とう。';
- }else if(parried)game.tutorialFinishing=true;
+ }else if(parried&&!game.introDaily)game.tutorialFinishing=true;
  syncTutorial(hint,guards);
 }
 function updateTutorial(now){
@@ -1424,11 +1448,11 @@ function spawnEnemy(t){
  game.relicRustyUsed=false;game.relicStardustUsed=false;game.relicStopUsed=0;game.relicPactConsumed=false;game.relicBulwarkUsed=false;
  const floor=game.floor||1;
  let archetype;
- if(game.practice){
+ if(game.tutorial){archetype=P.findByKey('slime:normal');
+ }else if(game.practice){
   const key=game.practiceKey||$('practiceEnemy').value;
   if(!DEV_MODE&&!book.seen[key]){title();return}
   archetype=P.findByKey(key);
- }else if(game.tutorial){archetype=P.findByKey('slime:normal');
  }else if(DEV_MODE&&game.devOverride){
   archetype=P.findByKey(game.devOverride);
   game.devOverride=null;
@@ -1457,7 +1481,7 @@ function spawnEnemy(t){
   saveBook();
  }
  const stats=P.baseStats(archetype,floor,game.practice);
- const maxHp=game.practice?999999:stats.maxHp;
+ const maxHp=game.practice&&!game.tutorial?999999:stats.maxHp;
  if(game.trialSkills)RunState.resetTrialEncounter(game.trialSkills);
  const burn=CombatMath.forgeBurn(lvl('forge_fire'),stats.atk);
  game.enemy={...archetype,name:archetype.displayName,maxHp,hp:maxHp,atk:stats.atk,burn,index:0,phase:1};
@@ -3004,8 +3028,15 @@ $('continueBtn').addEventListener('click',()=>restoreCheckpoint());
 $('newRunConfirm').addEventListener('click',confirmStart);
 $('newRunCancel').addEventListener('click',cancelStart);
 $('suspendBtn').addEventListener('click',()=>{if(game.mode!=='pause'||game.practice)return;if(!DEV_MODE){const snapshot=CP.capture({...game,mode:'combat'},choiceSet);if(!saves.writeCheckpoint(CP.keyFor(game.daily),snapshot).ok){saveFailed=true;return}}title();});
-$('tutorialNext').addEventListener('click',()=>{if(game.tutorial){game.tutorialFinishing=true;syncTutorial();checkpoint()}});
-$('tutorialSkip').addEventListener('click',()=>{game.tutorial=false;syncTutorial();checkpoint()});
+function endTutorialGuide(skip){
+ if(!game.tutorial||game.mode!=='combat')return;
+ if(game.introDaily){gameController.enterDailyAfterLesson();return;}
+ if(skip)game.tutorial=false;
+ else game.tutorialFinishing=true;
+ syncTutorial();checkpoint();
+}
+$('tutorialNext').addEventListener('click',()=>endTutorialGuide(false));
+$('tutorialSkip').addEventListener('click',()=>endTutorialGuide(true));
 
 $('upgradeOpenBtn').addEventListener('click',openUpgrade);
 $('deathUpgradeBtn').addEventListener('click',openUpgrade);

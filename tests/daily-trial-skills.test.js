@@ -5,6 +5,7 @@ const Daily=require('../assets/daily-trial.js');
 const CP=require('../assets/run-checkpoint.js');
 const {SKILLS,LEGACY_DAILY_SKILLS}=require('../assets/skills.js');
 const {makeHarness}=require('./helpers/game-harness.js');
+const returningPlayer={parryTowerPrototype_v1:'{"runs":1}'};
 
 const dayAfter=(day,index)=>new Date(Date.parse(day)+index*86400000).toISOString().slice(0,10);
 const kitDay=id=>Array.from({length:9},(_,i)=>dayAfter(Daily.FIRST_V2_DAY,i)).find(day=>Daily.config(day).kitId===id);
@@ -13,7 +14,7 @@ const openFor=(g,day)=>{
  g.press('startBtn');
 };
 const start=(id,day=kitDay(id))=>{
- const g=makeHarness();
+ const g=makeHarness(returningPlayer);
  openFor(g,day);
  g.press('dailyStartBtn');
  return g;
@@ -36,7 +37,7 @@ test('v2 rotates nine curated kits and hides their gear until combat',()=>{
   assert.deepEqual(kits,new Set(Daily.V2_KITS.map(kit=>kit.id)));
  }
  for(const kit of Daily.V2_KITS){
-  const g=makeHarness(),day=kitDay(kit.id);
+  const g=makeHarness(returningPlayer),day=kitDay(kit.id);
   openFor(g,day);
   assert.equal(g.el.get('dailyStarter').hidden,true);
   assert.equal(g.el.has('dailyLoadout'),false);
@@ -52,7 +53,7 @@ test('v2 rotates nine curated kits and hides their gear until combat',()=>{
 test('main and daily v2 share the expanded draft while daily v1 keeps its original pool',()=>{
  const old=start(null,dayAfter(Daily.FIRST_V2_DAY,-1)),modern=start('trade');
  assert.deepEqual([...old.bloodTest().availableSkillIds()],LEGACY_DAILY_SKILLS.map(s=>s.id));
- const main=makeHarness();main.startMain();
+ const main=makeHarness(returningPlayer);main.startMain();
  assert.deepEqual([...main.bloodTest().availableSkillIds()],SKILLS.map(s=>s.id));
  assert.equal(old.bloodTest().gainSkill('quench'),false);
  assert.deepEqual([...modern.bloodTest().availableSkillIds()],SKILLS.map(s=>s.id));
@@ -72,7 +73,7 @@ test('main and daily v2 share the expanded draft while daily v1 keeps its origin
 });
 
 test('a pre-expansion main save can resume, draw a new skill and carry it into the next fight',()=>{
- const original=makeHarness();original.startMain();
+ const original=makeHarness(returningPlayer);original.startMain();
  const legacy=JSON.parse(original.storage.get(CP.KEY));delete legacy.game.trialSkills;
  const g=makeHarness({[CP.KEY]:JSON.stringify(legacy)});g.press('continueBtn');
  const h=g.bloodTest();
@@ -93,7 +94,7 @@ test('a pre-expansion main save can resume, draw a new skill and carry it into t
 });
 
 test('main shop unlocks, equips and seals new skills, and the codex lists their effects',()=>{
- const g=makeHarness({parryTowerPrototype_v1:JSON.stringify({coins:2000})});
+ const g=makeHarness({parryTowerPrototype_v1:JSON.stringify({coins:2000,runs:1})});
  g.press('upgradeOpenBtn');g.upgradeTab('skills');
  assert.match(g.el.get('upgradeList').innerHTML,/data-key="spacing_read"/);
  g.upgradeBuy('skill','spacing_read');

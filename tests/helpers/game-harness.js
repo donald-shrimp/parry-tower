@@ -324,4 +324,9 @@ function makeHarness(seed={},devMode=false,artMode='',devSearch='?floor=21&enemy
  };
 }
 
-module.exports={makeHarness};
+// Tests that start directly in combat use a prior trial, leaving main stats and currency untouched.
+function makeReturningHarness(seed={},devMode=false,...options){
+ const priorTrial={version:1,days:{'2026-12-01':{floors:1,just:1,strikes:2,combo:1}}};
+ return makeHarness(devMode?seed:{parryTowerDailyResults_v1:JSON.stringify(priorTrial),...seed},devMode,...options);
+}
+module.exports={makeHarness,makeReturningHarness};

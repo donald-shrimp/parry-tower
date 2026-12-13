@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict'),test=require('node:test');
-const {makeHarness}=require('./helpers/game-harness.js');
+const {makeReturningHarness:makeHarness}=require('./helpers/game-harness.js');
 const P=require('../assets/encounters.js'),CP=require('../assets/run-checkpoint.js');
 const Oaths=require('../assets/ascension.js'),PR=require('../assets/progression.js');
 const META='parryTowerPrototype_v1',PERMANENT='parryTowerPermanent_v1',BOOK='parryTowerBestiary_v1';

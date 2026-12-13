@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
-const {makeHarness}=require('./helpers/game-harness.js');
+const {makeReturningHarness:makeHarness}=require('./helpers/game-harness.js');
 const P=require('../assets/encounters.js');
 const PR=require('../assets/progression.js');
 const BUILD=require('../scripts/game-assets.json').build;
