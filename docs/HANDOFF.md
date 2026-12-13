@@ -1,3 +1,7 @@
+# 守護者の属性演出（研究所のみ）
+
+`motion-lab.html?enemy=forge_master`、`frost_priest`、`endking` に炎・氷・闇と属性色の斬撃を追加。初期表示はB改。各敵の譜面で「属性演出」の切替と「待機比較」が可能。本編の描画には未接続。Chromeで幅390・1280px、200 BPMの原譜4撃を2倍速で確認。Node 623件成功。実機未検証。比較動画はローカルの `.local-only/scratch/guardian-elements.webm` に保存。
+
 # 鐘楼の守護者の待機比較（研究所のみ）
 
 `motion-lab.html?enemy=guardian&compare=ready` で現行B+と試作B改を原譜4撃で比較できる。B改は元のBの頭上待機と予備動作を使い、弾き後も前方へ剣を下ろさずに戻る。最大溜め・打ち込み・追撃はB+を維持。Chromeで200 BPMの再生と幅390・1280pxの表示切替を確認。Node 622件成功。承認までは本編の守護者と共通骨格の敵に適用しない。

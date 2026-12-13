@@ -255,6 +255,107 @@
    }
   });
  }
+ // Guardian variants share their blade and cape anchors, but each material
+ // has its own silhouette. Use the same stepped clock when seeking backwards.
+ const ember=['#951d28','#ed4121','#ff9029','#ffe890'];
+ const voidInk=['#100f22','#341956','#7137a3','#c37aff'];
+ const cycle=(t,n)=>((t%n)+n)%n;
+ function plume(c,p,x,y,h,t,unit){
+  // A hooked tongue with a hotter core on its leeward edge.
+  const n=round(h*unit);
+  for(let j=0;j<n;j+=2){
+   const f=j/n,r=round((1-f)*(5+Math.sin(t+f*8))*unit);
+   const dx=x+unit*f*(5+4*Math.sin(t-f*6));
+   block(c,p[0],dx-r,y-j,2*r+1,2);
+   if(r)block(c,p[1],dx-r+1,y-j,2*r,2);
+   if(r>1)block(c,p[2],dx-r+1,y-j,2*r-2,2);
+   if(r>2)block(c,p[3],dx-r+2,y-j,r-1,2);
+  }
+ }
+ function crystal(c,p,x,y,size){
+  const r=Math.max(1,round(size));
+  for(let j=-2*r;j<=2*r;j++){
+   const w=r-Math.floor(Math.abs(j)*.5);
+   block(c,p[0],x-w,y+j,2*w+1,1);
+   if(w)block(c,p[j<0?2:1],x-w+1,y+j,w,1);
+   if(w>1)block(c,p[j<0?1:2],x+1,y+j,w-1,1);
+  }
+  block(c,p[3],x,y-2*r,1,2*r);
+ }
+ function eclipse(c,x,y,t,unit){
+  // A broken rim of violet light with three slowly orbiting seals.
+  const r=round(32*unit);
+  for(let j=-r;j<=r;j++){
+   const w=round(Math.sqrt(r*r-j*j));
+   const inner=round(Math.sqrt(Math.max(0,(r-4*unit)**2-j*j)));
+   for(const side of [-1,1]){
+    const a=Math.atan2(j,side*w);
+    block(c,voidInk[0],x+(side<0?-w:inner),y+j,w-inner+1,1);
+    if(Math.sin(5*a-t*.16)>.38)continue;
+    const edge=x+side*w;
+    block(c,voidInk[1],edge-1,y+j,3,1);
+    block(c,voidInk[2],edge,y+j);
+    if(Math.sin(3*a+t*.23)>.56)block(c,voidInk[3],edge,y+j);
+   }
+  }
+  for(let i=0;i<3;i++){
+   const a=i*Math.PI*2/3+t*.034;
+   crystal(c,voidInk,x+38*unit*Math.cos(a),y+38*unit*Math.sin(a),2.3*unit);
+  }
+ }
+ function guardianAura(c,id,actor,now,charge,front=false){
+  const fire=id==='forge_master',cold=id==='frost_priest';
+  if(!fire&&!cold&&id!=='endking')return;
+  const {waist,head,grip,tip}=actor,p=fire?ember:cold?ice:voidInk;
+  const tick=Math.floor(now/(fire?72:cold?88:96));
+  grid(c,waist.x,waist.y,2,k=>{
+   const unit=k/2,dx=(tip.x-grip.x)*unit,dy=(tip.y-grip.y)*unit;
+   const x=(grip.x-waist.x)*unit,y=(grip.y-waist.y)*unit;
+   // Pull the magic off the edge during the cut. Leave the entire
+   // contact area to the combat feedback, even in the held hit pose.
+   const raised=tip.y>90&&(tip.x>head.x+38||tip.y<head.y-32);
+   const cape=actor.layers.cape.at;
+   if(!front){
+    if(!fire&&!cold)eclipse(c,(head.x-waist.x+9)*unit,(head.y-waist.y+6)*unit,tick,k);
+    if(raised){
+     for(let i=0;i<9;i++){
+      const u=.28+i*.081,bx=x+dx*u,by=y+dy*u;
+      const wave=Math.sin(tick*.58+i*2.1);
+      if(cold){
+       const life=cycle(tick*2+i*7,29)/29;
+       if(life<.42)crystal(c,p,bx,by-(4+life*30)*k,(1+(1.4+charge)*Math.sin(life*7.5))*k);
+      }else{
+       const h=(9+5*wave+charge*4)*(fire?1:.82);
+       plume(c,p,bx,by-4*k,h,tick*.59+i*3,k);
+      }
+     }
+    }
+    // Shorter wisps rise behind the torn hem, away from the hands.
+    for(let i=0;i<6;i++){
+     const wave=Math.sin(tick*.5+i*2.6),bx=(cape.x-waist.x)*unit+(8+i*7)*k;
+     const by=(cape.y-waist.y)*unit+(i*3+2)*k;
+     if(cold){
+      if(i%2)crystal(c,p,bx,by-(12+wave*7)*k,(i===3?2.8:1.8)*k);
+     }else plume(c,p,bx,by,14+wave*6+charge*4,tick*.49+i*2,k);
+    }
+   }else if(raised&&cold){
+    // A travelling glint stays on the sword, never out in front of its tip.
+    const u=cycle(tick,16)/16;
+    star(c,p,x+dx*(.29+.6*u),y+dy*(.29+.6*u),k*4*Math.sin(Math.PI*u));
+   }
+   for(let i=front?1:0;i<18;i+=2){
+    const age=cycle(tick+i*11,23)/23;
+    const bx=(13+i*37%51+age*12+3*Math.sin(i+age*6))*k;
+    const by=(8+i*7%19-(cold?1-age:age)*66)*k;
+    const light=Math.sin(age*Math.PI);
+    if(cold&&i%3===0)star(c,p,bx,by,light*3.4*k);
+    else if(light>.22){
+     if(light>.65)block(c,p[1],bx,by+1,1,2);
+     block(c,p[light>.76?3:2],bx,by);
+    }
+   }
+  });
+ }
  function rare(c,{now,x,y,width,height,scale},front){
   const f=Math.floor(now/84);
   grid(c,x,y,2*scale,k=>{
@@ -392,5 +493,5 @@
    }
   });
  }
- return Object.freeze({fortitude,debris,clash,slash,ultimate,path,dust,heavy,rare,elite,combo,bolt,frost,charged,phase});
+ return Object.freeze({fortitude,debris,clash,slash,ultimate,path,dust,heavy,guardianAura,rare,elite,combo,bolt,frost,charged,phase});
 });

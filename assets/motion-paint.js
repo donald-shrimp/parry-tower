@@ -301,7 +301,13 @@
   if(root.ParryPixelFX)root.ParryPixelFX.path(c,points,color,fill);
   else line(c,points,color,width,fill);
  }
- function slash(c,a,b,u){
+ const elementalTrails={
+  forge_master:['#e44824','#ff9727','#fff0a9'],
+  frost_priest:['#418ddc','#83f5ff','#e7ffff'],
+  endking:['#3c1961','#9754e9','#e6b2ff']
+ };
+ const brassTrail=['#ffc064','#ffe19e','#fffada'];
+ function slash(c,a,b,u,[fill,light,edge]){
   const left=sub(a.tip,a.hand),right=sub(b.tip,b.hand),angle=M.dir(left);
   const delta=M.dir(right)-angle,turn=Math.atan2(Math.sin(delta),Math.cos(delta));
   const rim=[],inner=[],glint=[];
@@ -313,17 +319,17 @@
    glint.push(between(tip,h,.036*Math.sin(Math.PI*t)));
   }
   c.save();c.globalAlpha*=u;
-  paintTrail(c,[...rim,...inner.reverse()],'#ffc064',1,true);
-  paintTrail(c,glint,'#ffe19e',2);
-  paintTrail(c,rim,'#fffada',1.3);c.restore();
+  paintTrail(c,[...rim,...inner.reverse()],fill,1,true);
+  paintTrail(c,glint,light,2);
+  paintTrail(c,rim,edge,1.3);c.restore();
  }
- function ribbon(c,frames,which,smear,keyed=false){
+ function ribbon(c,frames,which,smear,keyed=false,elementId){
   const f=frames.map(r=>r[which]),ink=which==='enemy'?'#ffc773':'#91ddff';
   for(let i=1;i<f.length;i++){
    const a=f[i-1],b=f[i],d=len(sub(a.tip,b.tip));
    if(d<1)continue;
    const u=i/(f.length-1),prev=(i-1)/(f.length-1);
-   if(keyed){if(d>8)slash(c,a,b,u);continue;}
+   if(keyed){if(d>8)slash(c,a,b,u,elementalTrails[elementId]||brassTrail);continue;}
    c.save();c.globalAlpha*=Math.min(.62,d/22)*u;
    const edge=r=>1-(smear?.49:.27)*Math.sin(r*Math.PI*.62);
    paintTrail(c,[between(a.hand,a.tip,edge(prev)),a.tip,b.tip,between(b.hand,b.tip,edge(u))],ink,1,true);

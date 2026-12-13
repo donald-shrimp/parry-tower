@@ -30,7 +30,8 @@
  const mix=(x,y,t)=>x+(y-x)*t;
  function score({id='guardian',greatsword=false,highGuard=false,slide=true,bpm,elite=false,space=0,tempo=0,sequence='single',result='just',offset=0}={}){
   const enemy=encounters.all.find(e=>e.id===id);
-  if(!enemy||!Object.hasOwn(styles,id))throw Error('Unknown motion: '+id);
+  const motionId=enemy?.sprite==='guardian'?'guardian':id;
+  if(!enemy||!Object.hasOwn(styles,motionId))throw Error('Unknown motion: '+id);
   // Match game.encounterBpm until a reviewer sets an explicit comparison tempo.
   bpm??=enemy.boss?136:enemy.kind==='rogue'?124:112;
   const effective=bpm+(elite?6:0)+space-math.tempoReduction(tempo),beat=60000/effective;
@@ -40,8 +41,8 @@
   // Simulated inputs, using the default unskilled windows. No result before settlement.
   const input=offset+(result==='parry'?-20:0);
   const delay=Math.max(0,['just','parry'].includes(result)?input:offset+31);
-  const style=greatsword&&id==='guardian'?(highGuard?highGuardStyle:greatswordStyle):styles[id];
-  return {enemy:{...enemy,elite},style,slide,effective,beat,hits,start:-1.5*beat-300,end:hits.at(-1)+920,delay,result,input};
+  const style=greatsword&&motionId==='guardian'?(highGuard?highGuardStyle:greatswordStyle):styles[motionId];
+  return {enemy:{...enemy,elite},motionId,style,slide,effective,beat,hits,start:-1.5*beat-300,end:hits.at(-1)+920,delay,result,input};
  }
  // Only the most recent impact and the next scheduled attack are needed.
  // Keep the actual enemy for its art and rhythm, even on a shared rig.

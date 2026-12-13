@@ -5,11 +5,13 @@
  const modes={A:'旧版',B:'キーポーズ','B+':'大上段','B改':'頭上待機',C:'骨格・IK',D:'ハイブリッド'};
  const panels={},tabs={},flags={},tune={...S.adopted};
  const opponent=$('enemy');
- for(const id of S.ids)opponent.add(new Option(S.score({id}).enemy.name,id));
+ const variants=ParryEncounters.bosses.filter(e=>e.sprite==='guardian').map(e=>e.id);
+ const opponents=['guardian',...variants,...S.ids.filter(id=>id!=='guardian')];
+ for(const id of opponents)opponent.add(new Option(S.score({id}).enemy.name,id));
  const params=new URLSearchParams(location.search),requested=params.get('enemy');
  const compareReady=requested==='guardian'&&params.get('compare')==='ready';
  if(compareReady)$('sequence').value='chart';
- if(S.ids.includes(requested))opponent.value=requested;
+ if(opponents.includes(requested))opponent.value=requested;
  const preferences=ParryPlayerSettings;
  let prefs=preferences.normalize();
  try{
@@ -57,7 +59,7 @@
    wrap.append(box,label);$(parent).append(wrap);
   }
  }
- checks('effects',[['fx','全エフェクト',true],['shake','画面揺れ',prefs.shake],['flash','フラッシュ',prefs.flash]]);
+ checks('effects',[['fx','全エフェクト',true],['element','属性演出',true],['shake','画面揺れ',prefs.shake],['flash','フラッシュ',prefs.flash]]);
  checks('debug',[['bones','骨格'],['joints','関節'],['pivots','回転中心'],['mass','重心'],['path','武器の軌道'],
   ['grip','握り位置'],['feet','足の接地'],['contact','盾との接触'],['bounds','外接矩形'],['onion','前後の姿勢'],
   ['phase','フェーズ',true],['remain','着弾との差',true],['cost','描画負荷']]);
@@ -95,7 +97,7 @@
    options[k]=+el.value;
   }
   s=S.score(options);
-  greatsword=opponent.value==='guardian'?S.score({...options,greatsword:true}):null;
+  greatsword=s.motionId==='guardian'?S.score({...options,greatsword:true}):null;
   highGuard=greatsword?S.score({...options,greatsword:true,highGuard:true}):null;
   $('bpmOut').value=s.effective+' BPM';
   $('seek').min=s.start;$('seek').max=s.end;
@@ -201,9 +203,13 @@
   cancel();playing=false;ready=false;
   $('play').disabled=true;$('play').textContent='▶ 再生';
   if(!manualTempo)$('bpm').value=S.score({id:opponent.value}).effective;
-  const full=opponent.value==='guardian';
-  $('tuneTitle').textContent=full?'モーション調整　B・B+・B改・C・D':'モーション調整　B';
-  tabs.compare.hidden=tabs['B改'].hidden=tabs.pair.hidden=tabs['B+'].hidden=tabs.C.hidden=tabs.D.hidden=!full;
+  const full=opponent.value==='guardian',variant=variants.includes(opponent.value);
+  $('element').parentElement.hidden=!variant;
+  $('tuneTitle').textContent=variant?'モーション調整　B+・B改':full?'モーション調整　B・B+・B改・C・D':'モーション調整　B';
+  tabs.compare.hidden=tabs['B改'].hidden=tabs['B+'].hidden=!full&&!variant;
+  tabs.pair.hidden=tabs.C.hidden=tabs.D.hidden=!full;
+  tabs.A.hidden=tabs.B.hidden=tabs.all.hidden=variant;
+  if(variant)mode='B改';
   if(full&&mode==='B')mode='B+';
   tabs.all.textContent=full?'4方式':'A / B 比較';
   if(tabs[mode].hidden)mode='B';
