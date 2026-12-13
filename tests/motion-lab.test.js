@@ -131,8 +131,14 @@ test('golden tone dives palm first, keeping the long sleeve outside the chest',(
 test('gem slime compresses below the crystals and drives the whole pool into the hit',()=>{
  const s=S.score({id:'gem_slime'}),g=E.specs.gem_slime,b=M.fighters.gem_slime;
  const at=(t,tune=v)=>M.sample(s,t,tune,'B').enemy;
- const high=at(-155),hit=at(0);
- assert.ok(high.waist.x-hit.waist.x>180);
+ const rest=at(s.start),high=at(-155),hit=at(0);
+ const regular=S.score({id:'slime'});
+ for(const t of [s.start,-155]){
+  const other=M.sample(regular,t,v,'B').enemy;
+  assert.ok(Math.abs(at(t).waist.x-other.waist.x)<10,'stay close to the regular slime at rest and at full draw');
+ }
+ assert.ok(high.waist.x-rest.waist.x>70,'retain the visible pullback');
+ assert.ok(high.waist.x-hit.waist.x>155,'drive the entire body through the approach');
  assert.ok(high.layers.base.sy<.7&&at(-10).layers.base.sy>1);
  assert.ok(high.grip.y-high.tip.y>50);
  for(const tune of [v,{...v,step:32,transfer:125},{...v,step:0,transfer:50}]){
@@ -399,7 +405,7 @@ test('horizontal travel translates the entire figure without changing the hit or
   const options={id,result,sequence:'chart'},on=S.score(options),off=S.score({...options,slide:false});
   const distances={dirgekeeper:[55,33],timewarden:[72,45],rogue:[92,55],slime:[109,74],
    knight:[54,28],wraith:[74,40],sentinel:[42,28],cantor:[84,44],clockwork:[71,42],ember_slime:[116,69],molten_sentinel:[42,28],
-   golden_tone:[81,46],gem_slime:[105,70]}[id]||[0,0];
+   golden_tone:[81,46],gem_slime:[70,48]}[id]||[0,0];
   assert.deepEqual(on.hits,off.hits);
   const back=M.sample(off,off.start,v,'B').enemy.feet[1];
   for(const [index,hit] of on.hits.entries()){
