@@ -721,7 +721,8 @@ function createGameController(){
   beginPendingRun();
  }
  function finishTutorialSetup(){
-  if(!pendingStart?.tutorial||game.mode!=='settings')return;
+  if(!pendingStart?.tutorial||game.mode!=='settings'||!calibration?.result)return;
+  setInputOffset(calibration.result.candidate);
   cancelCalibration();configureTutorialSetup(false);
   beginPendingRun();
  }
@@ -927,15 +928,16 @@ function configureTutorialSetup(active){
  $('settingsCover').dataset.tutorial=String(active);
  $('settingsHeading').textContent=active?'拍の自動調整':'設定';
  $('settingsCloseBtn').textContent=active?'戻る':'閉じる';
- $('tutorialSetup').hidden=$('tutorialNoOffset').hidden=!active;
  syncCalibrationButton();
  $('calibrationApply').textContent=active?(DEV_MODE?'適用してガードへ':'保存してガードへ'):'この補正を保存';
- $('calibrationStatus').textContent=active?'あとから「設定」でも調整できます。':'';
+ $('calibrationStatus').textContent=active?'音とタップのずれを測り、パリィの判定を合わせます。':'';
 }
 function calibrationActive(){return calibration?.kind==='measure'||calibration?.kind==='try'}
 function syncCalibrationButton(){
  const tapping=calibrationActive(),counting=calibration?.kind==='measure'&&!calibration.ready;
  const guided=$('settingsCover').dataset.tutorial==='true';
+ $('calibrationStart').hidden=guided&&!!calibration?.result;
+ $('settingsCloseBtn').style.visibility=guided&&tapping?'hidden':'';
  $('calibrationStart').disabled=counting;
  $('calibrationStart').className=calibration?.kind==='result'&&calibration.result?'secondary':'primary';
  $('calibrationPulse').hidden=!tapping;
@@ -959,14 +961,14 @@ function startCalibration(){
  cancelCalibration();
  const guided=$('settingsCover').dataset.tutorial==='true';
  if(!audioEnabled||preferences.sfx===0){
-  $('calibrationStatus').textContent=guided?'音がオフです。「戻る」から設定で音を有効にするか、調整せずに進めます。':'効果音の音量を上げて、SOUND ONで測ってください。';return;
+  $('calibrationStatus').textContent=guided?'「戻る」でタイトルに戻り、設定で音声をオンにして効果音の音量を上げてください。':'効果音の音量を上げて、SOUND ONで測ってください。';return;
  }
  if(!audio.prepareScore()){$('calibrationStatus').textContent='音を再生できません。もう一度お試しください。';return}
  if(guided)$('tutorialProgress').hidden=false;
  audioClock.reset();const start=audio.context.currentTime+1;
  calibration={kind:'measure',start,targets:Array.from({length:CALIBRATION_COUNT_IN+CALIBRATION_SAMPLES},(_,i)=>start+i*.5),used:new Set(),errors:[],result:null};
  for(const [i,t]of calibration.targets.entries())calibrationTone(t,i%4===0?1046:784);
- syncCalibrationButton();$('calibrationCancel').hidden=false;
+ syncCalibrationButton();$('calibrationCancel').hidden=guided;
  $('calibrationPulse').textContent='3';$('calibrationStatus').textContent='0 / '+CALIBRATION_SAMPLES+' 回測定';
 }
 function calibrationTap(){
@@ -996,9 +998,10 @@ function updateCalibration(){
  if(c.kind==='measure'&&performance.now()>scoreToPerf(c.targets.at(-1),0)+300){
   c.kind='result';c.result=PREF.recommend(c.errors);syncCalibrationButton();
   $('calibrationStatus').textContent=c.result?'おすすめ '+(c.result.candidate>=0?'+':'')+c.result.candidate+'ms · '+c.result.count+'回の入力から測定'+(c.result.clamped?'（調整範囲の上限・下限に合わせています）':''):'入力が少ないか、ばらつきが大きいため測れませんでした。もう一度試してください。';
-  $('calibrationTry').hidden=!c.result;$('calibrationApply').hidden=!c.result;
-  if($('settingsCover').dataset.tutorial==='true'){
-   $('tutorialProgress').hidden=true;$('calibrationCancel').hidden=true;
+  const guided=$('settingsCover').dataset.tutorial==='true';
+  $('calibrationTry').hidden=guided||!c.result;$('calibrationApply').hidden=!c.result;
+  if(guided){
+   $('tutorialProgress').hidden=true;
    if(c.result){
     const ms=c.result.candidate;
     const adjustment=ms?Math.abs(ms)+'ms'+(ms>0?'遅く':'早く')+'します。':'そのままにします。';
@@ -1013,7 +1016,7 @@ function updateCalibration(){
  }
 }
 function tryCalibration(){
- if(!calibration?.result||!audio.prepareScore())return;
+ if($('settingsCover').dataset.tutorial==='true'||!calibration?.result||!audio.prepareScore())return;
  const result=calibration.result;cancelCalibration();
  audioClock.reset();const start=audio.context.currentTime+.5;
  calibration={kind:'try',start,result,targets:Array.from({length:6},(_,i)=>start+i*.5),used:new Set()};
@@ -2971,11 +2974,10 @@ $('calibrationCancel').addEventListener('click',()=>{cancelCalibration();$('cali
 $('calibrationTry').addEventListener('click',tryCalibration);
 $('calibrationApply').addEventListener('click',()=>{
  if(!calibration?.result)return;
- const saved=setInputOffset(calibration.result.candidate);
  if($('settingsCover').dataset.tutorial==='true'){gameController.finishTutorialSetup();return;}
+ const saved=setInputOffset(calibration.result.candidate);
  cancelCalibration();$('calibrationStatus').textContent=saved?'補正を保存しました。':'保存できないため、今回はこの補正を使います。';
 });
-$('tutorialNoOffset').addEventListener('click',gameController.finishTutorialSetup);
 $('tutorialPractice').addEventListener('click',()=>{if(!$('tutorialTimingCover').hidden)togglePause();});
 $('startBtn').addEventListener('click',openModeSelect);
 $('modeBackBtn').addEventListener('click',closeModeSelect);

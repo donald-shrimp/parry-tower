@@ -3242,6 +3242,7 @@ test('calibration samples pointer-down like combat and ignores the following rel
 test('tap recommendation measures shared-clock beats, tries without changing manual offset and saves only on Apply',()=>{
  const g=makeHarness();g.press('settingsBtn');g.press('calibrationStart');const d=g.bloodTest(),targets=d.calibrationInfo().targets;
  assert.equal(targets.length,20);
+ assert.equal(g.el.get('calibrationCancel').hidden,false);
  assert.equal(g.el.get('calibrationStart').disabled,true);
  for(const [i,label] of ['3','2','1','GO'].entries()){
   g.frame(targets[i]+20);assert.equal(g.el.get('calibrationPulse').textContent,label);
@@ -3319,28 +3320,35 @@ test('new challenge asks before replacing a save, death clears it, practice and 
  const bad=makeHarness({[RUN_KEY]:'{broken'});assert.equal(bad.el.get('continueBtn').hidden,true);
 });
 
-test('first tutorial offers one calibration before combat, including a measured zero',()=>{
+test('first tutorial requires one calibration before combat, including a measured zero',()=>{
  for(const offset of [0,40]){
   const g=makeHarness(),d=g.bloodTest();
   g.press('tutorialBtn');
-  assert.equal(g.state().mode,'settings');assert.equal(g.el.get('tutorialSetup').hidden,false);
+  assert.equal(g.state().mode,'settings');assert.equal(g.el.get('settingsCover').dataset.tutorial,'true');
+  assert.doesNotMatch(g.el.get('calibrationStatus').textContent,/あとから|調整せず/);
+  g.press('calibrationApply');assert.equal(g.state().mode,'settings');
   assert.equal(g.storage.has(RUN_KEY),false);assert.equal(g.state().scoreActive,false);
   g.press('calibrationStart');
+  assert.equal(g.el.get('calibrationCancel').hidden,true);
+  assert.equal(g.el.get('settingsCloseBtn').style.visibility,'hidden');
   const targets=d.calibrationInfo().targets;
   for(const t of targets.slice(4)){g.frame(t+offset);g.press('calibrationStart');}
   g.frame(targets.at(-1)+400);
   assert.equal(d.calibrationInfo().result.candidate,offset);
+  for(const id of ['calibrationCancel','calibrationTry','calibrationStart'])assert.equal(g.el.get(id).hidden,true,id);
+  assert.equal(g.el.get('calibrationApply').hidden,false);
   assert.equal(g.storage.has('parryTowerInputOffset_v1'),false);
   g.press('calibrationApply');
   assert.equal(g.state().mode,'combat');assert.equal(d.tutorialInfo().step,0);
   assert.equal(g.state().offset,offset);assert.equal(g.storage.get('parryTowerInputOffset_v1'),String(offset));
-  assert.equal(d.calibrationInfo(),null);assert.equal(g.el.get('tutorialSetup').hidden,true);
+  assert.equal(d.calibrationInfo(),null);assert.equal(g.el.get('settingsCover').dataset.tutorial,'false');
   const again=makeHarness(Object.fromEntries(g.storage));
   again.press('tutorialBtn');again.press('newRunConfirm');
   assert.equal(again.state().mode,'combat');assert.equal(again.state().offset,offset);
  }
 });
-test('back and interruption preserve an existing run, skip works without sound or valid samples',()=>{
+test('interruption, invalid samples and muted audio cannot bypass tutorial calibration or replace a run',()=>{
+ for(const entry of ['index.html','dev.html'])assert.doesNotMatch(fs.readFileSync(entry,'utf8'),/tutorialNoOffset|調整せずにガードへ/);
  const original=makeHarness();original.startMain();
  const saved=original.storage.get(RUN_KEY);
  const g=makeHarness({[RUN_KEY]:saved});
@@ -3348,18 +3356,23 @@ test('back and interruption preserve an existing run, skip works without sound o
  g.press('calibrationStart');g.hide();
  assert.equal(g.bloodTest().calibrationInfo(),null);
  g.keyDown('Escape');assert.equal(g.state().mode,'title');assert.equal(g.storage.get(RUN_KEY),saved);
- g.press('settingsBtn');assert.equal(g.el.get('tutorialSetup').hidden,true);
+ g.press('settingsBtn');assert.equal(g.el.get('settingsCover').dataset.tutorial,'false');
  g.press('settingsCloseBtn');g.press('tutorialBtn');g.press('newRunConfirm');g.press('calibrationStart');
  g.frame(g.bloodTest().calibrationInfo().targets.at(-1)+400);
  assert.equal(g.el.get('calibrationApply').hidden,true);
  assert.equal(g.storage.get(RUN_KEY),saved);
- g.press('calibrationStart');g.press('tutorialNoOffset');
- assert.equal(g.bloodTest().calibrationInfo(),null);assert.equal(g.bloodTest().tutorialInfo().active,true);
+ g.press('calibrationApply');assert.equal(g.state().mode,'settings');
+ assert.equal(g.el.get('calibrationLabel').textContent,'もう一度測る');
+ g.press('calibrationStart');assert.equal(g.bloodTest().calibrationInfo().kind,'measure');
+ assert.equal(g.el.get('calibrationCancel').hidden,true);
  assert.equal(g.storage.has('parryTowerInputOffset_v1'),false);
  const silent=makeHarness({parryTowerSettings_v1:'{"sfx":0}'});
  silent.press('tutorialBtn');silent.press('calibrationStart');
  assert.equal(silent.bloodTest().calibrationInfo(),null);
- silent.press('tutorialNoOffset');assert.equal(silent.state().mode,'combat');
+ silent.press('calibrationApply');assert.equal(silent.state().mode,'settings');
+ assert.match(silent.el.get('calibrationStatus').textContent,/効果音/);
+ silent.press('settingsCloseBtn');assert.equal(silent.state().mode,'title');
+ silent.press('settingsBtn');assert.equal(silent.el.get('calibrationStart').hidden,false);
 });
 test('tutorial count follows physical guard then the calibrated input, and resumes regular pause',()=>{
  for(const offset of [-85,85]){
@@ -3390,7 +3403,7 @@ test('tutorial count follows physical guard then the calibrated input, and resum
 
 test('first-floor tutorial survives mistakes including fundoshi, teaches guard and parry, then offers normal loot and proceeds to floor 2',()=>{
  const save={parryTowerPermanent_v1:JSON.stringify({unlockedSkins:['fundoshi'],equippedSkin:'fundoshi'})};
- const g=makeHarness(save);g.press('tutorialBtn');g.press('tutorialNoOffset');const d=g.bloodTest();assert.equal(d.tutorialInfo().active,true);assert.equal(g.state().floor,1);
+ const g=makeHarness({...save,parryTowerInputOffset_v1:'0'});g.press('tutorialBtn');const d=g.bloodTest();assert.equal(d.tutorialInfo().active,true);assert.equal(g.state().floor,1);
  d.setEnemyAttack(999999);d.incoming(999999);assert.equal(g.state().hp,g.state().maxHp);resolveBloodParry(g,-40);assert.equal(g.state().mode,'combat');assert.equal(d.tutorialInfo().step,1);
  g.frame(g.now+500);assert.equal(g.state().mode,'pause');g.press('tutorialPractice');
  d.setEnemyHp(1);resolveBloodParry(g,20);assert.equal(d.tutorialInfo().step,2);assert.equal(g.state().mode,'combat');

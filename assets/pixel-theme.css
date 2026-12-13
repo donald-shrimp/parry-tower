@@ -375,11 +375,12 @@ body {background:var(--bg)}
 #settingsCover[data-tutorial=true] :is(.settings-volume,.settings-switches,.timing-calibration h3,.latency-title,.latency-slider,.latency-note,#saveStatus) {display:none}
 .app #settingsCover[data-tutorial=true] h2 {font-size:clamp(20px,5vw,28px);margin:0}
 #settingsCover[data-tutorial=true] .timing-calibration {text-align:center;margin:0;padding:0;border:0}
-.app #tutorialSetup p,.app .timing-lesson p {text-align:left;line-height:1.65;font-size:14px;margin:12px 0}
-.app #tutorialSetup strong,.app .timing-lesson strong {color:var(--brass)}
+.app .timing-lesson p {text-align:left;line-height:1.65;font-size:14px;margin:12px 0}
+.app .timing-lesson strong {color:var(--brass)}
 .app #settingsCover[data-tutorial=true] .actionrow {margin:8px 0;gap:6px;flex-wrap:wrap}
 .app #settingsCover[data-tutorial=true] button {min-height:40px;font-size:14px;padding:8px 12px}
-#tutorialNoOffset {margin-top:12px}
+#settingsCover[data-tutorial=true] .calibration-info {min-height:3.25em;margin:6px 0;justify-content:center}
+.app #settingsCover[data-tutorial=true] #calibrationApply {width:100%;min-height:56px;font:700 16px/1.4 system-ui,sans-serif}
 #calibrationApply {scroll-margin-bottom:12px}
 .app #settingsCover[data-tutorial=true] #calibrationStatus {font-size:13px;text-align:left;color:#ffe1a9}
 .app .timing-lesson {width:min(100%,450px)}
@@ -398,6 +399,6 @@ body {background:var(--bg)}
 .app #tutorialCount b {line-height:24px;font-size:14px}
 @media(max-width:540px){
  .app .tutorial-guide {top:5px;left:5px;right:5px;padding:6px 9px}
- .app #tutorialSetup p,.app .timing-lesson p {font-size:13px;margin:8px 0}
+ .app .timing-lesson p {font-size:13px;margin:8px 0}
  .app .arena:has(#settingsCover[data-tutorial=true]:not([hidden])) {min-height:min(485px,calc(100svh - 72px))}
 }
