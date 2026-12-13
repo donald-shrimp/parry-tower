@@ -37,6 +37,10 @@ body {background:var(--bg)}
 .app canvas#gameCanvas {height:clamp(390px,49vw,575px)}
 .battle-hud {background:#191a24;border-bottom:2px solid #66616b}
 .app .battlehead {padding:8px 14px 4px;border:0;justify-content:space-between;min-height:36px}
+.hud-coins {display:flex;align-items:center;gap:5px;flex:none;color:var(--brass);font:20px/1 var(--pixel-font);white-space:nowrap}
+.coin-gain-slot {flex:1;min-width:0;container-type:inline-size;text-align:right}
+#towerCoinGain {display:inline-block;opacity:0;color:#ffe1a0;font:14px/1 var(--pixel-font)}
+@container (width < 44px) {#towerCoinGain {display:none}}
 .app .floorlabel {display:flex;align-items:baseline;gap:3px 9px;min-width:0;white-space:nowrap;letter-spacing:.035em}
 .app .floorlabel strong {color:var(--brass);margin:0;line-height:1;flex:none}
 .app .zone-label {margin:0;color:var(--ink);min-width:0;overflow:hidden;text-overflow:ellipsis;font:600 12px/1.45 system-ui,sans-serif}
@@ -294,6 +298,9 @@ body {background:var(--bg)}
  .app canvas#gameCanvas {height:clamp(384px,65svh,530px)}
  .app .arena-card {border-width:4px}
  .app .battlehead,.app .battlefoot {padding-inline:9px}
+ .app .battlehead,.app .floorlabel {gap:5px}
+ .hud-coins {gap:3px;font-size:16px}
+ .hud-coins .pixel-icon {width:16px;height:16px}
  .app .bars {padding-inline:9px;gap:15px}
  .app .battle-track {font-size:10px;line-height:1.3}
  .battle-track .pixel-icon {display:none}

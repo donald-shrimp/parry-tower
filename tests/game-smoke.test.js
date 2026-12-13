@@ -1530,7 +1530,7 @@ test('v0.7.0 crossroads routes, tower coins and both entrypoints render correctl
  for(const page of ['index.html','dev.html']){
   const html=fs.readFileSync(page,'utf8');
   for(const id of ['routeCover','routeCards','roomCover','roomActions','roomNote','roomTitle',
-   'routeSkillCover','routeSkillCards','towerCoinsLabel'])assert.ok(html.includes('id="'+id+'"'),id+' in '+page);
+   'routeSkillCover','routeSkillCards','towerCoinsLabel','hudCoins','towerCoinGain'])assert.ok(html.includes('id="'+id+'"'),id+' in '+page);
   for(const asset of ['routes','events'])assert.ok(html.includes('src="./assets/'+asset+'.js?v='+BUILD+'&r='),asset);
   assert.match(html,new RegExp(String.raw`${BUILD_PATTERN}`));
  }
@@ -1579,7 +1579,11 @@ test('highlighting a route changes only the selection until the player confirms'
 
 test('run HUD stays mounted through pause, settings, reward and rooms and resets at the title',()=>{
  const g=makeHarness({},true),d=g.bloodTest();
- const hud=()=>{assert.equal(g.el.get('battleHud').hidden,false);assert.equal(g.el.get('battleFooter').hidden,false);};
+ const hud=()=>{
+  assert.equal(g.el.get('battleHud').hidden,false);
+  assert.equal(g.el.get('battleFooter').hidden,false);
+  assert.equal(g.el.get('hudCoins').textContent,g.state().towerCoins.toLocaleString('ja-JP'));
+ };
  assert.equal(g.el.get('battleHud').hidden,true);
  g.press('settingsBtn');assert.equal(g.el.get('battleHud').hidden,true);g.press('settingsCloseBtn');
  g.dev().launch(3,'slime:normal');hud();
@@ -1651,6 +1655,8 @@ test('blood trial preserves combo, spawns an elite and pays 14 tower coins plus 
  assert.equal(g.state().towerCoins,14);
  assert.equal(g.state().towerCoinsEarned,14);
  assert.equal(String(g.el.get('towerCoinsLabel').textContent),'14');
+ assert.equal(g.el.get('hudCoins').textContent,'14');
+ assert.equal(g.el.get('towerCoinGain').textContent,'+14');
  g.frame(g.now+950);
  assert.equal(g.state().mode,'reward','trial retains normal skill reward');
  g.press('healBtn');
@@ -1681,6 +1687,7 @@ test('merchant requires run coins and keeps soul currency separate',()=>{
  assert.equal(g.state().mode,'room','26-coin scroll is unaffordable at 18');
  g.roomChoose('buy:reroll');
  assert.equal(g.state().towerCoins,6);
+ assert.equal(g.el.get('hudCoins').textContent,'6');
  assert.equal(g.state().rerolls,rerolls+1);
  assert.equal(g.state().souls,soul);
  assert.equal(g.state().roomStage,'result');
@@ -1795,6 +1802,19 @@ test('mirror skip returns to the same event, allowing the +12 coin choice',()=>{
  assert.equal(g.state().towerCoins,12);
  g.roomChoose('continue');
  assert.equal(g.state().floor,9);
+});
+test('HUD formats the current run balance and only animates actual awards',()=>{
+ const {g,d}=makeCrossroads(8),gain=g.el.get('towerCoinGain'),animations=[];
+ gain.animate=()=>animations.push(gain.textContent);
+ d.setTowerCoins(1234);
+ assert.equal(g.el.get('hudCoins').textContent,'1,234');
+ assert.deepEqual(animations,[]);
+ g.routeSelect('event');d.setEvent('traveler');g.roomChoose('event:coins');
+ assert.equal(g.el.get('hudCoins').textContent,'1,252');
+ g.roomChoose('continue');g.frame(g.now+40);
+ assert.deepEqual(animations,['+18']);
+ g.dev().reset();
+ assert.equal(g.el.get('hudCoins').textContent,'0');
 });
 test('traveler offers either 18 coins or one reroll and 10 shield, without an extra reward',()=>{
  for(const [action,coins,shield] of [['event:coins',18,0],['event:ward',0,10]]){
