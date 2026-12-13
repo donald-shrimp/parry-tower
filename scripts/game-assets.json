@@ -1,5 +1,5 @@
 {
-  "build": "v1.3.4",
+  "build": "v1.3.5",
   "pages": [
     "index.html",
     "dev.html"
