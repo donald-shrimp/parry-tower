@@ -3374,15 +3374,41 @@ test('interruption, invalid samples and muted audio cannot bypass tutorial calib
  silent.press('settingsCloseBtn');assert.equal(silent.state().mode,'title');
  silent.press('settingsBtn');assert.equal(silent.el.get('calibrationStart').hidden,false);
 });
+test('tutorial keeps earned guards across misses, accidental parries and suspension',()=>{
+ const g=makeHarness({parryTowerInputOffset_v1:'0'});
+ g.press('tutorialBtn');resolveBloodParry(g,-40);
+ settleCurrentAttack(g);assert.equal(g.state().lastStrikeKind,'miss');
+ resolveBloodParry(g);assert.equal(g.state().lastStrikeKind,'just');
+ assert.match(g.el.get('tutorialTitle').textContent,/1 \/ 3/);
+ g.press('pauseBtn');g.press('suspendBtn');
+ const resumed=reloadHarness(g);resumed.press('continueBtn');
+ assert.match(resumed.el.get('tutorialTitle').textContent,/1 \/ 3/);
+ resolveBloodParry(resumed,-40);assert.equal(resumed.bloodTest().tutorialInfo().step,0);
+ resolveBloodParry(resumed,-40);assert.equal(resumed.bloodTest().tutorialInfo().step,1);
+});
+
 test('tutorial count follows physical guard then the calibrated input, and resumes regular pause',()=>{
  for(const offset of [-85,85]){
   const g=makeHarness({parryTowerInputOffset_v1:String(offset)}),d=g.bloodTest();
   g.press('tutorialBtn');assert.equal(g.state().mode,'combat');
   const count=g.el.get('tutorialCount'),beat=g.state().beat*1000,at=g.state().attackAt;
   for(let i=3;i>=1;i--){g.frame(at-i*beat+1);assert.equal(count.dataset.beat,String(4-i));}
-  g.clock(at-330);g.hold();g.frame(at+135);g.release();
-  assert.equal(d.tutorialInfo().step,1);assert.equal(g.state().lastStrikeKind,'guard');
-  g.frame(at+650);assert.equal(g.state().mode,'pause');assert.equal(g.el.get('tutorialTimingCover').hidden,false);
+  const title=()=>g.el.get('tutorialTitle').textContent;
+  assert.match(title(),/0 \/ 3/);
+  g.clock(at-330);g.hold();
+  for(let i=1;i<=3;i++){
+   const impact=g.state().attackAt;
+   assert.ok(Math.abs(impact-at-(i-1)*beat*4)<1e-5);
+   g.frame(impact+135);
+   assert.equal(g.state().lastStrikeKind,'guard');
+   assert.ok(title().endsWith(i+' / 3'));
+   assert.equal(d.tutorialInfo().step,i===3?1:0);
+   if(i<3)assert.equal(count.dataset.beat,'4');
+   g.frame(impact+650);
+   if(i<3)assert.equal(g.state().mode,'combat');
+  }
+  g.release();
+  assert.equal(g.state().mode,'pause');assert.equal(g.el.get('tutorialTimingCover').hidden,false);
   assert.equal(g.el.get('pauseCover').hidden,true);assert.equal(g.state().scoreActive,false);
   g.frame(at+8000);g.press('tutorialPractice');
   assert.equal(g.state().mode,'combat');assert.equal(g.el.get('tutorialTimingCover').hidden,true);
@@ -3404,7 +3430,9 @@ test('tutorial count follows physical guard then the calibrated input, and resum
 test('first-floor tutorial survives mistakes including fundoshi, teaches guard and parry, then offers normal loot and proceeds to floor 2',()=>{
  const save={parryTowerPermanent_v1:JSON.stringify({unlockedSkins:['fundoshi'],equippedSkin:'fundoshi'})};
  const g=makeHarness({...save,parryTowerInputOffset_v1:'0'});g.press('tutorialBtn');const d=g.bloodTest();assert.equal(d.tutorialInfo().active,true);assert.equal(g.state().floor,1);
- d.setEnemyAttack(999999);d.incoming(999999);assert.equal(g.state().hp,g.state().maxHp);resolveBloodParry(g,-40);assert.equal(g.state().mode,'combat');assert.equal(d.tutorialInfo().step,1);
+ d.setEnemyAttack(999999);d.incoming(999999);assert.equal(g.state().hp,g.state().maxHp);
+ for(let i=0;i<3;i++)resolveBloodParry(g,-40);
+ assert.equal(g.state().mode,'combat');assert.equal(d.tutorialInfo().step,1);
  g.frame(g.now+500);assert.equal(g.state().mode,'pause');g.press('tutorialPractice');
  d.setEnemyHp(1);resolveBloodParry(g,20);assert.equal(d.tutorialInfo().step,2);assert.equal(g.state().mode,'combat');
  g.press('tutorialNext');resolveBloodParry(g,20);assert.equal(g.state().mode,'victory');assert.equal(d.tutorialInfo().active,false);g.frame(g.now+950);assert.equal(g.state().mode,'reward');g.press('healBtn');assert.equal(g.state().floor,2);assert.equal(g.state().mode,'combat');

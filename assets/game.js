@@ -1026,18 +1026,19 @@ function tryCalibration(){
  $('calibrationTry').hidden=false;$('calibrationApply').hidden=false;$('calibrationCancel').hidden=false;
 }
 // A short delay lets the guard land before the reading break. Never persist a wall-clock deadline.
+const TUTORIAL_GUARDS=3;
 let tutorialLessonAt=null;
-function syncTutorial(hint=''){
+function syncTutorial(hint='',guards=game.guards){
  const active=game.tutorial&&!game.tutorialFinishing&&game.floor===1&&game.mode==='combat';
  $('tutorialGuide').hidden=!active;
  if(!active){tutorialLessonAt=null;return;}
  const step=game.tutorialStep;
  const rows=[
-  ['① ガード','今から戦闘画面を長押し。敵が盾に当たるまで離さないで。'],
+  ['① ガード　'+guards+' / '+TUTORIAL_GUARDS,'戦闘画面を長押しして、盾に当たる音を'+TUTORIAL_GUARDS+'回聞こう。'],
   ['② パリィ','3・2・1の次の拍で、戦闘画面を1回タップ！'],
   ['パリィ成功！','あとは自由に戦おう。ぴったり押せたらジャスト！ 敵を倒して2Fへ。']
  ];
- $('tutorialTitle').textContent=tutorialLessonAt!==null?'ガード成功！':rows[step][0];
+ $('tutorialTitle').textContent=tutorialLessonAt!==null?'ガード成功！　'+guards+' / '+TUTORIAL_GUARDS:rows[step][0];
  $('tutorialText').textContent=hint||rows[step][1];
  $('tutorialBeatLabel').textContent=step?'タップ':'ガード';
  $('tutorialCount').hidden=step===2||tutorialLessonAt!==null;
@@ -1047,18 +1048,22 @@ function syncTutorial(hint=''){
 function tutorialResult(kind,effectAt){
  if(!game.tutorial||game.floor!==1)return;
  const parried=kind==='just'||kind==='parry';
+ // The first lesson starts with the run. resolveGuardStrike records this hit just after us.
+ const guards=game.guards+Number(kind==='guard');
  let hint='';
  if(game.tutorialStep===0){
   if(kind==='guard'){
-   game.tutorialStep=1;tutorialLessonAt=effectAt+450;
-   hint='指を離そう。';
+   if(guards>=TUTORIAL_GUARDS){
+    game.tutorialStep=1;tutorialLessonAt=effectAt+450;
+    hint='指を離そう。';
+   }else hint='長押しのまま「3・2・1」の次の音を聞こう。';
   }else if(parried)hint='今のはパリィ！ 今度は早めに押して、そのまま長押ししよう。';
  }else if(game.tutorialStep===1){
   if(parried)game.tutorialStep=2;
   else if(kind==='guard')hint='盾を下ろそう。指を離して、次は当たる拍で短くタップ。';
   else if(game.lastAttemptDelta<0)hint='少し早いよ。敵が盾に当たる拍まで待とう。';
  }else if(parried)game.tutorialFinishing=true;
- syncTutorial(hint);
+ syncTutorial(hint,guards);
 }
 function updateTutorial(now){
  if(game.mode!=='combat'||!game.tutorial||game.tutorialStep===2)return;
