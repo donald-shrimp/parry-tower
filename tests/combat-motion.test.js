@@ -34,6 +34,7 @@ test('all 26 live opponents use their own chart, palette identity and correct ri
    const s=live(attackAt-60),id=shared[enemy.id]||enemy.id;
    assert.equal(s.enemy,enemy);assert.equal(s.motionId,id);
    assert.equal(!!s.style.greatsword,id==='guardian');
+   assert.equal(!!s.style.highGuard,id==='guardian');
    assert.equal(S.keys(s,S.adopted,s.hits.length-1,'B').short,span<=beat*1.5+1e-7);
    const pending=live(attackAt+60);
    close(pending.hits[1]-attackAt,beat*rhythm[index%rhythm.length]);
@@ -127,8 +128,28 @@ test('forge colour survives without Canvas filters and preserves transparency',a
  }
 });
 
-test('live B+ matches the lab through the short fourth hit and finishing blow',()=>{
- const lab=S.score({sequence:'chart',greatsword:true,offset:70}),v=S.adopted;
+test('gameplay paints both elemental layers and the matching blade trail only for guardian variants',()=>{
+ const calls=[],window={ParryCombatArt:{eliteAura(){},rareAura(){}},
+  ParryPixelFX:{guardianAura(ctx,id,actor,now,charge,front){calls.push([id,front,actor,charge]);}}};
+ const ctx={save(){},restore(){},scale(){},translate(){}};
+ const paint={prepare(){},shadow(){},dust(){},draw(){calls.push('actor')},
+  ribbon(ctx,frames,who,smear,keyed,id){calls.push(['trail',id]);}};
+ require('node:vm').runInNewContext(fs.readFileSync('assets/combat-motion.js','utf8'),{
+  window,MotionScore:S,MotionPoses:M,MotionPaint:paint,ParryHeroPuppet:{skinReady:()=>true}
+ });
+ const camera=window.ParryCombatMotion;
+ for(const id of ['guardian','forge_master','frost_priest','endking','star_warden']){
+  calls.length=0;
+  const enemy=E.byId[id],frame=camera.frame({enemy,now:1950,width:360,height:500,beat:500,attackAt:2000,span:2000,opening:true});
+  camera.enemy(ctx,frame,false);
+  const a=frame.q.enemy;
+  if(enemy.sprite==='guardian')assert.deepEqual(calls,[[id,false,a,1],['trail',id],'actor',[id,true,a,1]]);
+  else assert.deepEqual(calls,[['trail',null],'actor']);
+ }
+});
+
+test('live high guard matches the lab through the short fourth hit and finishing blow',()=>{
+ const lab=S.score({sequence:'chart',greatsword:true,highGuard:true,offset:70}),v=S.adopted;
  const hits=lab.hits.map(t=>t+12345);
  lab.hits=hits; // Use the same absolute clock for the idle breathing cycle.
  for(const fps of [30,60,120])for(let j=0;j<fps*3;j++){

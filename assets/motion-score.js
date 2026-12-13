@@ -49,7 +49,7 @@
  function live({enemy,beat,attackAt,span,opening,previous,now}){
   const motionId=Object.hasOwn(styles,enemy.id)?enemy.id:enemy.sprite;
   if(!Object.hasOwn(styles,motionId))return null;
-  const style=motionId==='guardian'?greatswordStyle:styles[motionId];
+  const style=motionId==='guardian'?highGuardStyle:styles[motionId];
   const current={enemy,motionId,style,slide:true,beat,firstIndex:enemy.index||0,
    firstGap:opening?Infinity:span,hits:[attackAt],result:'contact',delay:0};
   if(previous&&previous.at===attackAt){
@@ -155,7 +155,7 @@
   pass:[.51,-1,-.11,-.15,.38,1,0],diagonal:[.76,2,-.12,-.18,.55,1,0],
   drive:[.93,5,-.095,-.13,.80,1,0]
  };
- // Lab comparison: the original B guard uses the unrotated ready drawing.
+ // The original B guard uses the unrotated ready drawing.
  // B+ selects the bent-arm passing drawing at .12, so keep the blade at 0
  // until the cut. Retain the B+ planted feet, apex and release timing.
  const highGuardStyle={...greatswordStyle,highGuard:true,liftStroke:0};
