@@ -353,7 +353,7 @@ function setMode(mode){
  $('battleFooter').hidden=!hasRun;
  $('dailyStarter').hidden=!(game.daily&&game.floor===1&&mode==='combat');
  $('comboHud').hidden=mode!=='combat';
- $('practiceTools').hidden=!game.practice;
+ $('practiceTools').hidden=!game.practice||game.tutorial;
  $('practiceEnemy').disabled=mode!=='combat';
  $('exitPracticeBtn').hidden=!game.practice||mode!=='pause';
  $('suspendBtn').hidden=!!game.practice;
@@ -380,7 +380,7 @@ function syncHUD(){
  $('floorNumber').textContent=game.practice?'稽古':game.daily?floorLabel+' / '+Daily.FLOORS+'F':floorLabel+'F';
  const enemyBadge=game.practice?'':enemy?.rare?'RARE':enemy?.boss?(enemy.elite?'ELITE BOSS':'BOSS'):enemy?.elite?'ELITE':'';
  $('floorBadge').textContent=game.ascension?Oaths.label(game.ascension)+(enemyBadge?' · '+enemyBadge:''):enemyBadge;
- $('zoneLabel').textContent=game.practice?'稽古場':currentZone().name;
+ $('zoneLabel').textContent=game.introDaily?'本日の試練・練習':game.practice?'稽古場':currentZone().name;
  $('enemyName').textContent=enemy?.name||'塔の入口';
  $('enemyBarName').textContent=enemy?.name||'敵';
  $('comboLabel').textContent=game.combo||0;
@@ -673,6 +673,14 @@ function renderModeSelect(ascension=0){
  if(best)$('dailyBest').textContent='今日の自己ベスト '+best.floors+'F踏破 · JUST '+formatDailyRate(best);
  return today;
 }
+// Daily attempts have their own results and never increment the main run counter.
+function firstChallenge(){
+ if(DEV_MODE||meta.runs>0)return false;
+ return [1,2].every(version=>{
+  const results=saves.readJson(Daily.resultKey({version})).value;
+  return Object.keys(Daily.readResults(results,version)).length===0;
+ });
+}
 // Shared run/menu operations. These private navigation fields never enter a saved run.
 function createGameController(){
  let clockPausedPhase=false,pauseAt=0,settingsReturn='title',pendingStart=null,shownDaily=null,selectedOath=0;
@@ -699,7 +707,8 @@ function createGameController(){
  function requestStart({tutorial=false,daily=null,ascension=0}={}){
   if(ascension>maxUnlockedAscension())return;
   const previous=!DEV_MODE&&readCheckpoint(!!daily);
-  pendingStart={tutorial,daily,ascension,returnMode:game.mode};
+  const intro=game.mode==='modeSelect'&&firstChallenge();
+  pendingStart={tutorial:tutorial||intro,daily,ascension,returnMode:game.mode};
   if(previous){
    $('newRunMessage').textContent=daily
     ?previous.game.daily.day+'の試練（'+previous.game.floor+'F）の中断データを置き換えます。'
@@ -721,14 +730,26 @@ function createGameController(){
   beginPendingRun();
  }
  function finishTutorialSetup(){
-  if(!pendingStart?.tutorial||game.mode!=='settings')return;
+  if(!pendingStart?.tutorial||game.mode!=='settings'||!calibration?.result)return;
+  setInputOffset(calibration.result.candidate);
   cancelCalibration();configureTutorialSetup(false);
   beginPendingRun();
  }
  function beginPendingRun(){
   const {tutorial,daily,ascension}=pendingStart;pendingStart=null;
   if(daily&&daily.day!==Daily.dayAt()){openModeSelect();return;}
+  // Keep the scored course and both checkpoints untouched during the warm-up.
+  if(tutorial&&daily){
+   start(true,'slime:normal',{tutorial:true,introDaily:daily});
+   return;
+  }
   removeCheckpoint(!!daily);start(false,null,{tutorial,skinEffects:true,daily,ascension});
+ }
+ function enterDailyAfterLesson(){
+  if(!game.introDaily||game.mode!=='combat')return;
+  stopScore();clearGuardInput();
+  pendingStart={daily:game.introDaily,tutorial:false,ascension:0};
+  beginPendingRun();
  }
  function cancelStart(){
   const {returnMode,daily,tutorial}=pendingStart||{};pendingStart=null;
@@ -770,6 +791,7 @@ function createGameController(){
   if($('settingsBtn').disabled||game.mode==='settings'||deathInputBlocked())return;
   if(game.mode==='combat')togglePause();
   settingsReturn=game.mode;
+  configureTutorialSetup(false);
   if(settingsReturn!=='pause')pauseAt=performance.now();
   setMode('settings');
   renderSettingsPreferences(preferences);
@@ -798,8 +820,10 @@ function createGameController(){
   const daily=devOptions?.daily,kit=daily?Daily.kit(daily):null;
   const runSkin=DEV_MODE?devPreviewSkin:permanent.equippedSkin,runEffects=!daily&&(DEV_MODE?!!devOptions?.skinEffects:true);
   if(DEV_MODE){if(score.active&&(devMusicAudition||score.music!=='crypt'))stopScore();devMusicAudition=false;devMusicTheme=MUSIC?.get(devOptions?.musicId)?devOptions.musicId:'auto';}
-  if(practice&&((!book.seen[practiceKey]&&!(DEV_MODE&&devOptions?.allowUnseenPractice))||!P.findByKey(practiceKey)))return;
-  if(practice)populatePracticeEnemies(practiceKey,DEV_MODE&&devOptions?.allowUnseenPractice);
+  if(practice&&!devOptions?.introDaily){
+   if((!book.seen[practiceKey]&&!(DEV_MODE&&devOptions?.allowUnseenPractice))||!P.findByKey(practiceKey))return;
+   populatePracticeEnemies(practiceKey,DEV_MODE&&devOptions?.allowUnseenPractice);
+  }
   const initialLevels=kit?Object.fromEntries(kit.skills.map(id=>[id,1])):practice?{}:PR.initialLevels(permanent,SKILLS);
   const sealedSkillIds=practice||daily?[]:PR.activeSeals(permanent,SKILLS);
   const bonuses=Object.fromEntries(
@@ -819,6 +843,7 @@ function createGameController(){
    extraRerolls:practice||daily?0:PR.value(permanent,'extraReroll'),
    bonuses,legacyVisual:PR.extraEnabled(permanent,'legacyVisual'),tutorial:!!devOptions?.tutorial
   },t);
+  if(devOptions?.introDaily)game.introDaily=devOptions.introDaily;
   if(!practice&&daily?.version!==1)game.trialSkills=RunState.createTrialSkills();
   if(daily){
    Object.assign(game,{daily,relics:[kit.relic],rewardDraw:0});
@@ -882,7 +907,7 @@ function createGameController(){
  }
  return Object.freeze({
   openModeSelect,closeModeSelect,changeOath,requestMain,requestStart,confirmStart,cancelStart,requestDaily,retryDaily,restoreCheckpoint,
-  openSettings,closeSettings,finishTutorialSetup,title,start,startPractice,pauseForClock,togglePause,
+  openSettings,closeSettings,finishTutorialSetup,enterDailyAfterLesson,title,start,startPractice,pauseForClock,togglePause,
   pausedAt:()=>pauseAt
  });
 }
@@ -922,18 +947,30 @@ function syncSettingsSaveStatus(){
  $('saveStatus').textContent=DEV_MODE?'Devの変更は保存しません。':saveFailed?'このブラウザに保存できません。':readCheckpoint()?'中断データをこのブラウザに保存しています。':'進行はこのブラウザに自動保存します。';
 }
 function configureTutorialSetup(active){
+ $('settingsBody').scrollTop=0;
  $('settingsCover').dataset.tutorial=String(active);
  $('settingsHeading').textContent=active?'拍の自動調整':'設定';
  $('settingsCloseBtn').textContent=active?'戻る':'閉じる';
- $('tutorialSetup').hidden=$('tutorialNoOffset').hidden=!active;
- $('calibrationStart').textContent=active?'音を鳴らして始める':'おすすめ補正を測る';
+ syncCalibrationButton();
  $('calibrationApply').textContent=active?(DEV_MODE?'適用してガードへ':'保存してガードへ'):'この補正を保存';
- $('calibrationStatus').textContent=active?'あとから「設定」でも調整できます。':'3 → 2 → 1 → GO のあと、16回タップ。';
+ $('calibrationStatus').textContent=active?'音とタップのずれを測り、パリィの判定を合わせます。':'';
+}
+function calibrationActive(){return calibration?.kind==='measure'||calibration?.kind==='try'}
+function syncCalibrationButton(){
+ const tapping=calibrationActive(),counting=calibration?.kind==='measure'&&!calibration.ready;
+ const guided=$('settingsCover').dataset.tutorial==='true';
+ $('calibrationStart').hidden=guided&&!!calibration?.result;
+ $('settingsCloseBtn').style.visibility=guided&&tapping?'hidden':'';
+ $('calibrationStart').disabled=counting;
+ $('calibrationStart').className=calibration?.kind==='result'&&calibration.result?'secondary':'primary';
+ $('calibrationPulse').hidden=!tapping;
+ const idle=guided?'音を鳴らして始める':'自動調整を開始';
+ $('calibrationLabel').textContent=tapping?'拍に合わせてタップ':calibration?.kind==='result'?'もう一度測る':idle;
 }
 function cancelCalibration(){
  $('tutorialProgress').hidden=true;$('tutorialProgress').value=0;
  for(const node of calibrationNodes)try{node.stop()}catch(e){}calibrationNodes=[];calibration=null;
- $('calibrationTap').disabled=true;$('calibrationStart').disabled=false;
+ syncCalibrationButton();
  for(const id of ['calibrationTry','calibrationApply','calibrationCancel'])$(id).hidden=true;
  $('calibrationPulse').style.transform='scale(1)';$('calibrationPulse').textContent='♫';
 }
@@ -947,21 +984,18 @@ function startCalibration(){
  cancelCalibration();
  const guided=$('settingsCover').dataset.tutorial==='true';
  if(!audioEnabled||preferences.sfx===0){
-  $('calibrationStatus').textContent=guided?'音がオフです。「戻る」から設定で音を有効にするか、調整せずに進めます。':'効果音の音量を上げて、SOUND ONで測ってください。';return;
+  $('calibrationStatus').textContent=guided?'「戻る」でタイトルに戻り、設定で音声をオンにして効果音の音量を上げてください。':'効果音の音量を上げて、SOUND ONで測ってください。';return;
  }
  if(!audio.prepareScore()){$('calibrationStatus').textContent='音を再生できません。もう一度お試しください。';return}
- if(guided){
-  $('tutorialProgress').hidden=false;
-  $('calibrationStart').textContent='もう一度測る';
- }
+ if(guided)$('tutorialProgress').hidden=false;
  audioClock.reset();const start=audio.context.currentTime+1;
  calibration={kind:'measure',start,targets:Array.from({length:CALIBRATION_COUNT_IN+CALIBRATION_SAMPLES},(_,i)=>start+i*.5),used:new Set(),errors:[],result:null};
  for(const [i,t]of calibration.targets.entries())calibrationTone(t,i%4===0?1046:784);
- $('calibrationTap').disabled=true;$('calibrationStart').disabled=true;$('calibrationCancel').hidden=false;
- $('calibrationPulse').textContent='3';$('calibrationStatus').textContent='3 → 2 → 1 → GO';
+ syncCalibrationButton();$('calibrationCancel').hidden=guided;
+ $('calibrationPulse').textContent='3';$('calibrationStatus').textContent='0 / '+CALIBRATION_SAMPLES+' 回測定';
 }
 function calibrationTap(){
- if(game.mode!=='settings'||!['measure','try'].includes(calibration?.kind))return;
+ if(game.mode!=='settings'||!calibrationActive())return;
  const now=performance.now(),c=calibration;
  if(c.kind==='measure'&&now<scoreToPerf(c.targets[CALIBRATION_COUNT_IN],0))return;
  let best=-1,error=Infinity;
@@ -982,15 +1016,15 @@ function updateCalibration(){
  if(c.kind==='measure'){
   const counting=beat<CALIBRATION_COUNT_IN;
   $('calibrationPulse').textContent=counting?['3','2','1','GO'][Math.max(0,beat)]:'♫';
-  $('calibrationTap').disabled=counting;
-  if(!counting&&!c.ready){c.ready=true;$('calibrationStatus').textContent=c.errors.length+' / '+CALIBRATION_SAMPLES+' 回測定';$('calibrationTap').focus?.();}
+  if(!counting&&!c.ready){c.ready=true;syncCalibrationButton();$('calibrationStart').focus?.({preventScroll:true});}
  }
  if(c.kind==='measure'&&performance.now()>scoreToPerf(c.targets.at(-1),0)+300){
-  c.kind='result';c.result=PREF.recommend(c.errors);$('calibrationTap').disabled=true;$('calibrationStart').disabled=false;
+  c.kind='result';c.result=PREF.recommend(c.errors);syncCalibrationButton();
   $('calibrationStatus').textContent=c.result?'おすすめ '+(c.result.candidate>=0?'+':'')+c.result.candidate+'ms · '+c.result.count+'回の入力から測定'+(c.result.clamped?'（調整範囲の上限・下限に合わせています）':''):'入力が少ないか、ばらつきが大きいため測れませんでした。もう一度試してください。';
-  $('calibrationTry').hidden=!c.result;$('calibrationApply').hidden=!c.result;
-  if($('settingsCover').dataset.tutorial==='true'){
-   $('tutorialProgress').hidden=true;$('calibrationCancel').hidden=true;
+  const guided=$('settingsCover').dataset.tutorial==='true';
+  $('calibrationTry').hidden=guided||!c.result;$('calibrationApply').hidden=!c.result;
+  if(guided){
+   $('tutorialProgress').hidden=true;
    if(c.result){
     const ms=c.result.candidate;
     const adjustment=ms?Math.abs(ms)+'ms'+(ms>0?'遅く':'早く')+'します。':'そのままにします。';
@@ -998,52 +1032,62 @@ function updateCalibration(){
    }
    $(c.result?'calibrationApply':'calibrationStart').focus();
   }
- }else if(c.kind==='try'&&audio.context.currentTime>c.start+3.6){c.kind='result';$('calibrationStart').disabled=false;$('calibrationTap').disabled=true;}
+  if(c.result)$('calibrationApply').scrollIntoView({block:'nearest'});
+ }else if(c.kind==='try'&&audio.context.currentTime>c.start+3.6){
+  c.kind='result';syncCalibrationButton();
+  $('calibrationStatus').textContent='おすすめ '+(c.result.candidate>=0?'+':'')+c.result.candidate+'ms';
+ }
 }
 function tryCalibration(){
- if(!calibration?.result||!audio.prepareScore())return;
+ if($('settingsCover').dataset.tutorial==='true'||!calibration?.result||!audio.prepareScore())return;
  const result=calibration.result;cancelCalibration();
  audioClock.reset();const start=audio.context.currentTime+.5;
  calibration={kind:'try',start,result,targets:Array.from({length:6},(_,i)=>start+i*.5),used:new Set()};
  for(const at of calibration.targets)calibrationTone(at,784);
- $('calibrationTap').disabled=false;
- $('calibrationStatus').textContent='候補の補正で拍に合わせて試し打ち。保存するまで今の補正は変わりません。';$('calibrationTap').focus?.();
+ syncCalibrationButton();
+ $('calibrationStatus').textContent='候補で試し打ち中';$('calibrationStart').focus?.();
  $('calibrationTry').hidden=false;$('calibrationApply').hidden=false;$('calibrationCancel').hidden=false;
 }
 // A short delay lets the guard land before the reading break. Never persist a wall-clock deadline.
+const TUTORIAL_GUARDS=3;
 let tutorialLessonAt=null;
-function syncTutorial(hint=''){
+function syncTutorial(hint='',guards=game.guards){
  const active=game.tutorial&&!game.tutorialFinishing&&game.floor===1&&game.mode==='combat';
  $('tutorialGuide').hidden=!active;
  if(!active){tutorialLessonAt=null;return;}
  const step=game.tutorialStep;
  const rows=[
-  ['① ガード','今から戦闘画面を長押し。敵が盾に当たるまで離さないで。'],
+  ['① ガード　'+guards+' / '+TUTORIAL_GUARDS,'戦闘画面を長押しして、盾に当たる音を'+TUTORIAL_GUARDS+'回聞こう。'],
   ['② パリィ','3・2・1の次の拍で、戦闘画面を1回タップ！'],
-  ['パリィ成功！','あとは自由に戦おう。ぴったり押せたらジャスト！ 敵を倒して2Fへ。']
+  ['パリィ成功！',game.introDaily?'練習はここまで。本日の試練を1Fから始めよう。':'あとは自由に戦おう。ぴったり押せたらジャスト！ 敵を倒して2Fへ。']
  ];
- $('tutorialTitle').textContent=tutorialLessonAt!==null?'ガード成功！':rows[step][0];
+ $('tutorialTitle').textContent=tutorialLessonAt!==null?'ガード成功！　'+guards+' / '+TUTORIAL_GUARDS:rows[step][0];
  $('tutorialText').textContent=hint||rows[step][1];
  $('tutorialBeatLabel').textContent=step?'タップ':'ガード';
  $('tutorialCount').hidden=step===2||tutorialLessonAt!==null;
+ $('tutorialNext').textContent=game.introDaily?'試練を始める':'案内を閉じる';
  $('tutorialNext').hidden=step!==2;
  $('tutorialSkip').hidden=step===2;
 }
 function tutorialResult(kind,effectAt){
  if(!game.tutorial||game.floor!==1)return;
  const parried=kind==='just'||kind==='parry';
+ // The first lesson starts with the run. resolveGuardStrike records this hit just after us.
+ const guards=game.guards+Number(kind==='guard');
  let hint='';
  if(game.tutorialStep===0){
   if(kind==='guard'){
-   game.tutorialStep=1;tutorialLessonAt=effectAt+450;
-   hint='指を離そう。';
+   if(guards>=TUTORIAL_GUARDS){
+    game.tutorialStep=1;tutorialLessonAt=effectAt+450;
+    hint='指を離そう。';
+   }else hint='長押しのまま「3・2・1」の次の音を聞こう。';
   }else if(parried)hint='今のはパリィ！ 今度は早めに押して、そのまま長押ししよう。';
  }else if(game.tutorialStep===1){
   if(parried)game.tutorialStep=2;
   else if(kind==='guard')hint='盾を下ろそう。指を離して、次は当たる拍で短くタップ。';
   else if(game.lastAttemptDelta<0)hint='少し早いよ。敵が盾に当たる拍まで待とう。';
- }else if(parried)game.tutorialFinishing=true;
- syncTutorial(hint);
+ }else if(parried&&!game.introDaily)game.tutorialFinishing=true;
+ syncTutorial(hint,guards);
 }
 function updateTutorial(now){
  if(game.mode!=='combat'||!game.tutorial||game.tutorialStep===2)return;
@@ -1404,11 +1448,11 @@ function spawnEnemy(t){
  game.relicRustyUsed=false;game.relicStardustUsed=false;game.relicStopUsed=0;game.relicPactConsumed=false;game.relicBulwarkUsed=false;
  const floor=game.floor||1;
  let archetype;
- if(game.practice){
+ if(game.tutorial){archetype=P.findByKey('slime:normal');
+ }else if(game.practice){
   const key=game.practiceKey||$('practiceEnemy').value;
   if(!DEV_MODE&&!book.seen[key]){title();return}
   archetype=P.findByKey(key);
- }else if(game.tutorial){archetype=P.findByKey('slime:normal');
  }else if(DEV_MODE&&game.devOverride){
   archetype=P.findByKey(game.devOverride);
   game.devOverride=null;
@@ -1437,7 +1481,7 @@ function spawnEnemy(t){
   saveBook();
  }
  const stats=P.baseStats(archetype,floor,game.practice);
- const maxHp=game.practice?999999:stats.maxHp;
+ const maxHp=game.practice&&!game.tutorial?999999:stats.maxHp;
  if(game.trialSkills)RunState.resetTrialEncounter(game.trialSkills);
  const burn=CombatMath.forgeBurn(lvl('forge_fire'),stats.atk);
  game.enemy={...archetype,name:archetype.displayName,maxHp,hp:maxHp,atk:stats.atk,burn,index:0,phase:1};
@@ -2895,8 +2939,8 @@ document.addEventListener('keydown',e=>{
   }
   return;
  }
- if(game.mode==='settings'&&control&&control.id!=='calibrationTap'&&e.code!=='Escape')return;
- if(game.mode==='settings'&&['measure','try'].includes(calibration?.kind)&&['Space','Enter'].includes(e.code)){e.preventDefault();if(!e.repeat)calibrationTap();return}
+ if(game.mode==='settings'&&control&&control.id!=='calibrationStart'&&e.code!=='Escape')return;
+ if(game.mode==='settings'&&calibrationActive()&&['Space','Enter'].includes(e.code)){e.preventDefault();if(!e.repeat)calibrationTap();return}
  if(e.code==='Escape'&&game.mode==='settings'){e.preventDefault();closeSettings();return}
  if((e.code==='Space'||e.code==='Enter')&&game.mode==='combat'){
   if(control)return;
@@ -2943,18 +2987,26 @@ $('settingsBtn').addEventListener('click',openSettings);
 $('settingsCloseBtn').addEventListener('click',closeSettings);
 for(const kind of ['bgm','sfx'])$(kind+'Volume').addEventListener('input',()=>{preferences[kind]=PREF.normalize({[kind]:Number($(kind+'Volume').value)})[kind];$(kind+'VolumeValue').textContent=preferences[kind]+'%';persistPreferences()});
 for(const [id,key]of [['screenShake','shake'],['screenFlash','flash']])$(id).addEventListener('change',()=>{preferences[key]=$(id).checked;persistPreferences()});
-$('calibrationStart').addEventListener('click',startCalibration);
-$('calibrationTap').addEventListener('pointerdown',e=>{if(e.button!==undefined&&e.button!==0)return;e.preventDefault();calibrationTap()});
-$('calibrationTap').addEventListener('click',e=>{if(!e?.detail)calibrationTap()});
+// Sample on press. A release after the last beat must not start a new measurement.
+let pressedDuringCalibration=false;
+$('calibrationStart').addEventListener('pointerdown',e=>{
+ if(e.button!==undefined&&e.button!==0)return;
+ pressedDuringCalibration=calibrationActive();
+ if(pressedDuringCalibration){e.preventDefault();calibrationTap();}
+});
+$('calibrationStart').addEventListener('click',e=>{
+ if(e?.detail&&pressedDuringCalibration)return;
+ if(!calibrationActive())startCalibration();
+ else if(!e?.detail)calibrationTap();
+});
 $('calibrationCancel').addEventListener('click',()=>{cancelCalibration();$('calibrationStatus').textContent='元の補正を保っています。';});
 $('calibrationTry').addEventListener('click',tryCalibration);
 $('calibrationApply').addEventListener('click',()=>{
  if(!calibration?.result)return;
- const saved=setInputOffset(calibration.result.candidate);
  if($('settingsCover').dataset.tutorial==='true'){gameController.finishTutorialSetup();return;}
+ const saved=setInputOffset(calibration.result.candidate);
  cancelCalibration();$('calibrationStatus').textContent=saved?'補正を保存しました。':'保存できないため、今回はこの補正を使います。';
 });
-$('tutorialNoOffset').addEventListener('click',gameController.finishTutorialSetup);
 $('tutorialPractice').addEventListener('click',()=>{if(!$('tutorialTimingCover').hidden)togglePause();});
 $('startBtn').addEventListener('click',openModeSelect);
 $('modeBackBtn').addEventListener('click',closeModeSelect);
@@ -2976,8 +3028,15 @@ $('continueBtn').addEventListener('click',()=>restoreCheckpoint());
 $('newRunConfirm').addEventListener('click',confirmStart);
 $('newRunCancel').addEventListener('click',cancelStart);
 $('suspendBtn').addEventListener('click',()=>{if(game.mode!=='pause'||game.practice)return;if(!DEV_MODE){const snapshot=CP.capture({...game,mode:'combat'},choiceSet);if(!saves.writeCheckpoint(CP.keyFor(game.daily),snapshot).ok){saveFailed=true;return}}title();});
-$('tutorialNext').addEventListener('click',()=>{if(game.tutorial){game.tutorialFinishing=true;syncTutorial();checkpoint()}});
-$('tutorialSkip').addEventListener('click',()=>{game.tutorial=false;syncTutorial();checkpoint()});
+function endTutorialGuide(skip){
+ if(!game.tutorial||game.mode!=='combat')return;
+ if(game.introDaily){gameController.enterDailyAfterLesson();return;}
+ if(skip)game.tutorial=false;
+ else game.tutorialFinishing=true;
+ syncTutorial();checkpoint();
+}
+$('tutorialNext').addEventListener('click',()=>endTutorialGuide(false));
+$('tutorialSkip').addEventListener('click',()=>endTutorialGuide(true));
 
 $('upgradeOpenBtn').addEventListener('click',openUpgrade);
 $('deathUpgradeBtn').addEventListener('click',openUpgrade);
@@ -3091,5 +3150,5 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&game.mode=
  if(DEV_MODE)window.__parryDev=createDevController();
 
  window.ParryMenuLayout?.initialize(document,window.ParryMenuLayoutConfig);
- window.__parryV05=()=>({mode:game.mode,floor:game.floor,enemy:game.enemy?.preview?'？？？':game.enemy?.id,preview:!!game.enemy?.preview,practice:!!game.practice,encounterKey:game.enemy?.preview?null:game.enemy?.bookKey,encounterElite:!!game.enemy?.elite,encounterRare:!!game.enemy?.rare,discovered:Object.keys(book.seen),souls:meta.coins,bpm:score.bpm,attackBeat:game.attackBeat,attackAt:game.attackAt,beat:score.beat,scoreOrigin:score.origin,audioNow:audio.context?.currentTime,scoreActive:score.active,combo:game.combo,hp:game.hp,maxHp:game.maxHp,shield:game.shield,attackSpan:game.attackSpan,guardHeld:!!game.guardHeld,guardReady:guardReadyAt(performance.now()),lastStrikeKind:game.lastStrikeKind,parryAnimAt:game.parryAnimAt,parryCooldownRemaining:Math.max(0,(game.parryReadyAt||0)-performance.now()),parryReleaseRemaining:Math.max(0,PARRY_RELEASE_MS-(performance.now()-(game.guardReleasedAt??-99999))),offset:latencyOffset,clock:audioClock.snapshot(),rerolls:game.rerolls,reviveUsed:!!game.reviveUsed,enemyHp:game.enemy?.hp,enemyMaxHp:game.enemy?.maxHp,enemyAttack:game.enemy?.atk,bossPhase:game.enemy?.phase||1,enemyRhythm:[...(game.enemy?.rhythm||[])],phaseStage:game.phaseStage||null,phaseCountStartAt:game.phaseCountStartAt||0,finalClear:!!game.finalClear,justStreak:game.justStreak||0,overchargeCount:game.overchargeCount||0,frostCount:game.frostCount||0,frostWard:!!game.frostWard,fortitudeReady:!!game.fortitudeReady,bloodlustPending:game.bloodlustPending||0,sealedSkillIds:[...(game.sealedSkillIds||[])],runSkills:{...(game.lv||{})},skillBreaks:{...(game.skillBreaks||{})},polishedRelics:[...(game.polishedRelics||[])],charge:game.charge||0,towerCoins:game.towerCoins||0,towerCoinsEarned:game.towerCoinsEarned||0,routeTrial:!!game.routeTrial,currentRoom:game.currentRoom||null,eventId:game.eventId||null,roomStage:game.roomStage||null,routeSkillSet:[...(game.routeSkillSet||[])],relicReturn:game.relicReturn||null,relicMirrorTarget:game.relicMirrorTarget||null,relics:[...(game.relics||[])],relicDiscarded:[...(game.relicDiscarded||[])],relicOffer:[...(game.relicOffer||[])],relicRewardKind:game.relicRewardKind||null,relicSwapTarget:game.relicSwapTarget||null,relicMaskReady:!!game.relicMaskReady,relicGearReady:!!game.relicGearReady,relicPactReady:!!game.relicPactReady,relicBellDue:!!game.relicBellDue,relicCounters:{...(game.relicCounters||{})},permanent:{...permanent,unlockedSkills:[...permanent.unlockedSkills],equipped:[...permanent.equipped],sealedSkills:[...permanent.sealedSkills],unlockedExtras:[...permanent.unlockedExtras],enabledExtras:[...permanent.enabledExtras],extraOptions:{...permanent.extraOptions}}});resize();title();window.ParryDiagnostics?.registerGame('v1.3.5',window.__parryV05);requestAnimationFrame(frame);
+ window.__parryV05=()=>({mode:game.mode,floor:game.floor,enemy:game.enemy?.preview?'？？？':game.enemy?.id,preview:!!game.enemy?.preview,practice:!!game.practice,encounterKey:game.enemy?.preview?null:game.enemy?.bookKey,encounterElite:!!game.enemy?.elite,encounterRare:!!game.enemy?.rare,discovered:Object.keys(book.seen),souls:meta.coins,bpm:score.bpm,attackBeat:game.attackBeat,attackAt:game.attackAt,beat:score.beat,scoreOrigin:score.origin,audioNow:audio.context?.currentTime,scoreActive:score.active,combo:game.combo,hp:game.hp,maxHp:game.maxHp,shield:game.shield,attackSpan:game.attackSpan,guardHeld:!!game.guardHeld,guardReady:guardReadyAt(performance.now()),lastStrikeKind:game.lastStrikeKind,parryAnimAt:game.parryAnimAt,parryCooldownRemaining:Math.max(0,(game.parryReadyAt||0)-performance.now()),parryReleaseRemaining:Math.max(0,PARRY_RELEASE_MS-(performance.now()-(game.guardReleasedAt??-99999))),offset:latencyOffset,clock:audioClock.snapshot(),rerolls:game.rerolls,reviveUsed:!!game.reviveUsed,enemyHp:game.enemy?.hp,enemyMaxHp:game.enemy?.maxHp,enemyAttack:game.enemy?.atk,bossPhase:game.enemy?.phase||1,enemyRhythm:[...(game.enemy?.rhythm||[])],phaseStage:game.phaseStage||null,phaseCountStartAt:game.phaseCountStartAt||0,finalClear:!!game.finalClear,justStreak:game.justStreak||0,overchargeCount:game.overchargeCount||0,frostCount:game.frostCount||0,frostWard:!!game.frostWard,fortitudeReady:!!game.fortitudeReady,bloodlustPending:game.bloodlustPending||0,sealedSkillIds:[...(game.sealedSkillIds||[])],runSkills:{...(game.lv||{})},skillBreaks:{...(game.skillBreaks||{})},polishedRelics:[...(game.polishedRelics||[])],charge:game.charge||0,towerCoins:game.towerCoins||0,towerCoinsEarned:game.towerCoinsEarned||0,routeTrial:!!game.routeTrial,currentRoom:game.currentRoom||null,eventId:game.eventId||null,roomStage:game.roomStage||null,routeSkillSet:[...(game.routeSkillSet||[])],relicReturn:game.relicReturn||null,relicMirrorTarget:game.relicMirrorTarget||null,relics:[...(game.relics||[])],relicDiscarded:[...(game.relicDiscarded||[])],relicOffer:[...(game.relicOffer||[])],relicRewardKind:game.relicRewardKind||null,relicSwapTarget:game.relicSwapTarget||null,relicMaskReady:!!game.relicMaskReady,relicGearReady:!!game.relicGearReady,relicPactReady:!!game.relicPactReady,relicBellDue:!!game.relicBellDue,relicCounters:{...(game.relicCounters||{})},permanent:{...permanent,unlockedSkills:[...permanent.unlockedSkills],equipped:[...permanent.equipped],sealedSkills:[...permanent.sealedSkills],unlockedExtras:[...permanent.unlockedExtras],enabledExtras:[...permanent.enabledExtras],extraOptions:{...permanent.extraOptions}}});resize();title();window.ParryDiagnostics?.registerGame('v1.3.6',window.__parryV05);requestAnimationFrame(frame);
 })();

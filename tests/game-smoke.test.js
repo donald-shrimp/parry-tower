@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
-const {makeHarness}=require('./helpers/game-harness.js');
+const {makeReturningHarness:makeHarness}=require('./helpers/game-harness.js');
 const P=require('../assets/encounters.js');
 const PR=require('../assets/progression.js');
 const BUILD=require('../scripts/game-assets.json').build;
@@ -3206,8 +3206,31 @@ test('old offsets convert without touching their save and the new input setting 
  assert.equal(d.storage.has('parryTowerInputOffset_v1'),false);assert.equal(d.storage.get('parryTowerAudioOffset_v05'),'120');
 });
 
+test('settings use one button for starting, tapping and retrying without a release restarting the count',()=>{
+ for(const file of ['index.html','dev.html']){
+  const html=fs.readFileSync(file,'utf8');
+  assert.equal(html.match(/id="calibrationStart"/g).length,1);
+  assert.doesNotMatch(html,/id="calibrationTap"|3 → 2 → 1 → GO|3・2・1・GO/);
+ }
+ const g=makeHarness(),d=g.bloodTest(),button=g.el.get('calibrationStart');
+ const label=()=>g.el.get('calibrationLabel').textContent;
+ g.press('settingsBtn');
+ assert.equal(label(),'自動調整を開始');assert.equal(g.el.get('calibrationStatus').textContent,'');
+ button.listeners.pointerdown({button:0});button.listeners.click({detail:1});
+ const targets=d.calibrationInfo().targets;
+ assert.equal(label(),'拍に合わせてタップ');
+ g.frame(targets.at(-1)+10);button.listeners.pointerdown({button:0,preventDefault(){}});
+ g.frame(targets.at(-1)+400);button.listeners.click({detail:1});
+ assert.equal(label(),'もう一度測る');assert.equal(d.calibrationInfo().kind,'result');
+ button.listeners.pointerdown({button:0});button.listeners.click({detail:1});
+ assert.equal(d.calibrationInfo().kind,'measure');
+ g.press('calibrationCancel');assert.equal(label(),'自動調整を開始');
+ g.press('settingsCloseBtn');g.press('settingsBtn');
+ assert.equal(g.el.get('calibrationStatus').textContent,'');
+});
+
 test('calibration samples pointer-down like combat and ignores the following release click',()=>{
- const g=makeHarness();g.press('settingsBtn');g.press('calibrationStart');const d=g.bloodTest(),targets=d.calibrationInfo().targets,button=g.el.get('calibrationTap');
+ const g=makeHarness();g.press('settingsBtn');g.press('calibrationStart');const d=g.bloodTest(),targets=d.calibrationInfo().targets,button=g.el.get('calibrationStart');
  for(const t of targets.slice(4)){
   g.frame(t+20);button.listeners.pointerdown({button:0,preventDefault(){}});
   g.clock(t+80);button.listeners.click({detail:1});
@@ -3219,21 +3242,22 @@ test('calibration samples pointer-down like combat and ignores the following rel
 test('tap recommendation measures shared-clock beats, tries without changing manual offset and saves only on Apply',()=>{
  const g=makeHarness();g.press('settingsBtn');g.press('calibrationStart');const d=g.bloodTest(),targets=d.calibrationInfo().targets;
  assert.equal(targets.length,20);
- assert.equal(g.el.get('calibrationTap').disabled,true);
+ assert.equal(g.el.get('calibrationCancel').hidden,false);
+ assert.equal(g.el.get('calibrationStart').disabled,true);
  for(const [i,label] of ['3','2','1','GO'].entries()){
   g.frame(targets[i]+20);assert.equal(g.el.get('calibrationPulse').textContent,label);
-  assert.equal(g.el.get('calibrationTap').disabled,true);
-  g.press('calibrationTap');assert.equal(d.calibrationInfo().errors.length,0,'count-in taps are excluded');
+  assert.equal(g.el.get('calibrationStart').disabled,true);
+  g.press('calibrationStart');assert.equal(d.calibrationInfo().errors.length,0,'count-in taps are excluded');
  }
- g.frame(targets[4]-1);g.press('calibrationTap');assert.equal(d.calibrationInfo().errors.length,0,'GO is a full count-in beat');
- g.frame(targets[4]);assert.equal(g.el.get('calibrationPulse').textContent,'♫');assert.equal(g.el.get('calibrationTap').disabled,false);
+ g.frame(targets[4]-1);g.press('calibrationStart');assert.equal(d.calibrationInfo().errors.length,0,'GO is a full count-in beat');
+ g.frame(targets[4]);assert.equal(g.el.get('calibrationPulse').textContent,'♫');assert.equal(g.el.get('calibrationStart').disabled,false);
  assert.match(g.el.get('calibrationStatus').textContent,/0 \/ 16/);
- for(const t of targets.slice(4)){g.frame(t+20);g.press('calibrationTap')}
+ for(const t of targets.slice(4)){g.frame(t+20);g.press('calibrationStart')}
  assert.equal(d.calibrationInfo().errors.length,16);assert.match(g.el.get('calibrationStatus').textContent,/16 \/ 16/);
  g.frame(targets.at(-1)+400);assert.equal(d.calibrationInfo().result.candidate,20);assert.equal(g.state().offset,0);
- g.press('calibrationTry');assert.equal(g.state().offset,0);g.clock(d.calibrationInfo().targets[0]+20);g.press('calibrationTap');assert.match(g.el.get('calibrationStatus').textContent,/JUST!/);g.press('calibrationApply');assert.equal(g.state().offset,20);assert.equal(g.storage.get('parryTowerInputOffset_v1'),'20');
+ g.press('calibrationTry');assert.equal(g.state().offset,0);g.clock(d.calibrationInfo().targets[0]+20);g.press('calibrationStart');assert.match(g.el.get('calibrationStatus').textContent,/JUST!/);g.press('calibrationApply');assert.equal(g.state().offset,20);assert.equal(g.storage.get('parryTowerInputOffset_v1'),'20');
  g.press('calibrationStart');g.frame(d.calibrationInfo().targets[3]+20);g.press('calibrationCancel');assert.equal(g.state().offset,20);assert.equal(d.calibrationInfo(),null);
- assert.equal(g.el.get('calibrationPulse').textContent,'♫');assert.equal(g.el.get('calibrationTap').disabled,true);
+ assert.equal(g.el.get('calibrationPulse').hidden,true);assert.equal(g.el.get('calibrationStart').disabled,false);
 });
 
 test('local checkpoint restores combat on a fresh clock without new encounter rolls or duplicate boss shields',()=>{
@@ -3296,28 +3320,35 @@ test('new challenge asks before replacing a save, death clears it, practice and 
  const bad=makeHarness({[RUN_KEY]:'{broken'});assert.equal(bad.el.get('continueBtn').hidden,true);
 });
 
-test('first tutorial offers one calibration before combat, including a measured zero',()=>{
+test('first tutorial requires one calibration before combat, including a measured zero',()=>{
  for(const offset of [0,40]){
   const g=makeHarness(),d=g.bloodTest();
   g.press('tutorialBtn');
-  assert.equal(g.state().mode,'settings');assert.equal(g.el.get('tutorialSetup').hidden,false);
+  assert.equal(g.state().mode,'settings');assert.equal(g.el.get('settingsCover').dataset.tutorial,'true');
+  assert.doesNotMatch(g.el.get('calibrationStatus').textContent,/あとから|調整せず/);
+  g.press('calibrationApply');assert.equal(g.state().mode,'settings');
   assert.equal(g.storage.has(RUN_KEY),false);assert.equal(g.state().scoreActive,false);
   g.press('calibrationStart');
+  assert.equal(g.el.get('calibrationCancel').hidden,true);
+  assert.equal(g.el.get('settingsCloseBtn').style.visibility,'hidden');
   const targets=d.calibrationInfo().targets;
-  for(const t of targets.slice(4)){g.frame(t+offset);g.press('calibrationTap');}
+  for(const t of targets.slice(4)){g.frame(t+offset);g.press('calibrationStart');}
   g.frame(targets.at(-1)+400);
   assert.equal(d.calibrationInfo().result.candidate,offset);
+  for(const id of ['calibrationCancel','calibrationTry','calibrationStart'])assert.equal(g.el.get(id).hidden,true,id);
+  assert.equal(g.el.get('calibrationApply').hidden,false);
   assert.equal(g.storage.has('parryTowerInputOffset_v1'),false);
   g.press('calibrationApply');
   assert.equal(g.state().mode,'combat');assert.equal(d.tutorialInfo().step,0);
   assert.equal(g.state().offset,offset);assert.equal(g.storage.get('parryTowerInputOffset_v1'),String(offset));
-  assert.equal(d.calibrationInfo(),null);assert.equal(g.el.get('tutorialSetup').hidden,true);
+  assert.equal(d.calibrationInfo(),null);assert.equal(g.el.get('settingsCover').dataset.tutorial,'false');
   const again=makeHarness(Object.fromEntries(g.storage));
   again.press('tutorialBtn');again.press('newRunConfirm');
   assert.equal(again.state().mode,'combat');assert.equal(again.state().offset,offset);
  }
 });
-test('back and interruption preserve an existing run, skip works without sound or valid samples',()=>{
+test('interruption, invalid samples and muted audio cannot bypass tutorial calibration or replace a run',()=>{
+ for(const entry of ['index.html','dev.html'])assert.doesNotMatch(fs.readFileSync(entry,'utf8'),/tutorialNoOffset|調整せずにガードへ/);
  const original=makeHarness();original.startMain();
  const saved=original.storage.get(RUN_KEY);
  const g=makeHarness({[RUN_KEY]:saved});
@@ -3325,28 +3356,59 @@ test('back and interruption preserve an existing run, skip works without sound o
  g.press('calibrationStart');g.hide();
  assert.equal(g.bloodTest().calibrationInfo(),null);
  g.keyDown('Escape');assert.equal(g.state().mode,'title');assert.equal(g.storage.get(RUN_KEY),saved);
- g.press('settingsBtn');assert.equal(g.el.get('tutorialSetup').hidden,true);
+ g.press('settingsBtn');assert.equal(g.el.get('settingsCover').dataset.tutorial,'false');
  g.press('settingsCloseBtn');g.press('tutorialBtn');g.press('newRunConfirm');g.press('calibrationStart');
  g.frame(g.bloodTest().calibrationInfo().targets.at(-1)+400);
  assert.equal(g.el.get('calibrationApply').hidden,true);
  assert.equal(g.storage.get(RUN_KEY),saved);
- g.press('calibrationStart');g.press('tutorialNoOffset');
- assert.equal(g.bloodTest().calibrationInfo(),null);assert.equal(g.bloodTest().tutorialInfo().active,true);
+ g.press('calibrationApply');assert.equal(g.state().mode,'settings');
+ assert.equal(g.el.get('calibrationLabel').textContent,'もう一度測る');
+ g.press('calibrationStart');assert.equal(g.bloodTest().calibrationInfo().kind,'measure');
+ assert.equal(g.el.get('calibrationCancel').hidden,true);
  assert.equal(g.storage.has('parryTowerInputOffset_v1'),false);
  const silent=makeHarness({parryTowerSettings_v1:'{"sfx":0}'});
  silent.press('tutorialBtn');silent.press('calibrationStart');
  assert.equal(silent.bloodTest().calibrationInfo(),null);
- silent.press('tutorialNoOffset');assert.equal(silent.state().mode,'combat');
+ silent.press('calibrationApply');assert.equal(silent.state().mode,'settings');
+ assert.match(silent.el.get('calibrationStatus').textContent,/効果音/);
+ silent.press('settingsCloseBtn');assert.equal(silent.state().mode,'title');
+ silent.press('settingsBtn');assert.equal(silent.el.get('calibrationStart').hidden,false);
 });
+test('tutorial keeps earned guards across misses, accidental parries and suspension',()=>{
+ const g=makeHarness({parryTowerInputOffset_v1:'0'});
+ g.press('tutorialBtn');resolveBloodParry(g,-40);
+ settleCurrentAttack(g);assert.equal(g.state().lastStrikeKind,'miss');
+ resolveBloodParry(g);assert.equal(g.state().lastStrikeKind,'just');
+ assert.match(g.el.get('tutorialTitle').textContent,/1 \/ 3/);
+ g.press('pauseBtn');g.press('suspendBtn');
+ const resumed=reloadHarness(g);resumed.press('continueBtn');
+ assert.match(resumed.el.get('tutorialTitle').textContent,/1 \/ 3/);
+ resolveBloodParry(resumed,-40);assert.equal(resumed.bloodTest().tutorialInfo().step,0);
+ resolveBloodParry(resumed,-40);assert.equal(resumed.bloodTest().tutorialInfo().step,1);
+});
+
 test('tutorial count follows physical guard then the calibrated input, and resumes regular pause',()=>{
  for(const offset of [-85,85]){
   const g=makeHarness({parryTowerInputOffset_v1:String(offset)}),d=g.bloodTest();
   g.press('tutorialBtn');assert.equal(g.state().mode,'combat');
   const count=g.el.get('tutorialCount'),beat=g.state().beat*1000,at=g.state().attackAt;
   for(let i=3;i>=1;i--){g.frame(at-i*beat+1);assert.equal(count.dataset.beat,String(4-i));}
-  g.clock(at-330);g.hold();g.frame(at+135);g.release();
-  assert.equal(d.tutorialInfo().step,1);assert.equal(g.state().lastStrikeKind,'guard');
-  g.frame(at+650);assert.equal(g.state().mode,'pause');assert.equal(g.el.get('tutorialTimingCover').hidden,false);
+  const title=()=>g.el.get('tutorialTitle').textContent;
+  assert.match(title(),/0 \/ 3/);
+  g.clock(at-330);g.hold();
+  for(let i=1;i<=3;i++){
+   const impact=g.state().attackAt;
+   assert.ok(Math.abs(impact-at-(i-1)*beat*4)<1e-5);
+   g.frame(impact+135);
+   assert.equal(g.state().lastStrikeKind,'guard');
+   assert.ok(title().endsWith(i+' / 3'));
+   assert.equal(d.tutorialInfo().step,i===3?1:0);
+   if(i<3)assert.equal(count.dataset.beat,'4');
+   g.frame(impact+650);
+   if(i<3)assert.equal(g.state().mode,'combat');
+  }
+  g.release();
+  assert.equal(g.state().mode,'pause');assert.equal(g.el.get('tutorialTimingCover').hidden,false);
   assert.equal(g.el.get('pauseCover').hidden,true);assert.equal(g.state().scoreActive,false);
   g.frame(at+8000);g.press('tutorialPractice');
   assert.equal(g.state().mode,'combat');assert.equal(g.el.get('tutorialTimingCover').hidden,true);
@@ -3367,8 +3429,10 @@ test('tutorial count follows physical guard then the calibrated input, and resum
 
 test('first-floor tutorial survives mistakes including fundoshi, teaches guard and parry, then offers normal loot and proceeds to floor 2',()=>{
  const save={parryTowerPermanent_v1:JSON.stringify({unlockedSkins:['fundoshi'],equippedSkin:'fundoshi'})};
- const g=makeHarness(save);g.press('tutorialBtn');g.press('tutorialNoOffset');const d=g.bloodTest();assert.equal(d.tutorialInfo().active,true);assert.equal(g.state().floor,1);
- d.setEnemyAttack(999999);d.incoming(999999);assert.equal(g.state().hp,g.state().maxHp);resolveBloodParry(g,-40);assert.equal(g.state().mode,'combat');assert.equal(d.tutorialInfo().step,1);
+ const g=makeHarness({...save,parryTowerInputOffset_v1:'0'});g.press('tutorialBtn');const d=g.bloodTest();assert.equal(d.tutorialInfo().active,true);assert.equal(g.state().floor,1);
+ d.setEnemyAttack(999999);d.incoming(999999);assert.equal(g.state().hp,g.state().maxHp);
+ for(let i=0;i<3;i++)resolveBloodParry(g,-40);
+ assert.equal(g.state().mode,'combat');assert.equal(d.tutorialInfo().step,1);
  g.frame(g.now+500);assert.equal(g.state().mode,'pause');g.press('tutorialPractice');
  d.setEnemyHp(1);resolveBloodParry(g,20);assert.equal(d.tutorialInfo().step,2);assert.equal(g.state().mode,'combat');
  g.press('tutorialNext');resolveBloodParry(g,20);assert.equal(g.state().mode,'victory');assert.equal(d.tutorialInfo().active,false);g.frame(g.now+950);assert.equal(g.state().mode,'reward');g.press('healBtn');assert.equal(g.state().floor,2);assert.equal(g.state().mode,'combat');

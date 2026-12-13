@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
-const {makeHarness}=require('./helpers/game-harness');
+const {makeReturningHarness:makeHarness}=require('./helpers/game-harness');
 const E=require('../assets/encounters'),S=require('../assets/motion-score'),M=require('../assets/motion-poses');
 const shared={frost_wraith:'wraith',silver_duelist:'duelist',star_cantor:'cantor',
  orbital_clockwork:'clockwork',void_knight:'knight',last_assassin:'rogue',
