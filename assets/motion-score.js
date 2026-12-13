@@ -28,7 +28,7 @@
  const clamp=x=>Math.min(1,Math.max(0,x));
  const smooth=x=>clamp(x)**2*(3-2*clamp(x));
  const mix=(x,y,t)=>x+(y-x)*t;
- function score({id='guardian',greatsword=false,highGuard=false,slide=true,bpm,elite=false,space=0,tempo=0,sequence='single',result='just',offset=0}={}){
+ function score({id='guardian',greatsword=false,highGuard=false,knightStep=false,slide=true,bpm,elite=false,space=0,tempo=0,sequence='single',result='just',offset=0}={}){
   const enemy=encounters.all.find(e=>e.id===id);
   const motionId=enemy?.sprite==='guardian'?'guardian':id;
   if(!enemy||!Object.hasOwn(styles,motionId))throw Error('Unknown motion: '+id);
@@ -41,7 +41,9 @@
   // Simulated inputs, using the default unskilled windows. No result before settlement.
   const input=offset+(result==='parry'?-20:0);
   const delay=Math.max(0,['just','parry'].includes(result)?input:offset+31);
-  const style=greatsword&&motionId==='guardian'?(highGuard?highGuardStyle:greatswordStyle):styles[motionId];
+  let style=styles[motionId];
+  if(greatsword&&motionId==='guardian')style=highGuard?highGuardStyle:greatswordStyle;
+  if(knightStep&&id==='knight')style=knightStepStyle;
   return {enemy:{...enemy,elite},motionId,style,slide,effective,beat,hits,start:-1.5*beat-300,end:hits.at(-1)+920,delay,result,input};
  }
  // Only the most recent impact and the next scheduled attack are needed.
@@ -96,8 +98,10 @@
   const stop=Math.max(v.stop,Math.min(s.delay,nextGap*budget-130));
   const finish=Math.min(stop+v.recover,nextGap*budget);
   const reverse=mode==='B'&&stop>=s.delay&&['just','parry'].includes(s.result);
-  const rate=(s.result==='just'?2:1.6)*Math.sqrt(v.kick/100);
-  const recoil=reverse?stop+Math.min(swing/Math.max(1.2,rate),(finish-stop)*.36):mix(stop,finish,.29);
+  const rate=(s.result==='just'?2:1.6)*Math.sqrt(v.kick/100)*(s.style.knightStep?.76:1);
+  // Reserve enough frames to read the mirrored arc on a one-beat chain.
+  const rewindBudget=(finish-stop)*(s.style.knightStep?.56:.36);
+  const recoil=reverse?stop+Math.min(swing/Math.max(1.2,rate),rewindBudget):mix(stop,finish,.29);
   return {hit,short,cue,lift,hold,swing,stop,finish,recoil,reverse};
  }
  // Keep the sword within two 60 Hz frames of the shield push, even on a long recovery.
@@ -110,7 +114,9 @@
     ['接触',0],['反動',110],['復帰',Math.min(350,(s.hits[index+1]-hit)*.55||350)]].map(([name,dt])=>({name,t:hit+dt}));
   }
   const atFrame=f=>-swing*(1-f**(150/v.curve));
-  const passing=mode==='B'&&s.style.greatsword?[
+  const passing=mode==='B'&&s.style.knightStep?[
+   ...(short?[]:[['踏み込み',atFrame(.31)]]),['頭上',atFrame(short?.4:.6)],['中割り',atFrame(.76)],['打ち込み',atFrame(.92)]
+  ]:mode==='B'&&s.style.greatsword?[
    ...(short?[]:[['踏み込み',atFrame(.31)]]),['大上段',atFrame(.51)],['中割り',atFrame(.72)],['打ち込み',atFrame(.91)]
   ]:mode==='B'?[...(short?[]:[['踏み込み',atFrame(.42)]]),
    ['中割り',atFrame(.68)],['打ち込み',atFrame(.9)]]:[['中割り',-swing*.32]];
@@ -123,10 +129,10 @@
   ].map(([name,dt])=>({name,t:hit+dt})).sort((a,b)=>a.t-b.t);
  }
  // Interpolate channels, never time on the gameplay clock.
- function track(x,rows){
+ function track(x,rows,ease=smooth){
   let i=1;
   while(i<rows.length-1&&x>rows[i][0])i++;
-  const a=rows[i-1],b=rows[i],u=smooth((x-a[0])/(b[0]-a[0]));
+  const a=rows[i-1],b=rows[i],u=ease((x-a[0])/(b[0]-a[0]));
   return a.slice(1).map((v,j)=>mix(v,b[j+1],u));
  }
  // B holds each drawing, then moves for only the tail of its interval.
@@ -197,11 +203,27 @@
    step:[.08,5,0,0,.34,0,0],pass:[.41,-6,0,0,.57,0,0],drive:[.62,-9,0,0,.79,0,0]}
  };
  const contact=[1,6,-.085,-.14,1,1,0];
+ // Lab knight: keep the exposures at either end, then drive the hips
+ // before the shoulder. The short attack starts on the planted foot.
+ const knightStepStyle={
+  knightStep:true,slide:{...styles.knight.slide,plant:true},hold:1.32,
+  high:[-.47,7,.07,.14,0,0,0],link:[.16,-3,.01,.03,.36,1,0]
+ };
+ function knightCut(frame,short,style){
+  const start=short?style.link:style.high;
+  const push=smooth(frame*1.34),land=smooth((frame-.36)/.64);
+  const turn=smooth(frame*1.13);
+  return [mix(start[0],1,push),mix(start[1],-4,push)+10*land,
+   mix(start[2],contact[2],push),mix(start[3],contact[3],turn),
+   mix(start[4],1,frame*(.67+.33*frame)),
+   short?1:smooth(frame/.72),short||frame>=.72?0:Math.sin(Math.PI*frame/.72)];
+ }
  // Exposure times are relative to the scheduled strike. The curve moves
  // the cuts in time without ever synthesizing a pose between the drawings.
  function keyCut(x,short,v,style){
   // Keep mirrored samples on the same side of a cut despite beat rounding.
   const frame=clamp(x)**(v.curve/150)+1e-10;
+  if(style.knightStep)return knightCut(clamp(frame),short,style);
   if(style.greatsword){
    if(frame<(short?.33:.21))return short?style.link:style.high;
    if(!short&&frame<.42)return style.step;
@@ -237,7 +259,7 @@
   const extra=Math.max(0,v.step*v.transfer/100-defaults.step);
   const full=profile.full-(profile.stepReserve||0)*extra;
   const distance=k=>k.short?profile.short:full;
-  const approach=(k,u)=>distance(k)*(1-clamp(u)**1.65);
+  const approach=(k,u)=>distance(k)*(1-(profile.plant?smooth(u/.9):clamp(u)**1.65));
   const {until,age,span}=f;
   const rest=profile.rest||0;
   let target=rest;
@@ -286,7 +308,7 @@
   const breath=Math.sin(B?Math.floor(t/100)*.4:t*(D?.005:.006))*smooth((prev?age-prev.finish:200)/160);
   let body=[0,breath*1.4,0,.018*breath,rest[4]+.009*breath,0,0];
   const greatsword=B&&s.style.greatsword;
-  const highGuard=greatsword&&s.style.highGuard;
+  const highGuard=greatsword&&s.style.highGuard,knightStep=B&&s.style.knightStep;
   if(greatsword){
    rest[4]=highGuard?0:.75;
    body[4]=rest[4]+breath*.006;
@@ -307,7 +329,7 @@
    const chain=next?.short,back=chain?followUp:rest;
    const u=B?heldTime(elapsed,[0,.26,.52,.79,1]):elapsed;
    const bounce=deflect?1-(D?.55:.45)*force:guard?.975:1.065;
-   if(neutral)body=track(u,[[0,...contact],[1,...back]]);
+   if(neutral)body=track(knightStep?elapsed:u,[[0,...contact],[1,...back]]);
    else if(prev.reverse){
     // Reuse the exact cut. A follow-up rewinds to its planted stance.
     const rewind=clamp((age-prev.stop)/(prev.recoil-prev.stop));
@@ -318,7 +340,12 @@
     else{
      const settle=clamp((age-prev.recoil)/(prev.finish-prev.recoil));
      const start=prev.short?followUp:raised;
-     if(greatsword){
+     if(knightStep){
+      const release=smooth((settle-(just?.18:.06))/.82);
+      body=start.map((x,j)=>mix(x,back[j],release));
+      body[1]-=Math.sin(settle*Math.PI)*force*3;
+      if(!chain&&prev.short)body[6]=Math.sin(release*Math.PI)*.6;
+     }else if(greatsword){
       // After the mirrored cut, hold the weight behind the planted heel.
       // Stay high for a linked attack instead of dropping into front guard.
       const peak=chain?followUp:start;
@@ -338,6 +365,10 @@
       if(jump)body[1]=mix(start[1],back[1],clamp((settle-pause)/((1-pause)*.57))**2);
      }
     }
+   }else if(knightStep){
+    // Let the blade clear the shield in one arc, then settle the stance.
+    body=track(elapsed,[[0,...contact],[.17,guard?.92:1.08,guard?8:11,-.10,-.15,guard?.96:1,1,0],
+     [.75,chain?.23:.08,1,0,.03,chain?.38:.22,chain?1:.35,chain?0:.7],[1,...back]]);
    }else if(greatsword){
     const recoverHigh=chain||highGuard;
     const settle=heldTime(elapsed,[0,.16,.37,.6,.81,1],.32);
@@ -374,7 +405,10 @@
    const {cue,lift,hold,swing,short}=next;
    if(!short){
     let load;
-    if(greatsword&&!highGuard){
+    if(knightStep){
+     // Dip behind the shield, then draw the sword back in one direction.
+     load=track(-until,[[-cue,...rest],[-lift,-.16,11,.015,-.065,.075,0,0],[-swing-hold,...raised]]);
+    }else if(greatsword&&!highGuard){
      // Draw the blade in front of the helm before it goes behind the head.
      const coil=-mix(cue,lift,.52),apex=-swing-hold;
      const rows=[[-cue,...rest],[coil,.17,11,-.035,-.08,.86,0,0],
@@ -421,7 +455,7 @@
   const offsetX=B&&s.slide&&s.style.slide?stageOffset(s.style.slide,f,prev,next,v):0;
   const recovering=prev&&age<prev.finish&&(!next||until>next.swing);
   const lead=((s.firstIndex||0)+(recovering?i-1:i))%2;
-  return {body,hero,phase,paint,follow,counter,offsetX,lead,...f};
+  return {body,hero,phase,paint,follow,counter,offsetX,lead,knightStep,...f};
  }
  return {ids:Object.keys(styles),score,live,adopted,timing,keys,marks,channels,defaults,read,schema,clamp,smooth,mix,track};
 });

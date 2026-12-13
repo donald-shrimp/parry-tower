@@ -97,7 +97,7 @@
   if(fx&&!A){
    c.save();
    if(mode==='B')c.globalAlpha=.42;
-   if(!q.enemy.layers.lobe&&!q.enemy.layers.tail&&(q.until<165||q.age<70||q.phase==='弾き返し'))ribbon(c,M.trace(s,t,v,mode,true),'enemy',mode==='D',mode==='B',element);
+   if(!q.enemy.layers.lobe&&!q.enemy.layers.tail&&(q.until<165||q.age<70||q.phase==='弾き返し'))ribbon(c,M.trace(s,t,v,mode,true),'enemy',mode==='D',mode==='B'&&!s.style.knightStep,element);
    if(q.counter>0&&q.counter<.53)ribbon(c,M.trace(s,t,v,mode,true),'hero',mode==='D');
    c.restore();
   }

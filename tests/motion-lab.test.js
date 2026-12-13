@@ -263,12 +263,48 @@ test('knight matches the hero in height and closes the distance without stretchi
   assert.ok(impact.enemy.restHip.x-impact.enemy.waist.x<=S.adopted.step);
  }
 });
+test('knight step keeps production timing, holds the load and lands without a backward snap',()=>{
+ const v=S.adopted;
+ for(const bpm of [112,180])for(const result of results){
+  const base=S.score({id:'knight',bpm,result,sequence:'rapid'});
+  const s=S.score({id:'knight',bpm,result,sequence:'rapid',knightStep:true});
+  const at=t=>M.sample(s,t,v,'B');
+  assert.equal(S.live({enemy:s.enemy,beat:s.beat,attackAt:0,now:-1}).style,base.style);
+  assert.deepEqual(s.hits,base.hits);
+  assert.equal(s.delay,base.delay);
+  for(const [i,hit] of s.hits.entries()){
+   const {swing,hold,short}=S.keys(s,v,i,'B'),impact=at(hit);
+   assert.equal(short,i>0);
+   close(distance(impact.enemy.tip,impact.hero.contact),0);
+   if(!short)close(distance(at(hit-swing-hold).enemy.tip,at(hit-swing).enemy.tip),0);
+   let prev=at(hit-swing).enemy;
+   for(let dt=-swing+1;dt<=0;dt++){
+    const e=at(hit+dt).enemy;
+    assert.ok(e.waist.x<=prev.waist.x+1e-6);
+    if(dt>=-swing*.09)close(distance(e.feet[0],impact.enemy.feet[0]),0);
+    prev=e;
+   }
+  }
+ }
+});
+test('knight step spreads the cut, guard return and follow-up over readable frames',()=>{
+ function peak(knightStep,start,end){
+  const s=S.score({id:'knight',bpm:112,result:'guard',sequence:'rapid',knightStep});
+  const tip=t=>M.sample(s,t,S.adopted,'B').enemy.tip;
+  let max=0;
+  for(let t=start+1000/60;t<=end;t++)max=Math.max(max,distance(tip(t),tip(t-1000/60)));
+  return max;
+ }
+ for(const [start,end] of [[-135,0],[33,390],[400,535]]){
+  assert.ok(peak(true,start,end)<peak(false,start,end)*.65);
+ }
+});
 test('knight clears the helm with a rigid grip and keeps the near shield on the arm',()=>{
  const k=require('../assets/character-knight-puppet').PIVOTS;
- for(const result of results){
-  const s=S.score({id:'knight',sequence:'rapid',bpm:180,result});
+ for(const knightStep of [false,true])for(const result of results){
+  const s=S.score({id:'knight',sequence:'rapid',bpm:180,result,knightStep});
   const at=t=>M.sample(s,t,v,'B').enemy;
-  const ready=at(-155),pass=at(-33),hit=at(0);
+  const ready=at(-155),pass=at(knightStep?-45:-33),hit=at(0);
   // Check clearance relative to the knight's height, independent of camera scale.
   const height=M.Y-ready.head.y;
   assert.ok(ready.tip.x>ready.head.x+height && pass.tip.y<pass.head.y-.8*height);
