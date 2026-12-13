@@ -770,6 +770,7 @@ function createGameController(){
   if($('settingsBtn').disabled||game.mode==='settings'||deathInputBlocked())return;
   if(game.mode==='combat')togglePause();
   settingsReturn=game.mode;
+  configureTutorialSetup(false);
   if(settingsReturn!=='pause')pauseAt=performance.now();
   setMode('settings');
   renderSettingsPreferences(preferences);
@@ -922,18 +923,29 @@ function syncSettingsSaveStatus(){
  $('saveStatus').textContent=DEV_MODE?'Devの変更は保存しません。':saveFailed?'このブラウザに保存できません。':readCheckpoint()?'中断データをこのブラウザに保存しています。':'進行はこのブラウザに自動保存します。';
 }
 function configureTutorialSetup(active){
+ $('settingsBody').scrollTop=0;
  $('settingsCover').dataset.tutorial=String(active);
  $('settingsHeading').textContent=active?'拍の自動調整':'設定';
  $('settingsCloseBtn').textContent=active?'戻る':'閉じる';
  $('tutorialSetup').hidden=$('tutorialNoOffset').hidden=!active;
- $('calibrationStart').textContent=active?'音を鳴らして始める':'おすすめ補正を測る';
+ syncCalibrationButton();
  $('calibrationApply').textContent=active?(DEV_MODE?'適用してガードへ':'保存してガードへ'):'この補正を保存';
- $('calibrationStatus').textContent=active?'あとから「設定」でも調整できます。':'3 → 2 → 1 → GO のあと、16回タップ。';
+ $('calibrationStatus').textContent=active?'あとから「設定」でも調整できます。':'';
+}
+function calibrationActive(){return calibration?.kind==='measure'||calibration?.kind==='try'}
+function syncCalibrationButton(){
+ const tapping=calibrationActive(),counting=calibration?.kind==='measure'&&!calibration.ready;
+ const guided=$('settingsCover').dataset.tutorial==='true';
+ $('calibrationStart').disabled=counting;
+ $('calibrationStart').className=calibration?.kind==='result'&&calibration.result?'secondary':'primary';
+ $('calibrationPulse').hidden=!tapping;
+ const idle=guided?'音を鳴らして始める':'自動調整を開始';
+ $('calibrationLabel').textContent=tapping?'拍に合わせてタップ':calibration?.kind==='result'?'もう一度測る':idle;
 }
 function cancelCalibration(){
  $('tutorialProgress').hidden=true;$('tutorialProgress').value=0;
  for(const node of calibrationNodes)try{node.stop()}catch(e){}calibrationNodes=[];calibration=null;
- $('calibrationTap').disabled=true;$('calibrationStart').disabled=false;
+ syncCalibrationButton();
  for(const id of ['calibrationTry','calibrationApply','calibrationCancel'])$(id).hidden=true;
  $('calibrationPulse').style.transform='scale(1)';$('calibrationPulse').textContent='♫';
 }
@@ -950,18 +962,15 @@ function startCalibration(){
   $('calibrationStatus').textContent=guided?'音がオフです。「戻る」から設定で音を有効にするか、調整せずに進めます。':'効果音の音量を上げて、SOUND ONで測ってください。';return;
  }
  if(!audio.prepareScore()){$('calibrationStatus').textContent='音を再生できません。もう一度お試しください。';return}
- if(guided){
-  $('tutorialProgress').hidden=false;
-  $('calibrationStart').textContent='もう一度測る';
- }
+ if(guided)$('tutorialProgress').hidden=false;
  audioClock.reset();const start=audio.context.currentTime+1;
  calibration={kind:'measure',start,targets:Array.from({length:CALIBRATION_COUNT_IN+CALIBRATION_SAMPLES},(_,i)=>start+i*.5),used:new Set(),errors:[],result:null};
  for(const [i,t]of calibration.targets.entries())calibrationTone(t,i%4===0?1046:784);
- $('calibrationTap').disabled=true;$('calibrationStart').disabled=true;$('calibrationCancel').hidden=false;
- $('calibrationPulse').textContent='3';$('calibrationStatus').textContent='3 → 2 → 1 → GO';
+ syncCalibrationButton();$('calibrationCancel').hidden=false;
+ $('calibrationPulse').textContent='3';$('calibrationStatus').textContent='0 / '+CALIBRATION_SAMPLES+' 回測定';
 }
 function calibrationTap(){
- if(game.mode!=='settings'||!['measure','try'].includes(calibration?.kind))return;
+ if(game.mode!=='settings'||!calibrationActive())return;
  const now=performance.now(),c=calibration;
  if(c.kind==='measure'&&now<scoreToPerf(c.targets[CALIBRATION_COUNT_IN],0))return;
  let best=-1,error=Infinity;
@@ -982,11 +991,10 @@ function updateCalibration(){
  if(c.kind==='measure'){
   const counting=beat<CALIBRATION_COUNT_IN;
   $('calibrationPulse').textContent=counting?['3','2','1','GO'][Math.max(0,beat)]:'♫';
-  $('calibrationTap').disabled=counting;
-  if(!counting&&!c.ready){c.ready=true;$('calibrationStatus').textContent=c.errors.length+' / '+CALIBRATION_SAMPLES+' 回測定';$('calibrationTap').focus?.();}
+  if(!counting&&!c.ready){c.ready=true;syncCalibrationButton();$('calibrationStart').focus?.({preventScroll:true});}
  }
  if(c.kind==='measure'&&performance.now()>scoreToPerf(c.targets.at(-1),0)+300){
-  c.kind='result';c.result=PREF.recommend(c.errors);$('calibrationTap').disabled=true;$('calibrationStart').disabled=false;
+  c.kind='result';c.result=PREF.recommend(c.errors);syncCalibrationButton();
   $('calibrationStatus').textContent=c.result?'おすすめ '+(c.result.candidate>=0?'+':'')+c.result.candidate+'ms · '+c.result.count+'回の入力から測定'+(c.result.clamped?'（調整範囲の上限・下限に合わせています）':''):'入力が少ないか、ばらつきが大きいため測れませんでした。もう一度試してください。';
   $('calibrationTry').hidden=!c.result;$('calibrationApply').hidden=!c.result;
   if($('settingsCover').dataset.tutorial==='true'){
@@ -998,7 +1006,11 @@ function updateCalibration(){
    }
    $(c.result?'calibrationApply':'calibrationStart').focus();
   }
- }else if(c.kind==='try'&&audio.context.currentTime>c.start+3.6){c.kind='result';$('calibrationStart').disabled=false;$('calibrationTap').disabled=true;}
+  if(c.result)$('calibrationApply').scrollIntoView({block:'nearest'});
+ }else if(c.kind==='try'&&audio.context.currentTime>c.start+3.6){
+  c.kind='result';syncCalibrationButton();
+  $('calibrationStatus').textContent='おすすめ '+(c.result.candidate>=0?'+':'')+c.result.candidate+'ms';
+ }
 }
 function tryCalibration(){
  if(!calibration?.result||!audio.prepareScore())return;
@@ -1006,8 +1018,8 @@ function tryCalibration(){
  audioClock.reset();const start=audio.context.currentTime+.5;
  calibration={kind:'try',start,result,targets:Array.from({length:6},(_,i)=>start+i*.5),used:new Set()};
  for(const at of calibration.targets)calibrationTone(at,784);
- $('calibrationTap').disabled=false;
- $('calibrationStatus').textContent='候補の補正で拍に合わせて試し打ち。保存するまで今の補正は変わりません。';$('calibrationTap').focus?.();
+ syncCalibrationButton();
+ $('calibrationStatus').textContent='候補で試し打ち中';$('calibrationStart').focus?.();
  $('calibrationTry').hidden=false;$('calibrationApply').hidden=false;$('calibrationCancel').hidden=false;
 }
 // A short delay lets the guard land before the reading break. Never persist a wall-clock deadline.
@@ -2895,8 +2907,8 @@ document.addEventListener('keydown',e=>{
   }
   return;
  }
- if(game.mode==='settings'&&control&&control.id!=='calibrationTap'&&e.code!=='Escape')return;
- if(game.mode==='settings'&&['measure','try'].includes(calibration?.kind)&&['Space','Enter'].includes(e.code)){e.preventDefault();if(!e.repeat)calibrationTap();return}
+ if(game.mode==='settings'&&control&&control.id!=='calibrationStart'&&e.code!=='Escape')return;
+ if(game.mode==='settings'&&calibrationActive()&&['Space','Enter'].includes(e.code)){e.preventDefault();if(!e.repeat)calibrationTap();return}
  if(e.code==='Escape'&&game.mode==='settings'){e.preventDefault();closeSettings();return}
  if((e.code==='Space'||e.code==='Enter')&&game.mode==='combat'){
   if(control)return;
@@ -2943,9 +2955,18 @@ $('settingsBtn').addEventListener('click',openSettings);
 $('settingsCloseBtn').addEventListener('click',closeSettings);
 for(const kind of ['bgm','sfx'])$(kind+'Volume').addEventListener('input',()=>{preferences[kind]=PREF.normalize({[kind]:Number($(kind+'Volume').value)})[kind];$(kind+'VolumeValue').textContent=preferences[kind]+'%';persistPreferences()});
 for(const [id,key]of [['screenShake','shake'],['screenFlash','flash']])$(id).addEventListener('change',()=>{preferences[key]=$(id).checked;persistPreferences()});
-$('calibrationStart').addEventListener('click',startCalibration);
-$('calibrationTap').addEventListener('pointerdown',e=>{if(e.button!==undefined&&e.button!==0)return;e.preventDefault();calibrationTap()});
-$('calibrationTap').addEventListener('click',e=>{if(!e?.detail)calibrationTap()});
+// Sample on press. A release after the last beat must not start a new measurement.
+let pressedDuringCalibration=false;
+$('calibrationStart').addEventListener('pointerdown',e=>{
+ if(e.button!==undefined&&e.button!==0)return;
+ pressedDuringCalibration=calibrationActive();
+ if(pressedDuringCalibration){e.preventDefault();calibrationTap();}
+});
+$('calibrationStart').addEventListener('click',e=>{
+ if(e?.detail&&pressedDuringCalibration)return;
+ if(!calibrationActive())startCalibration();
+ else if(!e?.detail)calibrationTap();
+});
 $('calibrationCancel').addEventListener('click',()=>{cancelCalibration();$('calibrationStatus').textContent='元の補正を保っています。';});
 $('calibrationTry').addEventListener('click',tryCalibration);
 $('calibrationApply').addEventListener('click',()=>{

@@ -7,9 +7,9 @@
 <meta name="parry-build" content="v1.3.5">
 <title>パリィの塔 | v1.3.5</title>
 <!-- BEGIN GENERATED GAME STYLES -->
-<link rel="stylesheet" href="./assets/style.css?v=v1.3.5&r=60bfcc2776a3">
+<link rel="stylesheet" href="./assets/style.css?v=v1.3.5&r=5f2b85ac574e">
 <link rel="stylesheet" href="./assets/menu-layout.css?v=v1.3.5&r=eb16e47c4be5">
-<link rel="stylesheet" href="./assets/pixel-theme.css?v=v1.3.5&r=f3cbd3a7c15e">
+<link rel="stylesheet" href="./assets/pixel-theme.css?v=v1.3.5&r=ebc80780a1a7">
 <!-- END GENERATED GAME STYLES -->
 </head>
 <body>
@@ -158,25 +158,30 @@
        <div id="upgradeList" class="upgrade-list"></div>
       </div></div>
      <div class="cover" id="settingsCover" hidden><div class="modal settings-modal">
-      <div class="upgrade-top"><h2 id="settingsHeading">設定</h2><button type="button" class="secondary" id="settingsCloseBtn">閉じる</button></div>
+      <div class="settings-head"><h2 id="settingsHeading">設定</h2><button type="button" class="secondary" id="settingsCloseBtn">閉じる</button></div>
+      <div class="settings-body" id="settingsBody">
       <label class="settings-volume" for="bgmVolume">BGM <output id="bgmVolumeValue">100%</output><input id="bgmVolume" type="range" min="0" max="200" step="5" value="100"></label>
       <label class="settings-volume" for="sfxVolume">効果音 <output id="sfxVolumeValue">100%</output><input id="sfxVolume" type="range" min="0" max="200" step="5" value="100"></label>
       <div class="settings-switches"><button class="secondary" id="audioBtn" type="button" aria-label="音声の切り替え">♫ SOUND ON</button><label><input id="screenShake" type="checkbox" checked>画面の揺れ</label><label><input id="screenFlash" type="checkbox" checked>フラッシュ</label></div>
       <section class="timing-calibration"><h3>タイミング調整</h3>
        <div id="tutorialSetup" hidden>
         <p>音とタップのずれを測り、あなたのリズムにパリィの判定を合わせます。</p>
-        <p>「3・2・1・GO」は聞くだけ。<strong>次の音から</strong>、1拍ずつ16回タップしよう。</p>
        </div>
        <label for="latencySlider" class="latency-title">入力補正 <strong id="latencyValue">+0ms</strong></label><input id="latencySlider" class="latency-slider" type="range" min="-180" max="180" step="5" value="0">
-       <small class="latency-note">＋：遅めの入力 / −：早めの入力</small>
-       <div class="calibration-pulse" id="calibrationPulse" aria-hidden="true">♫</div>
-       <div class="actionrow"><button type="button" class="secondary" id="calibrationStart">おすすめ補正を測る</button><button type="button" class="primary" id="calibrationTap" disabled>拍に合わせてタップ</button></div>
-       <progress id="tutorialProgress" max="16" value="0" hidden aria-label="測定できたタップ数"></progress>
-       <p id="calibrationStatus" role="status">3 → 2 → 1 → GO のあと、16回タップ。</p>
-       <div class="actionrow"><button type="button" class="secondary" id="calibrationTry" hidden>候補で試す</button><button type="button" class="primary" id="calibrationApply" hidden>この補正を保存</button><button type="button" class="secondary" id="calibrationCancel" hidden>やめる</button></div>
+       <div class="calibration-info">
+        <p id="calibrationStatus" role="status"></p>
+        <small class="latency-note">＋：遅めの入力 / −：早めの入力</small>
+        <button type="button" class="secondary" id="calibrationCancel" hidden>やめる</button>
+       </div>
+       <div class="calibration-control">
+        <button type="button" class="primary" id="calibrationStart"><span id="calibrationPulse" aria-hidden="true" hidden>♫</span><span id="calibrationLabel">自動調整を開始</span></button>
+        <progress id="tutorialProgress" max="16" value="0" hidden aria-label="測定できたタップ数"></progress>
+       </div>
+       <div class="actionrow calibration-results"><button type="button" class="secondary" id="calibrationTry" hidden>候補で試す</button><button type="button" class="primary" id="calibrationApply" hidden>この補正を保存</button></div>
        <button type="button" class="secondary" id="tutorialNoOffset" hidden>調整せずにガードへ</button>
       </section>
       <p id="saveStatus" class="smallnote" role="status"></p>
+      </div>
      </div></div>
      <div class="cover" id="confirmCover" hidden><div class="modal" role="dialog" aria-modal="true" aria-labelledby="newRunHeading"><h2 id="newRunHeading">新しく挑戦する？</h2><p id="newRunMessage">今の中断データを置き換え、1Fから始めます。</p><div class="actionrow"><button type="button" class="primary" id="newRunConfirm">新しく始める</button><button type="button" class="secondary" id="newRunCancel">戻る</button></div></div></div>
      <div class="cover" id="tutorialTimingCover" hidden>
@@ -266,7 +271,7 @@
 <script src="./assets/filter-paint-core.js?v=v1.3.5&r=158f2fc4e19e" defer></script>
 <script src="./assets/motion-paint.js?v=v1.3.5&r=443b457533f7" defer></script>
 <script src="./assets/combat-motion.js?v=v1.3.5&r=24d26f64c787" defer></script>
-<script src="./assets/game.js?v=v1.3.5&r=24c2a2b2c02f" defer></script>
+<script src="./assets/game.js?v=v1.3.5&r=ed8e1b2fabd6" defer></script>
 <!-- END GENERATED GAME SCRIPTS -->
 </body>
 </html>

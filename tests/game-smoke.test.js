@@ -3206,8 +3206,31 @@ test('old offsets convert without touching their save and the new input setting 
  assert.equal(d.storage.has('parryTowerInputOffset_v1'),false);assert.equal(d.storage.get('parryTowerAudioOffset_v05'),'120');
 });
 
+test('settings use one button for starting, tapping and retrying without a release restarting the count',()=>{
+ for(const file of ['index.html','dev.html']){
+  const html=fs.readFileSync(file,'utf8');
+  assert.equal(html.match(/id="calibrationStart"/g).length,1);
+  assert.doesNotMatch(html,/id="calibrationTap"|3 → 2 → 1 → GO|3・2・1・GO/);
+ }
+ const g=makeHarness(),d=g.bloodTest(),button=g.el.get('calibrationStart');
+ const label=()=>g.el.get('calibrationLabel').textContent;
+ g.press('settingsBtn');
+ assert.equal(label(),'自動調整を開始');assert.equal(g.el.get('calibrationStatus').textContent,'');
+ button.listeners.pointerdown({button:0});button.listeners.click({detail:1});
+ const targets=d.calibrationInfo().targets;
+ assert.equal(label(),'拍に合わせてタップ');
+ g.frame(targets.at(-1)+10);button.listeners.pointerdown({button:0,preventDefault(){}});
+ g.frame(targets.at(-1)+400);button.listeners.click({detail:1});
+ assert.equal(label(),'もう一度測る');assert.equal(d.calibrationInfo().kind,'result');
+ button.listeners.pointerdown({button:0});button.listeners.click({detail:1});
+ assert.equal(d.calibrationInfo().kind,'measure');
+ g.press('calibrationCancel');assert.equal(label(),'自動調整を開始');
+ g.press('settingsCloseBtn');g.press('settingsBtn');
+ assert.equal(g.el.get('calibrationStatus').textContent,'');
+});
+
 test('calibration samples pointer-down like combat and ignores the following release click',()=>{
- const g=makeHarness();g.press('settingsBtn');g.press('calibrationStart');const d=g.bloodTest(),targets=d.calibrationInfo().targets,button=g.el.get('calibrationTap');
+ const g=makeHarness();g.press('settingsBtn');g.press('calibrationStart');const d=g.bloodTest(),targets=d.calibrationInfo().targets,button=g.el.get('calibrationStart');
  for(const t of targets.slice(4)){
   g.frame(t+20);button.listeners.pointerdown({button:0,preventDefault(){}});
   g.clock(t+80);button.listeners.click({detail:1});
@@ -3219,21 +3242,21 @@ test('calibration samples pointer-down like combat and ignores the following rel
 test('tap recommendation measures shared-clock beats, tries without changing manual offset and saves only on Apply',()=>{
  const g=makeHarness();g.press('settingsBtn');g.press('calibrationStart');const d=g.bloodTest(),targets=d.calibrationInfo().targets;
  assert.equal(targets.length,20);
- assert.equal(g.el.get('calibrationTap').disabled,true);
+ assert.equal(g.el.get('calibrationStart').disabled,true);
  for(const [i,label] of ['3','2','1','GO'].entries()){
   g.frame(targets[i]+20);assert.equal(g.el.get('calibrationPulse').textContent,label);
-  assert.equal(g.el.get('calibrationTap').disabled,true);
-  g.press('calibrationTap');assert.equal(d.calibrationInfo().errors.length,0,'count-in taps are excluded');
+  assert.equal(g.el.get('calibrationStart').disabled,true);
+  g.press('calibrationStart');assert.equal(d.calibrationInfo().errors.length,0,'count-in taps are excluded');
  }
- g.frame(targets[4]-1);g.press('calibrationTap');assert.equal(d.calibrationInfo().errors.length,0,'GO is a full count-in beat');
- g.frame(targets[4]);assert.equal(g.el.get('calibrationPulse').textContent,'♫');assert.equal(g.el.get('calibrationTap').disabled,false);
+ g.frame(targets[4]-1);g.press('calibrationStart');assert.equal(d.calibrationInfo().errors.length,0,'GO is a full count-in beat');
+ g.frame(targets[4]);assert.equal(g.el.get('calibrationPulse').textContent,'♫');assert.equal(g.el.get('calibrationStart').disabled,false);
  assert.match(g.el.get('calibrationStatus').textContent,/0 \/ 16/);
- for(const t of targets.slice(4)){g.frame(t+20);g.press('calibrationTap')}
+ for(const t of targets.slice(4)){g.frame(t+20);g.press('calibrationStart')}
  assert.equal(d.calibrationInfo().errors.length,16);assert.match(g.el.get('calibrationStatus').textContent,/16 \/ 16/);
  g.frame(targets.at(-1)+400);assert.equal(d.calibrationInfo().result.candidate,20);assert.equal(g.state().offset,0);
- g.press('calibrationTry');assert.equal(g.state().offset,0);g.clock(d.calibrationInfo().targets[0]+20);g.press('calibrationTap');assert.match(g.el.get('calibrationStatus').textContent,/JUST!/);g.press('calibrationApply');assert.equal(g.state().offset,20);assert.equal(g.storage.get('parryTowerInputOffset_v1'),'20');
+ g.press('calibrationTry');assert.equal(g.state().offset,0);g.clock(d.calibrationInfo().targets[0]+20);g.press('calibrationStart');assert.match(g.el.get('calibrationStatus').textContent,/JUST!/);g.press('calibrationApply');assert.equal(g.state().offset,20);assert.equal(g.storage.get('parryTowerInputOffset_v1'),'20');
  g.press('calibrationStart');g.frame(d.calibrationInfo().targets[3]+20);g.press('calibrationCancel');assert.equal(g.state().offset,20);assert.equal(d.calibrationInfo(),null);
- assert.equal(g.el.get('calibrationPulse').textContent,'♫');assert.equal(g.el.get('calibrationTap').disabled,true);
+ assert.equal(g.el.get('calibrationPulse').hidden,true);assert.equal(g.el.get('calibrationStart').disabled,false);
 });
 
 test('local checkpoint restores combat on a fresh clock without new encounter rolls or duplicate boss shields',()=>{
@@ -3304,7 +3327,7 @@ test('first tutorial offers one calibration before combat, including a measured 
   assert.equal(g.storage.has(RUN_KEY),false);assert.equal(g.state().scoreActive,false);
   g.press('calibrationStart');
   const targets=d.calibrationInfo().targets;
-  for(const t of targets.slice(4)){g.frame(t+offset);g.press('calibrationTap');}
+  for(const t of targets.slice(4)){g.frame(t+offset);g.press('calibrationStart');}
   g.frame(targets.at(-1)+400);
   assert.equal(d.calibrationInfo().result.candidate,offset);
   assert.equal(g.storage.has('parryTowerInputOffset_v1'),false);
