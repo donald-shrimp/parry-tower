@@ -6,11 +6,12 @@
  const panels={},tabs={},flags={},tune={...S.adopted};
  const opponent=$('enemy');
  const variants=ParryEncounters.bosses.filter(e=>e.sprite==='guardian').map(e=>e.id);
- const opponents=['guardian',...variants,...S.ids.filter(id=>id!=='guardian')];
+ const knightVariants=ParryEncounters.all.filter(e=>e.sprite==='knight').map(e=>e.id);
+ const opponents=['guardian',...variants,...S.ids.filter(id=>id!=='guardian').flatMap(id=>id==='knight'?[id,...knightVariants]:[id])];
  for(const id of opponents)opponent.add(new Option(S.score({id}).enemy.name,id));
  const params=new URLSearchParams(location.search),requested=params.get('enemy');
  const compareReady=requested==='guardian'&&params.get('compare')==='ready';
- const compareStep=requested==='knight'&&params.get('compare')==='step';
+ const compareStep=(requested==='knight'||knightVariants.includes(requested))&&params.get('compare')==='step';
  if(compareReady)$('sequence').value='chart';
  if(opponents.includes(requested))opponent.value=requested;
  const preferences=ParryPlayerSettings;
@@ -100,7 +101,7 @@
   s=S.score(options);
   greatsword=s.motionId==='guardian'?S.score({...options,greatsword:true}):null;
   revised=greatsword?S.score({...options,greatsword:true,highGuard:true})
-   :opponent.value==='knight'?S.score({...options,knightStep:true}):null;
+   :s.motionId==='knight'?S.score({...options,knightStep:true}):null;
   $('bpmOut').value=s.effective+' BPM';
   $('seek').min=s.start;$('seek').max=s.end;
   $('ticks').replaceChildren();
@@ -208,7 +209,7 @@
   const full=opponent.value==='guardian',variant=variants.includes(opponent.value);
   $('element').parentElement.hidden=!variant;
   $('tuneTitle').textContent=variant?'モーション調整　B+・B改':full?'モーション調整　B・B+・B改・C・D':'モーション調整　B';
-  const knight=opponent.value==='knight';
+  const sharedKnight=knightVariants.includes(opponent.value),knight=opponent.value==='knight'||sharedKnight;
   groups.compare=knight?['B','B改']:['B+','B改'];
   tabs.compare.title=tabs.compare.textContent=knight?'新旧比較':'待機比較';
   const label=knight?'踏み込み斬り':modes['B改'];
@@ -219,7 +220,8 @@
   tabs.compare.hidden=tabs['B改'].hidden=!full&&!variant&&!knight;
   tabs['B+'].hidden=!full&&!variant;
   tabs.pair.hidden=tabs.C.hidden=tabs.D.hidden=!full;
-  tabs.A.hidden=tabs.B.hidden=tabs.all.hidden=variant;
+  tabs.A.hidden=tabs.all.hidden=variant||sharedKnight;
+  tabs.B.hidden=variant;
   if(variant||knight&&mode!=='compare')mode='B改';
   if(full&&mode==='B')mode='B+';
   tabs.all.textContent=full?'4方式':'A / B 比較';

@@ -269,7 +269,7 @@ test('knight step keeps production timing, holds the load and lands without a ba
   const base=S.score({id:'knight',bpm,result,sequence:'rapid'});
   const s=S.score({id:'knight',bpm,result,sequence:'rapid',knightStep:true});
   const at=t=>M.sample(s,t,v,'B');
-  assert.equal(S.live({enemy:s.enemy,beat:s.beat,attackAt:0,now:-1}).style,base.style);
+  assert.equal(S.live({enemy:s.enemy,beat:s.beat,attackAt:0,now:-1}).style,s.style);
   assert.deepEqual(s.hits,base.hits);
   assert.equal(s.delay,base.delay);
   for(const [i,hit] of s.hits.entries()){

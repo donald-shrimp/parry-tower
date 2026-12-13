@@ -30,7 +30,7 @@
  const mix=(x,y,t)=>x+(y-x)*t;
  function score({id='guardian',greatsword=false,highGuard=false,knightStep=false,slide=true,bpm,elite=false,space=0,tempo=0,sequence='single',result='just',offset=0}={}){
   const enemy=encounters.all.find(e=>e.id===id);
-  const motionId=enemy?.sprite==='guardian'?'guardian':id;
+  const motionId=['guardian','knight'].includes(enemy?.sprite)?enemy.sprite:id;
   if(!enemy||!Object.hasOwn(styles,motionId))throw Error('Unknown motion: '+id);
   // Match game.encounterBpm until a reviewer sets an explicit comparison tempo.
   bpm??=enemy.boss?136:enemy.kind==='rogue'?124:112;
@@ -43,7 +43,7 @@
   const delay=Math.max(0,['just','parry'].includes(result)?input:offset+31);
   let style=styles[motionId];
   if(greatsword&&motionId==='guardian')style=highGuard?highGuardStyle:greatswordStyle;
-  if(knightStep&&id==='knight')style=knightStepStyle;
+  if(knightStep&&motionId==='knight')style=knightStepStyle;
   return {enemy:{...enemy,elite},motionId,style,slide,effective,beat,hits,start:-1.5*beat-300,end:hits.at(-1)+920,delay,result,input};
  }
  // Only the most recent impact and the next scheduled attack are needed.
@@ -51,7 +51,7 @@
  function live({enemy,beat,attackAt,span,opening,previous,now}){
   const motionId=Object.hasOwn(styles,enemy.id)?enemy.id:enemy.sprite;
   if(!Object.hasOwn(styles,motionId))return null;
-  const style=motionId==='guardian'?highGuardStyle:styles[motionId];
+  const style=motionId==='guardian'?highGuardStyle:motionId==='knight'?knightStepStyle:styles[motionId];
   const current={enemy,motionId,style,slide:true,beat,firstIndex:enemy.index||0,
    firstGap:opening?Infinity:span,hits:[attackAt],result:'contact',delay:0};
   if(previous&&previous.at===attackAt){
