@@ -722,6 +722,40 @@ test('guardian B+ sweeps from front guard through two high drawings, including t
   }
  }
 });
+test('guardian high guard keeps B’s ready silhouette without replaying a cut on recovery',()=>{
+ const tune=S.adopted;
+ for(const bpm of [90,136,200])for(const result of results){
+  const options={bpm,result,greatsword:true,sequence:'chart'};
+  const original=S.score(options),s=S.score({...options,highGuard:true});
+  const b=S.score({...options,greatsword:false});
+  const at=(score,t)=>M.sample(score,t,tune,'B');
+  const first=S.keys(s,tune,0,'B');
+  const oldLift=S.keys(b,tune,0,'B').lift;
+  for(const [t,oldT] of [[s.start,s.start],[-first.cue,-first.cue],[-first.lift,-oldLift]]){
+   const pose=at(s,t).enemy,old=at(b,oldT).enemy;
+   assert.ok(pose.tip.x>pose.waist.x+130);
+   close(distance(M.sub(pose.tip,pose.waist),M.sub(old.tip,old.waist)),0);
+  }
+  assert.deepEqual(s.hits,original.hits);
+  for(const [i,hit] of s.hits.entries()){
+   const k=S.keys(s,tune,i,'B');
+   for(const dt of [-k.swing-k.hold,-k.swing,-90,-60,-38,-12,0,k.stop]){
+    const a=at(s,hit+dt),prior=at(original,hit+dt);
+    assert.deepEqual(a.hero,prior.hero);
+    for(const key of ['tip','waist','grip'])close(distance(a.enemy[key],prior.enemy[key]),0);
+   }
+   const next=s.hits[i+1]??s.end;
+   for(let t=hit+k.finish;t<next-tune.swing;t+=10){
+    const e=at(s,t).enemy;
+    assert.ok(e.tip.x>e.waist.x,'blade points forward before the cut');
+   }
+   if(k.reverse)for(let t=hit+k.recoil;t<hit+k.finish;t+=5){
+    const e=at(s,t).enemy;
+    assert.ok(e.tip.x>e.waist.x,'false second cut after deflection');
+   }
+  }
+ }
+});
 test('guardian B+ keeps both grips on the drawing and the rear boot planted through recovery',()=>{
  for(const result of results)for(const bpm of [90,200]){
   const s=S.score({sequence:'chart',greatsword:true,result,bpm,offset:55});

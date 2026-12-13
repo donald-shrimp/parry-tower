@@ -28,7 +28,7 @@
  const clamp=x=>Math.min(1,Math.max(0,x));
  const smooth=x=>clamp(x)**2*(3-2*clamp(x));
  const mix=(x,y,t)=>x+(y-x)*t;
- function score({id='guardian',greatsword=false,slide=true,bpm,elite=false,space=0,tempo=0,sequence='single',result='just',offset=0}={}){
+ function score({id='guardian',greatsword=false,highGuard=false,slide=true,bpm,elite=false,space=0,tempo=0,sequence='single',result='just',offset=0}={}){
   const enemy=encounters.all.find(e=>e.id===id);
   if(!enemy||!Object.hasOwn(styles,id))throw Error('Unknown motion: '+id);
   // Match game.encounterBpm until a reviewer sets an explicit comparison tempo.
@@ -40,7 +40,8 @@
   // Simulated inputs, using the default unskilled windows. No result before settlement.
   const input=offset+(result==='parry'?-20:0);
   const delay=Math.max(0,['just','parry'].includes(result)?input:offset+31);
-  return {enemy:{...enemy,elite},style:greatsword&&id==='guardian'?greatswordStyle:styles[id],slide,effective,beat,hits,start:-1.5*beat-300,end:hits.at(-1)+920,delay,result,input};
+  const style=greatsword&&id==='guardian'?(highGuard?highGuardStyle:greatswordStyle):styles[id];
+  return {enemy:{...enemy,elite},style,slide,effective,beat,hits,start:-1.5*beat-300,end:hits.at(-1)+920,delay,result,input};
  }
  // Only the most recent impact and the next scheduled attack are needed.
  // Keep the actual enemy for its art and rhythm, even on a shared rig.
@@ -153,6 +154,10 @@
   pass:[.51,-1,-.11,-.15,.38,1,0],diagonal:[.76,2,-.12,-.18,.55,1,0],
   drive:[.93,5,-.095,-.13,.80,1,0]
  };
+ // Lab comparison: the original B guard uses the unrotated ready drawing.
+ // B+ selects the bent-arm passing drawing at .12, so keep the blade at 0
+ // until the cut. Retain the B+ planted feet, apex and release timing.
+ const highGuardStyle={...greatswordStyle,highGuard:true,liftStroke:0};
  const styles={
   guardian:{hold:1.35,high:highB,link:linkB,land:.56,pass:uprightB,
    step:[.18,0,-.04,-.09,.08,.58,.96],drive:[.95,4,-.06,-.09,.68,1,0]},
@@ -280,8 +285,9 @@
   const breath=Math.sin(B?Math.floor(t/100)*.4:t*(D?.005:.006))*smooth((prev?age-prev.finish:200)/160);
   let body=[0,breath*1.4,0,.018*breath,rest[4]+.009*breath,0,0];
   const greatsword=B&&s.style.greatsword;
+  const highGuard=greatsword&&s.style.highGuard;
   if(greatsword){
-   rest[4]=.75;
+   rest[4]=highGuard?0:.75;
    body[4]=rest[4]+breath*.006;
   }
   const jump=B&&s.style.jump;
@@ -316,10 +322,12 @@
       // Stay high for a linked attack instead of dropping into front guard.
       const peak=chain?followUp:start;
       const release=heldTime(settle,[0,.16,.39,.56,.72,.86,1],.25);
+      // Returning to the overhead guard must not replay the descending cut.
+      const lower=chain?[.2,.2,.2]:highGuard?[0,0,0]:[.38,.55,.79];
       body=track(release,[[0,...start],
        [.16,peak[0]-.18*force,peak[1]-5*force,peak[2],peak[3]+.11*force,peak[4],peak[5],0],
-       [.39,...peak],[.56,.03,2,.01,-.12,chain?.2:.38,chain?1:.45,chain?0:.65],
-       [.72,.18,9,-.04,-.1,chain?.2:.55,chain?1:0,0],[.86,.09,5,0,-.04,chain?.2:.79,chain?1:0,0],[1,...back]]);
+       [.39,...peak],[.56,.03,2,.01,-.12,lower[0],chain?1:.45,chain?0:.65],
+       [.72,.18,9,-.04,-.1,lower[1],chain?1:0,0],[.86,.09,5,0,-.04,lower[2],chain?1:0,0],[1,...back]]);
      }else{
       const pause=just?.27:0;
       const r=heldTime(clamp((settle-pause)/(1-pause)),[0,.13,.57,.82,1],.28);
@@ -330,11 +338,12 @@
      }
     }
    }else if(greatsword){
+    const recoverHigh=chain||highGuard;
     const settle=heldTime(elapsed,[0,.16,.37,.6,.81,1],.32);
     body=track(settle,[[0,...contact],
      [.16,guard?.98:1.22,guard?9:14,-.12,guard?-.14:-.23,guard?1.012:1.05,1,0],
      [.37,guard?.72:1.15,guard?7:12,-.09,-.14,guard?.91:1.03,1,0],
-     [.6,.46,8,-.07,-.1,chain?.55:.84,1,0],[.81,.12,4,0,-.05,chain?.38:.76,chain?1:.5,chain?0:.5],[1,...back]]);
+     [.6,.46,8,-.07,-.1,recoverHigh?.55:.84,1,0],[.81,.12,4,0,-.05,recoverHigh?.38:.76,chain?1:.5,chain?0:.5],[1,...back]]);
    }else body=track(u,[[0,...contact],[.095,1.11,8,-.10,-.16,guard?1.008:1.025,1,0],
     [.29,.94-force*1.28,guard?11:6-force*11,-.07+force*.22,-.16+force*.37,bounce,1,0],
     [.56,chain?.34:.42,3,.045,-.05,chain?.56:.61,1,0],
@@ -364,7 +373,7 @@
    const {cue,lift,hold,swing,short}=next;
    if(!short){
     let load;
-    if(greatsword){
+    if(greatsword&&!highGuard){
      // Draw the blade in front of the helm before it goes behind the head.
      const coil=-mix(cue,lift,.52),apex=-swing-hold;
      const rows=[[-cue,...rest],[coil,.17,11,-.035,-.08,.86,0,0],
