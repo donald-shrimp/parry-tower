@@ -80,6 +80,11 @@ function outputs(root=ROOT){
   assert.deepEqual(actualScripts,expectedScripts,page+': unmanaged/duplicate script outside generated region');
   result.set(page,text);
  }
+ // The lab owns its script order, but needs content revisions too. Otherwise
+ // a new control can load alongside a cached renderer that ignores it.
+ const lab='motion-lab.html';
+ result.set(lab,read(lab).replace(/((?:src|href)=")(?:\.\/)?assets\/([a-z0-9-]+\.(?:js|css))(?:\?[^"]*)?"/g,
+  (_,prefix,file)=>prefix+assetUrl(file,manifest.build,contents.get(file)??read('assets/'+file))+'"'));
  return result;
 }
 function generate({root=ROOT,check=false}={}){

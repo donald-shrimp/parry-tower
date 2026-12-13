@@ -260,12 +260,14 @@
  const ember=['#951d28','#ed4121','#ff9029','#ffe890'];
  const voidInk=['#100f22','#341956','#7137a3','#c37aff'];
  const cycle=(t,n)=>((t%n)+n)%n;
- function plume(c,p,x,y,h,t,unit){
+ function plume(c,p,x,y,h,t,unit,wrap=false){
   // A hooked tongue with a hotter core on its leeward edge.
   const n=round(h*unit);
   for(let j=0;j<n;j+=2){
-   const f=j/n,r=round((1-f)*(5+Math.sin(t+f*8))*unit);
-   const dx=x+unit*f*(5+4*Math.sin(t-f*6));
+   const f=j/n,width=(1-f)*(5+Math.sin(t+f*8))*unit;
+   // The exposed end on the breastplate tapers into the armour.
+   const r=round(wrap?Math.min(width,1+j*.75):width);
+   const dx=x+(wrap?-1:1)*unit*f*(5+4*Math.sin(t-f*6));
    block(c,p[0],dx-r,y-j,2*r+1,2);
    if(r)block(c,p[1],dx-r+1,y-j,2*r,2);
    if(r>1)block(c,p[2],dx-r+1,y-j,2*r-2,2);
@@ -342,6 +344,28 @@
     // A travelling glint stays on the sword, never out in front of its tip.
     const u=cycle(tick,16)/16;
     star(c,p,x+dx*(.29+.6*u),y+dy*(.29+.6*u),k*4*Math.sin(Math.PI*u));
+   }
+   // Carry a few smaller accents around the breastplate and planted boot.
+   // Track the leading foot independently as the body leans into the cut.
+   if(front){
+    const foot=actor.feet[0];
+    const chestX=((head.x-waist.x)*.55-15)*unit,chestY=(head.y-waist.y)*.46*unit;
+    const bootX=(foot.x-waist.x+5)*unit,bootY=(foot.y-waist.y-4)*unit;
+    const wave=Math.sin(tick*.58);
+    // The low drawings put the hilt across the chest. Keep it unobscured.
+    if(actor.layers.weapon){
+     if(cold)star(c,p,chestX,chestY,(3+wave)*k);
+     else plume(c,p,chestX,chestY+4*k,15+wave*2,tick*.55,k*.78,true);
+    }
+    if(cold)crystal(c,p,bootX,bootY-(9+2*wave)*k,2*k);
+    else plume(c,p,bootX,bootY,14-wave*3,tick*.63,k*.83);
+    for(let i=0;i<9;i++){
+     const age=cycle(tick+i*7,19)/19;
+     const u=i/9,drift=(cold?1-age:age);
+     const bx=bootX+(chestX-bootX)*u*u+(age*7-8+i%3*3)*k;
+     const by=bootY+(chestY-bootY)*u-drift*12*k;
+     block(c,p[age<.6?3:2],bx,by,1,age<.35?2:1);
+    }
    }
    for(let i=front?1:0;i<18;i+=2){
     const age=cycle(tick+i*11,23)/23;

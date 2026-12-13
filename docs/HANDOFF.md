@@ -1,6 +1,8 @@
 # 守護者の属性演出（研究所のみ）
 
-`motion-lab.html?enemy=forge_master`、`frost_priest`、`endking` に炎・氷・闇と属性色の斬撃を追加。初期表示はB改。各敵の譜面で「属性演出」の切替と「待機比較」が可能。本編の描画には未接続。Chromeで幅390・1280px、200 BPMの原譜4撃を2倍速で確認。Node 623件成功。実機未検証。比較動画はローカルの `.local-only/scratch/guardian-elements.webm` に保存。
+`motion-lab.html?enemy=forge_master`、`frost_priest`、`endking` に炎・氷・闇と属性色の斬撃を追加。初期表示はB改。各敵の譜面で「属性演出」の切替と「待機比較」が可能。刀身・背中に加えて胸当てと踏み込み足にも演出を追加。本編の描画には未接続。比較動画はローカルの `.local-only/scratch/guardian-elements-front.webm` に保存。
+
+研究所で演出がオンでも炎が出ない現象を確認。研究所のJS・CSSにも内容ハッシュを付け、同じタブで再読み込み後に3体の表示を確認した。研究所専用スクリプトの変更時も `node scripts/build-game-entries.js` を実行する。Node 624件成功。スマホ実機は未検証。
 
 # 鐘楼の守護者の待機比較（研究所のみ）
 

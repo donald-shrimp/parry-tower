@@ -99,6 +99,11 @@ test('guardian auras follow the shared pose without covering the shield or using
    const idle=frame(-840);
    assert.ok(idle.length);
    assert.notDeepEqual(idle,frame(-710,at(-840)));
+   const actor=at(-840).enemy;
+   const front=draw(c=>fx.guardianAura(c,id,actor,-840,0,true),zoom);
+   const near=(x,y,r)=>front.some(([, ,px,py])=>Math.hypot((px-3.21)/zoom-x,(py+.7)/zoom-y)<r);
+   assert.ok(near(actor.waist.x-20,actor.waist.y-20,16),id+' chest');
+   assert.ok(near(actor.feet[0].x,actor.feet[0].y-14,15),id+' leading boot');
    for(const hit of s.hits){
     const q=at(hit);
     assert.ok(M.len(M.sub(q.enemy.tip,q.hero.contact))<1e-6);
