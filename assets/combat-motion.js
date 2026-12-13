@@ -64,7 +64,7 @@
   art.dust(ctx,s,q,tune,'B');
   if(!a.layers.lobe&&!a.layers.tail&&((k&&q.until<k.swing+tune.trail)||q.age<70||q.phase==='弾き返し')){
    ctx.save();ctx.globalAlpha*=.42;
-   art.ribbon(ctx,trail(frame),'enemy',false,true,element);
+   art.ribbon(ctx,trail(frame),'enemy',false,!s.style.knightStep,element);
    ctx.restore();
   }
   art.draw(ctx,q,true,'enemy');glow(true);ctx.restore();

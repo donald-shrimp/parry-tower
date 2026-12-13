@@ -248,6 +248,10 @@
  const sentinelPose={scale:.152,stance:326,feet:[[479,1009],[1090,1009]],rig:E.specs.sentinel,
    keys:[[0,-1.16,-.87,.36],[.13,0,0,0],[.19,-.52,-.25,.26],[.34,-.32,.06,.29],
     [.57,.51,1.04,.22],[.79,1.22,2.13,.18],[1,1.54,0,.12]]};
+ // One continuous sword arc. The time curve already eases the cut;
+ // stopping at every arm key would introduce a hitch on the way down.
+ const knightStepKeys=[[0,-.50,.30,.19],[.075,-.26,.02,.12],[.13,-.23,-.25,.025],
+  [.36,-1.08,-.72,.10],[.57,-1.67,-1.42,-.02],[.79,-2.26,-2.19,-.16],[1,-2.61,0,-.14]];
  const fighters={
   // Match the old knight-to-hero ratio (K.SCALE * .76 / .85) at this camera scale.
   knight:{scale:.124,stance:288,feet:[kp.frontFoot,kp.rearFoot],rig:knightRig,
@@ -296,7 +300,7 @@
   const base=Y-(g.origin[1]-g.waist[1])*u-(b.hover||0);
   const shoulder=i=>b.shoulder||g.arms[i].shoulder;
   const arm=g.arms[active],joint=shoulder(active);
-  const rows=id==='duelist'?b.keys.concat(active?b.far:b.near):b.keys;
+  const rows=c.knightStep?knightStepKeys:id==='duelist'?b.keys.concat(active?b.far:b.near):b.keys;
   const endUpper=rows.at(-1)[1+2*active];
   // Register the contact drawing at the shield by solving only for the
   // final forearm angle and the waist's horizontal position.
@@ -309,11 +313,15 @@
   const restHip=pt(b.stance+c.offsetX,base);
   // Use one waist position for both guards, even when the next arm has
   // a different reach. Only the last three drawings commit to that arm.
-  const advance=mix(30*v.transfer/100,b.stance-target,smooth((stroke-.34)/.66));
+  // The new step commits the pelvis once. Tying the reach to the
+  // rotating forearm used to pull it back just before impact.
+  const advance=c.knightStep?(travel<0?30*v.transfer/100:b.stance-target)
+   :mix(30*v.transfer/100,b.stance-target,smooth((stroke-.34)/.66));
   const waist=pt(restHip.x-travel*advance,base+drop);
   const body=part(waist,g.waist,lean,u),layers={body};
-  const angles=track(stroke,rows);
-  angles[2*active+1]+=smooth((stroke-.79)/.21)*endAngle+vibration;
+  const ease=c.knightStep?clamp:smooth;
+  const angles=track(stroke,rows,ease);
+  angles[2*active+1]+=ease((stroke-.79)/.21)*endAngle+vibration;
   // On the return through the low guard, clear the floor with the whole
   // shoulder chain. Keep the blade on its original arc around the elbow.
   if(g.parts.guard){

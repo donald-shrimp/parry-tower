@@ -35,6 +35,7 @@ test('all 26 live opponents use their own chart, palette identity and correct ri
    assert.equal(s.enemy,enemy);assert.equal(s.motionId,id);
    assert.equal(!!s.style.greatsword,id==='guardian');
    assert.equal(!!s.style.highGuard,id==='guardian');
+   assert.equal(!!s.style.knightStep,id==='knight');
    assert.equal(S.keys(s,S.adopted,s.hits.length-1,'B').short,span<=beat*1.5+1e-7);
    const pending=live(attackAt+60);
    close(pending.hits[1]-attackAt,beat*rhythm[index%rhythm.length]);
@@ -133,26 +134,27 @@ test('gameplay paints both elemental layers and the matching blade trail only fo
   ParryPixelFX:{guardianAura(ctx,id,actor,now,charge,front){calls.push([id,front,actor,charge]);}}};
  const ctx={save(){},restore(){},scale(){},translate(){}};
  const paint={prepare(){},shadow(){},dust(){},draw(){calls.push('actor')},
-  ribbon(ctx,frames,who,smear,keyed,id){calls.push(['trail',id]);}};
+  ribbon(ctx,frames,who,smear,keyed,id){calls.push(['trail',id,keyed]);}};
  require('node:vm').runInNewContext(fs.readFileSync('assets/combat-motion.js','utf8'),{
   window,MotionScore:S,MotionPoses:M,MotionPaint:paint,ParryHeroPuppet:{skinReady:()=>true}
  });
  const camera=window.ParryCombatMotion;
- for(const id of ['guardian','forge_master','frost_priest','endking','star_warden']){
+ for(const id of ['guardian','forge_master','frost_priest','endking','star_warden','knight','void_knight']){
   calls.length=0;
   const enemy=E.byId[id],frame=camera.frame({enemy,now:1950,width:360,height:500,beat:500,attackAt:2000,span:2000,opening:true});
   camera.enemy(ctx,frame,false);
   const a=frame.q.enemy;
-  if(enemy.sprite==='guardian')assert.deepEqual(calls,[[id,false,a,1],['trail',id],'actor',[id,true,a,1]]);
-  else assert.deepEqual(calls,[['trail',null],'actor']);
+  if(enemy.sprite==='guardian')assert.deepEqual(calls,[[id,false,a,1],['trail',id,true],'actor',[id,true,a,1]]);
+  else assert.deepEqual(calls,[['trail',null,enemy.kind!=='knight'],'actor']);
  }
 });
 
-test('live high guard matches the lab through the short fourth hit and finishing blow',()=>{
- const lab=S.score({sequence:'chart',greatsword:true,highGuard:true,offset:70}),v=S.adopted;
+for(const options of [{id:'guardian',greatsword:true,highGuard:true},{id:'knight',knightStep:true},{id:'void_knight',knightStep:true}])
+test(options.id+' live motion matches the approved lab poses through the full phrase and finishing blow',()=>{
+ const lab=S.score({...options,sequence:'chart',offset:70}),v=S.adopted;
  const hits=lab.hits.map(t=>t+12345);
  lab.hits=hits; // Use the same absolute clock for the idle breathing cycle.
- for(const fps of [30,60,120])for(let j=0;j<fps*3;j++){
+ for(const fps of [30,60,120])for(let j=0;j<fps*(hits.at(-1)-hits[0]+1100)/1000;j++){
   const now=12345-610+1000*j/fps;
   const index=hits.filter(at=>at+lab.delay<=now).length;
   const gap=i=>i?hits[i]-hits[i-1]:Infinity;

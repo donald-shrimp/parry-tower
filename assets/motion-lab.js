@@ -6,10 +6,12 @@
  const panels={},tabs={},flags={},tune={...S.adopted};
  const opponent=$('enemy');
  const variants=ParryEncounters.bosses.filter(e=>e.sprite==='guardian').map(e=>e.id);
- const opponents=['guardian',...variants,...S.ids.filter(id=>id!=='guardian')];
+ const knightVariants=ParryEncounters.all.filter(e=>e.sprite==='knight').map(e=>e.id);
+ const opponents=['guardian',...variants,...S.ids.filter(id=>id!=='guardian').flatMap(id=>id==='knight'?[id,...knightVariants]:[id])];
  for(const id of opponents)opponent.add(new Option(S.score({id}).enemy.name,id));
  const params=new URLSearchParams(location.search),requested=params.get('enemy');
  const compareReady=requested==='guardian'&&params.get('compare')==='ready';
+ const compareStep=(requested==='knight'||knightVariants.includes(requested))&&params.get('compare')==='step';
  if(compareReady)$('sequence').value='chart';
  if(opponents.includes(requested))opponent.value=requested;
  const preferences=ParryPlayerSettings;
@@ -20,14 +22,14 @@
   const offset=localStorage.getItem('parryTowerInputOffset_v1')??(legacy===null?null:Number(legacy)-100);
   if(offset!==null&&Number.isFinite(+offset))$('offset').value=Math.max(-180,Math.min(180,+offset));
  }catch{}
- let ready=false,mode=compareReady?'compare':'B+',s,greatsword,highGuard,t=-760,keys=[],index=0;
+ let ready=false,mode=compareReady||compareStep?'compare':'B+',s,greatsword,revised,t=compareStep?-1040:-760,keys=[],index=0;
  let audio,playing=false,origin=0,base=0,raf=0,nodes=[],selectedHit=null;
  const speed=()=>parseFloat($('speed').value);
  const button=(parent,label,action)=>{
   const el=document.createElement('button');el.textContent=label;el.onclick=action;$(parent).append(el);return el;
  };
  const groups={compare:['B+','B改'],pair:['B','B+'],all:['A','B','C','D']};
- const scoreFor=key=>key==='B改'||key==='compare'?highGuard:key==='B+'||key==='pair'?greatsword:s;
+ const scoreFor=key=>key==='B改'||key==='compare'?revised:key==='B+'||key==='pair'?greatsword:s;
  const poseMode=key=>groups[key]||key==='B+'||key==='B改'?'B':key;
  for(const [key,label] of Object.entries({compare:'待機比較',pair:'B / B+',all:'4方式',...modes})){
   const option=tabs[key]=button('modes',groups[key]?label:key,()=>{
@@ -44,7 +46,7 @@
   option.title=label;option.setAttribute('aria-pressed',key===mode);
   if(groups[key])continue;
   const fig=document.createElement('figure');
-  fig.innerHTML='<canvas width="574" height="322"></canvas><figcaption><b>'+key+'</b>'+label+'<span></span></figcaption>';
+  fig.innerHTML='<canvas width="574" height="322"></canvas><figcaption><b>'+key+'</b><strong>'+label+'</strong><span></span></figcaption>';
   fig.hidden=key!==mode;
   $('stage').append(fig);
   const canvas=fig.querySelector('canvas');canvas.setAttribute('aria-label',label);
@@ -98,7 +100,8 @@
   }
   s=S.score(options);
   greatsword=s.motionId==='guardian'?S.score({...options,greatsword:true}):null;
-  highGuard=greatsword?S.score({...options,greatsword:true,highGuard:true}):null;
+  revised=greatsword?S.score({...options,greatsword:true,highGuard:true})
+   :s.motionId==='knight'?S.score({...options,knightStep:true}):null;
   $('bpmOut').value=s.effective+' BPM';
   $('seek').min=s.start;$('seek').max=s.end;
   $('ticks').replaceChildren();
@@ -189,7 +192,7 @@
  $('hit').onclick=()=>seek(s.hits[index]);
  $('seek').oninput=()=>seek(+$('seek').value);
  for(const id of ['sequence','bpm','result','offset','tempo','elite','space'])$(id).onchange=configure;
- $('slide').onchange=()=>{s.slide=$('slide').checked;render();};
+ $('slide').onchange=()=>{s.slide=$('slide').checked;if(revised)revised.slide=s.slide;render();};
  $('speed').onchange=$('click').onchange=restart;
  document.addEventListener('keydown',e=>{
   if(!ready||e.target.matches('input,select,summary')||e.altKey||e.ctrlKey||e.metaKey)return;
@@ -206,10 +209,20 @@
   const full=opponent.value==='guardian',variant=variants.includes(opponent.value);
   $('element').parentElement.hidden=!variant;
   $('tuneTitle').textContent=variant?'モーション調整　B+・B改':full?'モーション調整　B・B+・B改・C・D':'モーション調整　B';
-  tabs.compare.hidden=tabs['B改'].hidden=tabs['B+'].hidden=!full&&!variant;
+  const sharedKnight=knightVariants.includes(opponent.value),knight=opponent.value==='knight'||sharedKnight;
+  groups.compare=knight?['B','B改']:['B+','B改'];
+  tabs.compare.title=tabs.compare.textContent=knight?'新旧比較':'待機比較';
+  const label=knight?'踏み込み斬り':modes['B改'];
+  tabs['B改'].title=label;
+  panels['B改'].fig.querySelector('strong').textContent=label;
+  panels['B改'].ctx.canvas.setAttribute('aria-label',label);
+  if(knight)$('tuneTitle').textContent='モーション調整　B・B改';
+  tabs.compare.hidden=tabs['B改'].hidden=!full&&!variant&&!knight;
+  tabs['B+'].hidden=!full&&!variant;
   tabs.pair.hidden=tabs.C.hidden=tabs.D.hidden=!full;
-  tabs.A.hidden=tabs.B.hidden=tabs.all.hidden=variant;
-  if(variant)mode='B改';
+  tabs.A.hidden=tabs.all.hidden=variant||sharedKnight;
+  tabs.B.hidden=variant;
+  if(variant||knight&&mode!=='compare')mode='B改';
   if(full&&mode==='B')mode='B+';
   tabs.all.textContent=full?'4方式':'A / B 比較';
   if(tabs[mode].hidden)mode='B';
