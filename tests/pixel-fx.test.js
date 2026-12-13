@@ -81,6 +81,41 @@ test('counter palette options use the same on-target picture and never paint a f
  }
 });
 
+test('guardian auras follow the shared pose without covering the shield or using frame state',()=>{
+ const S=require('../assets/motion-score'),M=require('../assets/motion-poses');
+ const variants=['forge_master','frost_priest','endking'];
+ for(const id of variants)for(const highGuard of [false,true]){
+  const s=S.score({id,sequence:'chart',greatsword:true,highGuard});
+  assert.equal(s.enemy.id,id);
+  assert.equal(s.motionId,'guardian');
+  assert.ok(s.style.greatsword);
+  for(let i=1;i<s.hits.length;i++)assert.ok(Math.abs(s.hits[i]-s.hits[i-1]-s.enemy.rhythm[i-1]*s.beat)<1e-6);
+  const at=t=>M.sample(s,t,S.adopted,'B',true);
+  for(const zoom of [.47,1,2.18]){
+   const frame=(t,q=at(t))=>draw(c=>{
+    fx.guardianAura(c,id,q.enemy,t,1);
+    fx.guardianAura(c,id,q.enemy,t,0,true);
+   },zoom);
+   const idle=frame(-840);
+   assert.ok(idle.length);
+   assert.notDeepEqual(idle,frame(-710,at(-840)));
+   const actor=at(-840).enemy;
+   const front=draw(c=>fx.guardianAura(c,id,actor,-840,0,true),zoom);
+   const near=(x,y,r)=>front.some(([, ,px,py])=>Math.hypot((px-3.21)/zoom-x,(py+.7)/zoom-y)<r);
+   assert.ok(near(actor.waist.x-20,actor.waist.y-20,16),id+' chest');
+   assert.ok(near(actor.feet[0].x,actor.feet[0].y-14,15),id+' leading boot');
+   for(const hit of s.hits){
+    const q=at(hit);
+    assert.ok(M.len(M.sub(q.enemy.tip,q.hero.contact))<1e-6);
+    const calls=frame(hit,q);
+    assert.ok(calls.length&&calls.every(([, ,x])=>x>(q.hero.contact.x+24)*zoom+3.21));
+   }
+   assert.deepEqual(frame(-840),idle);
+  }
+ }
+ assert.deepEqual(draw(c=>fx.guardianAura(c,'guardian',null,0,1)),[]);
+});
+
 test('aura layers respect rank and combo thresholds',()=>{
  for(const key of ['rare','elite']){
   const paint=art[key+'Aura'];

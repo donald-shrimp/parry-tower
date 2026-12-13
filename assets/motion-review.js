@@ -78,6 +78,7 @@
  function render(c,s,t,v,mode,flags){
   prepare(s.enemy);
   const A=mode==='A',fx=flags.fx;
+  const element=fx&&flags.element!==false&&mode==='B'&&s.enemy.sprite==='guardian'?s.enemy.id:null;
   const at=time=>A?root.MotionBaseline(s,time):M.sample(s,time,v,mode,fx);
   const q=at(t);
   c.save();c.scale(c.canvas.width/W,c.canvas.height/HEIGHT);c.imageSmoothingEnabled=false;
@@ -96,14 +97,21 @@
   if(fx&&!A){
    c.save();
    if(mode==='B')c.globalAlpha=.42;
-   if(!q.enemy.layers.lobe&&!q.enemy.layers.tail&&(q.until<165||q.age<70||q.phase==='弾き返し'))ribbon(c,M.trace(s,t,v,mode,true),'enemy',mode==='D',mode==='B');
+   if(!q.enemy.layers.lobe&&!q.enemy.layers.tail&&(q.until<165||q.age<70||q.phase==='弾き返し'))ribbon(c,M.trace(s,t,v,mode,true),'enemy',mode==='D',mode==='B',element);
    if(q.counter>0&&q.counter<.53)ribbon(c,M.trace(s,t,v,mode,true),'hero',mode==='D');
    c.restore();
   }
   const aura=fx&&!A&&s.enemy.rare&&{e:s.enemy,now:t+4000,x:q.enemy.waist.x,y:Y,scale:1,
    height:s.enemy.kind==='slime'?122:155,width:59};
   if(aura)ParryCombatArt.rareAura(c,aura);
+  // Keep the blade clear while crossing the hero or waiting for judgement.
+  if(element){
+   const k=q.i<s.hits.length?S.keys(s,v,q.i,mode):null;
+   const charge=k&&!k.short?S.smooth((k.cue-q.until)/(k.cue-k.swing)):0;
+   root.ParryPixelFX.guardianAura(c,element,q.enemy,t,charge);
+  }
   draw(c,q,fx);
+  if(element)root.ParryPixelFX.guardianAura(c,element,q.enemy,t,0,true);
   if(aura)ParryCombatArt.rareAura(c,aura,true);
   if(fx&&!A){
    root.MotionPaint.dust(c,s,q,v,mode);

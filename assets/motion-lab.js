@@ -2,12 +2,16 @@
 (function(S,paint){
  'use strict';
  const $=id=>document.getElementById(id);
- const modes={A:'旧版',B:'キーポーズ','B+':'大上段',C:'骨格・IK',D:'ハイブリッド'};
+ const modes={A:'旧版',B:'キーポーズ','B+':'大上段','B改':'頭上待機',C:'骨格・IK',D:'ハイブリッド'};
  const panels={},tabs={},flags={},tune={...S.adopted};
  const opponent=$('enemy');
- for(const id of S.ids)opponent.add(new Option(S.score({id}).enemy.name,id));
- const requested=new URLSearchParams(location.search).get('enemy');
- if(S.ids.includes(requested))opponent.value=requested;
+ const variants=ParryEncounters.bosses.filter(e=>e.sprite==='guardian').map(e=>e.id);
+ const opponents=['guardian',...variants,...S.ids.filter(id=>id!=='guardian')];
+ for(const id of opponents)opponent.add(new Option(S.score({id}).enemy.name,id));
+ const params=new URLSearchParams(location.search),requested=params.get('enemy');
+ const compareReady=requested==='guardian'&&params.get('compare')==='ready';
+ if(compareReady)$('sequence').value='chart';
+ if(opponents.includes(requested))opponent.value=requested;
  const preferences=ParryPlayerSettings;
  let prefs=preferences.normalize();
  try{
@@ -16,27 +20,29 @@
   const offset=localStorage.getItem('parryTowerInputOffset_v1')??(legacy===null?null:Number(legacy)-100);
   if(offset!==null&&Number.isFinite(+offset))$('offset').value=Math.max(-180,Math.min(180,+offset));
  }catch{}
- let ready=false,mode='B+',s,greatsword,t=-760,keys=[],index=0;
+ let ready=false,mode=compareReady?'compare':'B+',s,greatsword,highGuard,t=-760,keys=[],index=0;
  let audio,playing=false,origin=0,base=0,raf=0,nodes=[],selectedHit=null;
  const speed=()=>parseFloat($('speed').value);
  const button=(parent,label,action)=>{
   const el=document.createElement('button');el.textContent=label;el.onclick=action;$(parent).append(el);return el;
  };
- const plus=key=>key==='B+'||key==='pair';
- for(const [key,label] of Object.entries({pair:'B / B+',all:'4方式',...modes})){
-  const option=tabs[key]=button('modes',key==='all'||key==='pair'?label:key,()=>{
+ const groups={compare:['B+','B改'],pair:['B','B+'],all:['A','B','C','D']};
+ const scoreFor=key=>key==='B改'||key==='compare'?highGuard:key==='B+'||key==='pair'?greatsword:s;
+ const poseMode=key=>groups[key]||key==='B+'||key==='B改'?'B':key;
+ for(const [key,label] of Object.entries({compare:'待機比較',pair:'B / B+',all:'4方式',...modes})){
+  const option=tabs[key]=button('modes',groups[key]?label:key,()=>{
    mode=key;
    $('slideOption').hidden=mode==='A'||!s.style.slide;
    for(const b of $('modes').children)b.setAttribute('aria-pressed',b===option);
-   $('stage').classList.toggle('single',mode!=='all'&&mode!=='pair');
+   $('stage').classList.toggle('single',!groups[mode]);
    for(const [k,p] of Object.entries(panels)){
-    const visible=mode==='pair'?k==='B'||k==='B+':mode==='all'?k!=='B+':mode===k;
+    const visible=groups[mode]?groups[mode].includes(k):mode===k;
     p.fig.hidden=tabs[k].hidden||!visible;
    }
    setMarks();render();
   });
   option.title=label;option.setAttribute('aria-pressed',key===mode);
-  if(key==='all'||key==='pair')continue;
+  if(groups[key])continue;
   const fig=document.createElement('figure');
   fig.innerHTML='<canvas width="574" height="322"></canvas><figcaption><b>'+key+'</b>'+label+'<span></span></figcaption>';
   fig.hidden=key!==mode;
@@ -53,7 +59,7 @@
    wrap.append(box,label);$(parent).append(wrap);
   }
  }
- checks('effects',[['fx','全エフェクト',true],['shake','画面揺れ',prefs.shake],['flash','フラッシュ',prefs.flash]]);
+ checks('effects',[['fx','全エフェクト',true],['element','属性演出',true],['shake','画面揺れ',prefs.shake],['flash','フラッシュ',prefs.flash]]);
  checks('debug',[['bones','骨格'],['joints','関節'],['pivots','回転中心'],['mass','重心'],['path','武器の軌道'],
   ['grip','握り位置'],['feet','足の接地'],['contact','盾との接触'],['bounds','外接矩形'],['onion','前後の姿勢'],
   ['phase','フェーズ',true],['remain','着弾との差',true],['cost','描画負荷']]);
@@ -91,7 +97,8 @@
    options[k]=+el.value;
   }
   s=S.score(options);
-  greatsword=opponent.value==='guardian'?S.score({...options,greatsword:true}):null;
+  greatsword=s.motionId==='guardian'?S.score({...options,greatsword:true}):null;
+  highGuard=greatsword?S.score({...options,greatsword:true,highGuard:true}):null;
   $('bpmOut').value=s.effective+' BPM';
   $('seek').min=s.start;$('seek').max=s.end;
   $('ticks').replaceChildren();
@@ -104,8 +111,7 @@
   return s.hits.reduce((n,h,i)=>Math.abs(h-t)<Math.abs(s.hits[n]-t)?i:n,0);
  }
  function setMarks(){
-  const ref=mode==='all'||plus(mode)?'B':mode;
-  keys=S.marks(plus(mode)?greatsword:s,tune,index,ref);
+  keys=S.marks(scoreFor(mode),tune,index,poseMode(mode));
   $('keys').replaceChildren();
   if(s.hits.length>1)for(const [i,h] of s.hits.entries())button('keys',(i+1)+'撃',()=>seek(h));
   button('keys','待機',()=>seek(s.start));
@@ -126,7 +132,7 @@
   for(const [key,p] of Object.entries(panels)){
    if(p.fig.hidden)continue;
    const start=performance.now();
-   const q=paint.render(p.ctx,plus(key)?greatsword:s,t,tune,plus(key)?'B':key,flags);
+   const q=paint.render(p.ctx,scoreFor(key),t,tune,poseMode(key),flags);
    p.cost=p.cost*.86+(performance.now()-start)*.14;
    p.caption.textContent=[flags.phase&&q.phase,flags.cost&&p.cost.toFixed(2)+' ms'].filter(Boolean).join('　');
   }
@@ -197,9 +203,13 @@
   cancel();playing=false;ready=false;
   $('play').disabled=true;$('play').textContent='▶ 再生';
   if(!manualTempo)$('bpm').value=S.score({id:opponent.value}).effective;
-  const full=opponent.value==='guardian';
-  $('tuneTitle').textContent=full?'モーション調整　B・B+・C・D':'モーション調整　B';
-  tabs.pair.hidden=tabs['B+'].hidden=tabs.C.hidden=tabs.D.hidden=!full;
+  const full=opponent.value==='guardian',variant=variants.includes(opponent.value);
+  $('element').parentElement.hidden=!variant;
+  $('tuneTitle').textContent=variant?'モーション調整　B+・B改':full?'モーション調整　B・B+・B改・C・D':'モーション調整　B';
+  tabs.compare.hidden=tabs['B改'].hidden=tabs['B+'].hidden=!full&&!variant;
+  tabs.pair.hidden=tabs.C.hidden=tabs.D.hidden=!full;
+  tabs.A.hidden=tabs.B.hidden=tabs.all.hidden=variant;
+  if(variant)mode='B改';
   if(full&&mode==='B')mode='B+';
   tabs.all.textContent=full?'4方式':'A / B 比較';
   if(tabs[mode].hidden)mode='B';

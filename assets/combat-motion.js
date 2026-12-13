@@ -52,7 +52,9 @@
   const k=q.i<s.hits.length?S.keys(s,tune,q.i,'B'):null;
   const charge=!k||k.short?0:S.smooth((k.cue-q.until)/(k.cue-k.swing));
   const swing=k?S.clamp(1-q.until/k.swing):0;
+  const element=e.sprite==='guardian'?e.id:null;
   function glow(front){
+   if(element)root.ParryPixelFX.guardianAura(ctx,element,a,now,charge,front);
    if(k&&heavy&&q.until>=0)drawHeavy(a.waist.x,M.Y,M.Y,width,height,1,charge,swing,now,front);
    root.ParryCombatArt.eliteAura(ctx,aura,front);
    root.ParryCombatArt.rareAura(ctx,aura,front);
@@ -62,7 +64,7 @@
   art.dust(ctx,s,q,tune,'B');
   if(!a.layers.lobe&&!a.layers.tail&&((k&&q.until<k.swing+tune.trail)||q.age<70||q.phase==='弾き返し')){
    ctx.save();ctx.globalAlpha*=.42;
-   art.ribbon(ctx,trail(frame),'enemy',false,true);
+   art.ribbon(ctx,trail(frame),'enemy',false,true,element);
    ctx.restore();
   }
   art.draw(ctx,q,true,'enemy');glow(true);ctx.restore();

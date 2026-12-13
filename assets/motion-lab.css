@@ -28,7 +28,7 @@ figcaption{position:absolute;inset:0 0 auto 0;display:flex;align-items:center;ga
 figcaption b{font:bold 14px monospace;color:var(--gold)}
 figcaption span{margin-left:auto;color:var(--blue);font:12px monospace}
 canvas{width:100%;display:block;image-rendering:pixelated}
-figure[hidden]{display:none}
+[hidden]{display:none!important}
 .deck,aside section,details{border:1px solid var(--edge);border-radius:6px;background:var(--panel);padding:14px}
 output{font:600 14px monospace;color:var(--gold);margin-left:auto}
 .rail{position:relative;margin:14px 8px;height:24px}

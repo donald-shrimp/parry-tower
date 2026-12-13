@@ -13,6 +13,13 @@ test('checked-in entrypoints and diagnostics are already reproducible from the a
  }
 });
 
+test('motion lab controls, renderer and dependencies use current content hashes',()=>{
+ const html=fs.readFileSync('motion-lab.html','utf8');
+ for(const file of ['motion-lab.css','motion-lab.js','motion-review.js','motion-score.js','motion-paint.js','pixel-fx.js']){
+  assert.ok(html.includes('"'+assetUrl(file,manifest.build,fs.readFileSync('assets/'+file,'utf8'))+'"'),file);
+ }
+});
+
 test('asset manifest rejects dependency reversal, duplicate assets and a Dev module in production',()=>{
  const clone=()=>JSON.parse(JSON.stringify(manifest));
  let invalid=clone();
