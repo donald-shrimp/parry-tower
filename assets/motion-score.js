@@ -175,7 +175,9 @@
   golden_tone:{slide:{full:81,short:46},hold:1.62,liftStroke:.075,land:.54,
    high:[-.38,-28,.04,.11,0,0,0],link:[.12,-12,.01,.03,.34,0,0],
    step:[.06,-20,.015,.03,.34,0,0],pass:[.51,-8,-.05,-.12,.57,0,0],drive:[.82,0,-.08,-.17,.79,0,0]},
-  gem_slime:{slide:{rest:43,full:105,short:70,stepReserve:1},hold:1.83,land:.50,
+  // The crystal rig already starts farther back than the regular slime.
+  // Keep a similar windup distance without adding that reach a second time.
+  gem_slime:{slide:{rest:12,full:70,short:48,stepReserve:1},hold:1.83,land:.50,
    high:[-.26,15,0,0,0,0,0],link:[.06,8,0,0,.34,0,0],
    step:[.08,5,0,0,.34,0,0],pass:[.41,-6,0,0,.57,0,0],drive:[.62,-9,0,0,.79,0,0]}
  };

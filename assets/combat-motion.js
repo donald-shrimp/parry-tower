@@ -6,18 +6,22 @@
  // Reserve it for the entire encounter so a windup never moves the camera.
  const rightEdge={knight:472,duelist:465,ironwarden:495,clockwork:540,
   guardian:560,timewarden:560,gem_slime:566};
+ // Keep one zoom on phones. Leave a little more room for the time
+ // warden's retreat without following the moving character.
+ const mobileCenter={knight:252,duelist:252,timewarden:266};
  function layout(width,height,enemy){
-  const ground=height*.80,base=Math.min((width-10)/M.W,(ground-8)/M.Y);
-  const right=enemy.kind==='slime'&&!enemy.rare?(enemy.elite?554:526)
-   :rightEdge[enemy.sprite||enemy.id]??526;
-  const room=Math.max(0,(width/2-4)/base-(right-M.W/2));
-  // Zoom about the pair's resting midpoint, anchored at floor level.
-  // Share spare space with the pan on narrow screens. Keep the desktop scale.
-  const pivot=240,mobile=(root.innerWidth??width)<=760;
-  const zoom=mobile?Math.min(.14,room*.5/(right-pivot),(ground-8)/(M.Y*base)-1):0;
-  const pan=Math.min(36,room-zoom*(right-pivot));
-  const scale=base*(1+zoom);
-  const x=(width-base*M.W)/2+base*(pan-pivot*zoom),y=ground-scale*M.Y;
+  const ground=height*.80,limit=(ground-8)/M.Y,rig=enemy.sprite||enemy.id;
+  const mobile=(root.innerWidth??width)<=760;
+  const scale=Math.min(mobile?width/432:(width-10)/M.W,limit);
+  let center;
+  if(mobile){
+   center=mobileCenter[rig]??259;
+  }else{
+   const right=enemy.kind==='slime'&&!enemy.rare?(enemy.elite?554:526):rightEdge[rig]??526;
+   const room=Math.max(0,(width/2-4)/scale-(right-M.W/2));
+   center=M.W/2-Math.min(36,room);
+  }
+  const x=width/2-center*scale,y=ground-scale*M.Y;
   const world=p=>({x:x+p.x*scale,y:y+p.y*scale});
   return {x,y,scale,ground,world,heroX:x+M.X*scale,heroScale:M.heroScale*scale};
  }
